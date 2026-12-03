@@ -29655,7 +29655,7 @@ window.CaDosApp = {
    input-breedtes hierboven -- inclusief Mantel (was te breed, kon tot ~230px
    uitrekken bij een lange optie zoals "Halogeenvrij (Cca/B2ca)") en N/aantal
    (was 38px: te smal om de waarde nog te tonen naast de spinner-pijltjes van
-   een number-input, opgetrokken naar 44px). */#cacalc-app table.results.eg-table td, #cacalc-app table.results.eg-table th{padding:6px 4px}#cacalc-app table.results.eg-table select{text-overflow:ellipsis;overflow:hidden;min-width:0}#cacalc-app table.results.eg-table th{white-space:normal;line-height:1.25}#cacalc-app table.results.eg-table td{white-space:normal}#cacalc-app .check-row td{padding-top:10px}#cacalc-app .section-title{font-weight:700;font-size:13px;margin:18px 0 8px;color:var(--accent-dark);border-bottom:1px solid var(--border);padding-bottom:4px}#cacalc-app .two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}@media (max-width:900px){#cacalc-app .two-col{grid-template-columns:1fr}}#cacalc-app .board-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}#cacalc-app .board-header h2{margin:0;font-size:18px;text-transform:none;color:var(--text)}#cacalc-app .pill-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}#cacalc-app .report-board{background:#fff;border:1px solid var(--border);border-radius:8px;padding:18px 22px;margin-bottom:18px}#cacalc-app .report-board h3{margin:0 0 2px;font-size:16px}#cacalc-app .report-board .path{font-size:12px;color:var(--muted);margin-bottom:12px}#cacalc-app .report-schema-page h3{margin-bottom:12px}#cacalc-app .report-schema-wrap{width:100%;overflow:auto}#cacalc-app .report-schema-wrap svg{max-width:100%;height:auto;display:block;margin:0 auto}
+   een number-input, opgetrokken naar 44px). */#cacalc-app table.results.eg-table td, #cacalc-app table.results.eg-table th{padding:6px 4px}#cacalc-app table.results.eg-table select{text-overflow:ellipsis;overflow:hidden;min-width:0}#cacalc-app table.results.eg-table th{white-space:normal;line-height:1.25}#cacalc-app table.results.eg-table td{white-space:normal}#cacalc-app table.results.eg-table td.num{white-space:nowrap;padding-left:8px;padding-right:8px}#cacalc-app table.results.eg-table select.cc-icu-bord{color:#1a7f37;font-weight:600}#cacalc-app .check-row td{padding-top:10px}#cacalc-app .section-title{font-weight:700;font-size:13px;margin:18px 0 8px;color:var(--accent-dark);border-bottom:1px solid var(--border);padding-bottom:4px}#cacalc-app .two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}@media (max-width:900px){#cacalc-app .two-col{grid-template-columns:1fr}}#cacalc-app .board-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}#cacalc-app .board-header h2{margin:0;font-size:18px;text-transform:none;color:var(--text)}#cacalc-app .pill-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}#cacalc-app .report-board{background:#fff;border:1px solid var(--border);border-radius:8px;padding:18px 22px;margin-bottom:18px}#cacalc-app .report-board h3{margin:0 0 2px;font-size:16px}#cacalc-app .report-board .path{font-size:12px;color:var(--muted);margin-bottom:12px}#cacalc-app .report-schema-page h3{margin-bottom:12px}#cacalc-app .report-schema-wrap{width:100%;overflow:auto}#cacalc-app .report-schema-wrap svg{max-width:100%;height:auto;display:block;margin:0 auto}
 /* Firmagegevens onderaan het rapport -- Peter: "zodat we duidelijk gegevens
    van de firma op het rapport kunnen vermelden (eventueel met logo) die dan
    ook op iedere pagina komt te staan". Op scherm gewoon een normale,
@@ -30057,7 +30057,7 @@ body #cacalc-app nav.tabs .cc-tab-short{display:none;}
   body #cacalc-app table.results button.tree-remove{border:0;background:transparent;color:var(--ink-faint);}
   body #cacalc-app table.results button.tree-remove:hover{background:var(--danger-soft);color:var(--danger);}
   @media (pointer:coarse){ body #cacalc-app table.results button:is([data-diff-move], [data-eg-move], [data-diff-remove], [data-eg-remove], [data-eg-remove-kring], [data-remove], [data-vb-remove]){min-height:40px;min-width:40px;} }
-  body #cacalc-app table.results.eg-table :is(td, th){padding:6px 4px;}
+  body #cacalc-app table.results.eg-table :is(td, th){padding:6px 3px;}
   body #cacalc-app .badge{font-size:12.5px;padding:3px 10px;}
   body #cacalc-app .badge.warn{border:1px solid #f0d49a;}
   body #cacalc-app .pill-row{gap:8px;}
@@ -32650,8 +32650,8 @@ function egIcuKeuze(eg, egr) {
   var naam = eg.filiatie ? 'filiatieIcu' : 'icu';
   var val = eg.filiatie ? eg.filiatieIcu : eg.icu;
   var leeg;
-  if (egr && egr.filiatieBron === 'bord') leeg = '— (bordfiliatie ' + fmt(egr.icuEff, 1) + ' kA)';
-  else if (eg.filiatie) leeg = '⚠ kies Icu na filiatie';
+  if (egr && egr.filiatieBron === 'bord') leeg = fmt(egr.icuEff, 0) + ' kA (bord)';
+  else if (eg.filiatie) leeg = '⚠ kies Icu';
   else leeg = '— (10 kA)';
   var stijl = egr && egr.filiatieOntbreekt ? 'outline:2px solid #e08a00;outline-offset:-1px;' : '';
   var titel = egr ? ('Getoetst tegen ' + egr.icuToetsSoort + ' van het bord' + (egr.IkIcu != null ? ' (' + fmt(egr.IkIcu / 1000, 2) + ' kA)' : '') +
@@ -32671,7 +32671,7 @@ function bordFiliatieBlok(b) {
     h += '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;align-items:center">' +
       '<label>1P / 1P+N / 2P: ' + sel('egFiliatieIcu1f', b.egFiliatieIcu1f) + ' kA</label>' +
       '<label>3P / 3P+N: ' + sel('egFiliatieIcu3f', b.egFiliatieIcu3f) + ' kA</label></div>' +
-      '<p class="hint" style="margin:6px 0 0">Gecombineerde Icu uit de filiatietabel van de fabrikant (bovenliggend toestel van dit bord + reeks automaten). Geldt voor elke automaat zonder eigen filiatiewaarde; een waarde per automaat (vinkje in de kolom Icu) gaat altijd voor. Leeg = geen filiatie voor dat pooltype.</p>';
+      '<p class="hint" style="margin:6px 0 0">Waarde uit de filiatietabel van de fabrikant. Geldt voor alle automaten hieronder (groen "… kA (bord)"); een eigen waarde per automaat gaat voor.</p>';
   }
   return h + '</div>';
 }
@@ -32776,21 +32776,21 @@ function renderEindgroepenPanel(b, r) {
       html += td('<button type="button" class="no-print" tabindex="-1" data-eg-move="' + eg.id + '|up"' + (egMoveTargetIndex(egs, egIdx, 'up') === -1 ? ' disabled' : '') + ' title="Naar boven (binnen dezelfde differentieel)" style="padding:1px 6px">↑</button>' +
         '<button type="button" class="no-print" tabindex="-1" data-eg-move="' + eg.id + '|down"' + (egMoveTargetIndex(egs, egIdx, 'down') === -1 ? ' disabled' : '') + ' title="Naar onder (binnen dezelfde differentieel)" style="padding:1px 6px">↓</button>');
       html += td('<input type="checkbox" data-eg-select="' + eg.id + '"' + (egSelectedIds[eg.id] ? ' checked' : '') + ' title="Selecteren voor samen bewerken">');
-      html += td(egInput(eg, 'naam', 'text', 150));
+      html += td(egInput(eg, 'naam', 'text', 120));
       html += td('<select data-eg-f="differentieelId" data-eg-id="' + eg.id + '" style="min-width:64px;width:64px" title="Differentieel (nummer, zie tabel hierboven)"><option value="">—</option>' +
         diffs.map(function (d, idx) { return '<option value="' + d.id + '"' + (eg.differentieelId === d.id ? ' selected' : '') + '>' + escapeAttr(diffCode(d, idx)) + '</option>'; }).join('') +
         '</select>');
       html += td('<strong>' + escapeHtml(egCodes[0] || '—') + '</strong>');
       html += td(egInput(eg, 'verbruik', 'text', 46));
-      html += td('<select data-eg-f="polen" data-eg-id="' + eg.id + '" style="min-width:64px;width:64px">' + opts(POLEN, eg.polen) + '</select>');
+      html += td('<select data-eg-f="polen" data-eg-id="' + eg.id + '" style="min-width:80px;width:80px">' + opts(POLEN, eg.polen) + '</select>');
       html += td('<select data-eg-f="In" data-eg-id="' + eg.id + '" style="min-width:64px;width:64px">' + opts(EG_BREAKER_IN, Number(eg.In)) + '</select>');
-      html += td('<select data-eg-f="curve" data-eg-id="' + eg.id + '" style="min-width:104px;width:104px">' + opts(EG_CURVES, eg.curve) + '</select>');
-      html += td('<select data-eg-f="materiaal" data-eg-id="' + eg.id + '" style="min-width:104px;width:104px">' + opts(EG_MATERIALEN, eg.materiaal) + '</select>');
-      html += td('<select data-eg-f="mantel" data-eg-id="' + eg.id + '" style="min-width:130px;width:130px" title="' + escapeAttr(eg.mantel || '') + '">' + opts(EG_MANTELS, eg.mantel) + '</select>');
+      html += td('<select data-eg-f="curve" data-eg-id="' + eg.id + '" style="min-width:100px;width:100px">' + opts(EG_CURVES, eg.curve) + '</select>');
+      html += td('<select data-eg-f="materiaal" data-eg-id="' + eg.id + '" style="min-width:84px;width:84px">' + opts(EG_MATERIALEN, eg.materiaal) + '</select>');
+      html += td('<select data-eg-f="mantel" data-eg-id="' + eg.id + '" style="min-width:92px;width:92px" title="' + escapeAttr(eg.mantel || '') + '">' + opts(EG_MANTELS, eg.mantel) + '</select>');
       html += td(egInput(eg, 'lengte', 'number', 60));
       var egSectieBad = egr && (egr.iz_ok === false || (/^TN/.test(egr.netstelsel || 'TN-S') && egr.voldoet === false));
-      html += td('<select' + clsAttr(egSectieBad) + ' data-eg-f="sectie" data-eg-id="' + eg.id + '" style="min-width:70px;width:70px">' + opts(SECTIONS, Number(eg.sectie)) + '</select>' +
-        '<button data-eg-suggest="' + eg.id + '" type="button" tabindex="-1" class="no-print" title="Kleinste sectie voorstellen die Iz en Ik,min≥Ia voldoet bij de huidige lengte" style="margin-left:3px;font-size:9.5px;padding:2px 4px">Advies</button>');
+      html += td('<div style="display:flex;align-items:center;gap:3px;flex-wrap:nowrap"><select' + clsAttr(egSectieBad) + ' data-eg-f="sectie" data-eg-id="' + eg.id + '" style="min-width:72px;width:72px">' + opts(SECTIONS, Number(eg.sectie)) + '</select>' +
+        '<button data-eg-suggest="' + eg.id + '" type="button" tabindex="-1" class="no-print" title="Advies: kleinste sectie voorstellen die Iz en Ik,min≥Ia voldoet bij de huidige lengte" style="font-size:11px;padding:2px 5px;min-width:0">Adv.</button></div>');
       html += td(egInput(eg, 'aantal', 'number', 50));
       // Peter: "vakje filiatie naast ICU zetten en de waarde in dezelfde
       // dropdown kunnen kiezen" -- één compacte Icu-dropdown per rij i.p.v.
@@ -32808,14 +32808,14 @@ function renderEindgroepenPanel(b, r) {
       // title-tooltip bij hover) blijft ongewijzigd werken.
       var egIk = egIcuKeuze(eg, egr);
       html += td('<div style="display:flex;align-items:center;gap:4px;flex-wrap:nowrap">' +
-        '<select' + clsAttr(egr && egr.icuOk === false) + ' data-eg-f="' + egIk.naam + '" data-eg-id="' + eg.id + '" style="min-width:108px;width:108px;' + egIk.stijl + '" title="' + escapeAttr(egIk.titel) + '">' + icuOptions(egIk.val, egIk.leeg, egIk.vereist) + '</select>' +
+        '<select class="' + (egr && egr.icuOk === false ? 'invalid' : '') + (egr && egr.filiatieBron === 'bord' && !egIk.val ? ' cc-icu-bord' : '') + '" data-eg-f="' + egIk.naam + '" data-eg-id="' + eg.id + '" style="min-width:122px;width:122px;' + egIk.stijl + '" title="' + escapeAttr(egIk.titel) + '">' + icuOptions(egIk.val, egIk.leeg, egIk.vereist) + '</select>' +
         '<input type="checkbox" data-eg-f="filiatie" data-eg-id="' + eg.id + '"' + (eg.filiatie ? ' checked' : '') + ' style="vertical-align:middle;cursor:pointer" title="Filiatie/cascading: gecombineerde Icu uit een geteste fabrikant-combinatietabel met het bovenliggende toestel van dit bord, i.p.v. de eigen Icu van deze automaat">' +
         '</div>');
       if (egr) {
         html += '<td class="num">' + fmtA(egr.Iz) + '</td>';
         html += '<td class="num"' + (egr.foutType === 'fase-fase' ? ' title="fase-fase (Polen=3P, geen nul)"' : '') + '>' + fmtA(egr.IkMinEff) + '</td>';
         html += '<td class="num">' + fmtA(egr.Ia) + '</td>';
-        html += '<td class="num" style="color:var(--muted)">' + fmtV(egr.spanningsvalV) + '<br>(' + fmtPct(egr.spanningsvalFrac) + ')</td>';
+        html += '<td class="num" style="color:var(--muted)">' + fmtV(egr.spanningsvalV) + '<br>' + fmtPct(egr.spanningsvalFrac) + '</td>';
         var egTnOk = /^TN/.test(egr.netstelsel || 'TN-S') ? egr.voldoet : true; // TT/IT: Ik,min>=Ia is de TN-methode, niet toepasbaar -- niet mee laten tellen (geen vals-rood/-groen)
         var egTtOk = egr.ttVanToepassing ? egr.ttOk : true;
         html += '<td>' + badge(egr.iz_ok && egTnOk && egr.icuOk !== false && egTtOk !== false, 'OK',
@@ -32823,9 +32823,9 @@ function renderEindgroepenPanel(b, r) {
       } else {
         html += '<td colspan="5">—</td>';
       }
-      html += '<td style="white-space:nowrap"><button class="tree-remove" tabindex="-1" data-eg-remove="' + eg.id + '" title="Verwijderen">✕</button>' +
-        '<button data-eg-add-kring="' + eg.id + '" tabindex="-1" title="Extra kring (zelfde automaat/kabel, geen nieuwe berekening) toevoegen" style="margin-left:3px;padding:2px 5px;font-size:10px">+ kring</button>' +
-        '<button data-eg-add-trap="' + eg.id + '" tabindex="-1" title="Extra trap: voeg een nieuwe differentieel toe die achter DEZE automaat hangt (i.p.v. rechtstreeks aan het bord), met eigen automaten eronder" style="margin-left:3px;padding:2px 5px;font-size:10px">+ trap</button></td>';
+      html += '<td style="white-space:nowrap"><div style="display:flex;align-items:center;gap:4px"><button class="tree-remove" tabindex="-1" data-eg-remove="' + eg.id + '" title="Verwijderen">✕</button><div style="display:flex;flex-direction:column;gap:2px">' +
+        '<button data-eg-add-kring="' + eg.id + '" tabindex="-1" title="Extra kring (zelfde automaat/kabel, geen nieuwe berekening) toevoegen" style="padding:1px 5px;font-size:10px;min-height:0">+ kring</button>' +
+        '<button data-eg-add-trap="' + eg.id + '" tabindex="-1" title="Extra trap: voeg een nieuwe differentieel toe die achter DEZE automaat hangt (i.p.v. rechtstreeks aan het bord), met eigen automaten eronder" style="padding:1px 5px;font-size:10px;min-height:0">+ trap</button></div></div></td>';
       html += '</tr>';
       if (eg.curve === 'Handmatig') {
         html += '<tr><td colspan="' + EG_COLSPAN + '" style="padding-top:0"><label style="display:inline;font-size:11px">Handmatige Im/Ia (A): </label>' +
