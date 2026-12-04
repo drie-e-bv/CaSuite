@@ -30841,8 +30841,21 @@ DATATABEL.grondBundelAantal = {
     var XkabelFase = reactPerM == null ? null : (reactPerM * b.lengte) / b.aantal;
     var XkabelNeutraal = reactPerMN == null ? null : (reactPerMN * b.lengte) / nAantal;
     var Xkabel = (XkabelFase == null || XkabelNeutraal == null) ? null : XkabelFase + XkabelNeutraal;
+    // 2026-12-04 -- fase-PE-lus (foutstroom If, TN-uitschakeling). PE apart opgegeven (aantal x sectie,
+    // zelfde materiaal als de kabel, zoals Caneco): fase heen + PE terug. Anders loopt de fout terug
+    // langs een geleider gelijk aan de neutraal -> exact de fase-neutraal-lus (If = Ik1, ongewijzigd).
+    var peApartSeg = !!b.peApart && nOk(b.peAantal) && nOk(b.peSectie);
+    var RpeLus = Rkabel, RpeLusMax = RkabelMax, XpeLus = Xkabel;
+    if (peApartSeg) {
+      var peN = Number(b.peAantal), peS = Number(b.peSectie);
+      var reactPerMPe = lookupReactancePerM(REF, peS);
+      RpeLus = RkabelFase + (rho * b.lengte) / (peS * peN);
+      RpeLusMax = RkabelFaseMax + (rho20 * b.lengte) / (peS * peN);
+      XpeLus = (XkabelFase == null || reactPerMPe == null) ? Xkabel : XkabelFase + (reactPerMPe * b.lengte) / peN;
+    }
 
     return {
+      RpeLus: RpeLus, RpeLusMax: RpeLusMax, XpeLus: XpeLus, peApartSeg: peApartSeg,
       basisstroom: basisstroom, Iz: Iz, Rkabel: Rkabel, Xkabel: Xkabel,
       RkabelFase: RkabelFase, XkabelFase: XkabelFase, isolatie: isolatie, rho: rho,
       rho20: rho20, RkabelMax: RkabelMax, RkabelFaseMax: RkabelFaseMax,
@@ -31238,6 +31251,33 @@ DATATABEL.grondBundelAantal = {
     var Ik1max = (C_MAX * U0) / Zmin;
     var Ik1min = (0.95 * U0) / ZminMin;
 
+    // 2026-12-04 -- foutstroom fase-PE (If), zelfde opbouw als Ik1 maar met de PE als terugweg
+    // (zie RpeLus in cableSegment()). Bron/transfo/HS-net identiek aan de fase-neutraal-keten.
+    // Bij een bord zonder eigen kabel (buiten scope) is er geen segment: If = Ik1 van de bron.
+    var dX = function (a, b2) { return (a || 0) - (b2 || 0); };
+    var RfMax, XfMax, RfMin, XfMin;
+    if (isRoot) {
+      if (buitenScopeActief) { RfMax = Rtotaal; XfMax = Xtotaal; RfMin = RtotaalMin; XfMin = XtotaalMin; }
+      else {
+        RfMax = Rtotaal - seg.RkabelMax + seg.RpeLusMax; XfMax = Xtotaal + dX(seg.XpeLus, seg.Xkabel);
+        RfMin = RtotaalMin - seg.Rkabel + seg.RpeLus; XfMin = XtotaalMin + dX(seg.XpeLus, seg.Xkabel);
+      }
+    } else {
+      var pRf = parentResult.RfMax != null ? parentResult.RfMax : parentResult.Rtotaal;
+      var pXf = parentResult.XfMax != null ? parentResult.XfMax : parentResult.Xtotaal;
+      var pRfm = parentResult.RfMin != null ? parentResult.RfMin : parentResult.RtotaalMin;
+      var pXfm = parentResult.XfMin != null ? parentResult.XfMin : parentResult.XtotaalMin;
+      RfMax = pRf + seg.RpeLusMax; XfMax = pXf + (seg.XpeLus || 0);
+      RfMin = pRfm + seg.RpeLus; XfMin = pXfm + (seg.XpeLus || 0);
+    }
+    var ZfMax = Math.sqrt(RfMax * RfMax + XfMax * XfMax);
+    var ZfMin = Math.sqrt(RfMin * RfMin + XfMin * XfMin);
+    var IfmaxBer = (C_MAX * U0) / ZfMax;
+    var IfminBer = (0.95 * U0) / ZfMin;
+    // extern opgegeven (volledige tabel op het wortelbord) krijgt voorrang
+    var IfmaxEff = ifmaxGegeven != null ? ifmaxGegeven : IfmaxBer;
+    var IfminEff = ifminGegeven != null ? ifminGegeven : IfminBer;
+
     // cumulative spanningsval (from transfo up to and including this board)
     var spanningsvalCum = (parentResult ? parentResult.spanningsvalCum : 0) + spanningsvalFrac;
 
@@ -31354,7 +31394,9 @@ DATATABEL.grondBundelAantal = {
     else if (board.curve === "C-curve") Im = 10 * automaatIn;
     else if (board.curve === "D-curve") Im = 20 * automaatIn;
     else Im = 0;
-    var uitschakelingOk = Ik1min >= Im;
+    // 2026-12-04: TN-uitschakeling toetst de foutstroom fase-PE (If min), niet fase-neutraal (IEC 60364-4-41
+    // §411.4.4: Zs x Ia <= U0, met Zs = foutlus via de beschermingsgeleider). Zonder aparte PE: If = Ik1.
+    var uitschakelingOk = IfminEff >= Im;
     // De toets hierboven (Ik1min >= Im) is de TN-methode voor automatische
     // uitschakeling bij onrechtstreekse aanraking (foutlusimpedantie tegen de
     // magnetische afschakelstroom van de automaat) -- geldig voor TN-C/TN-S/
@@ -31419,7 +31461,8 @@ DATATABEL.grondBundelAantal = {
       Ik2min: ik2minGegeven != null ? ik2minGegeven : Ik3min * Math.sqrt(3) / 2,
       Ik2Bron: ik2maxGegeven != null ? 'opgegeven' : 'berekend',
       hsMaxMVA: hsMax.actief ? hsMax.mva : null, hsMinMVA: hsMin.actief ? hsMin.mva : null,
-      Ifmax: ifmaxGegeven, Ifmin: ifminGegeven,
+      Ifmax: IfmaxEff, Ifmin: IfminEff, IfBron: ifminGegeven != null ? 'opgegeven' : (seg.peApartSeg && !buitenScopeActief ? 'pe' : 'ik1'),
+      RfMax: RfMax, XfMax: XfMax, RfMin: RfMin, XfMin: XfMin, ZfMin: ZfMin,
       buitenScopeMode: buitenScopeMode, buitenScopeVolledigActief: buitenScopeVolledigActief,
       icuOk: icuOk, icuRefIk3max: icuRefIk3max, kfactor: kfactor, IkStart: IkStart, Smin: Smin, thermischOk: thermischOk,
       peApart: peApart, SminPe: SminPe, thermischOkPe: thermischOkPe,
@@ -31481,7 +31524,7 @@ DATATABEL.grondBundelAantal = {
     var c = 0.95;
     // 2026-11-20: de minimale foutstroom vertrekt van de MIN-keten van het bord (warme weerstand,
     // zwakste HS-net) -- zonder HS-net gelijk aan vroeger.
-    var Znet = boardResult.ZminMin != null ? boardResult.ZminMin : boardResult.Zmin;
+    var Znet = boardResult.ZfMin != null ? boardResult.ZfMin : (boardResult.ZminMin != null ? boardResult.ZminMin : boardResult.Zmin); // 2026-12-04: fase-PE-keten
     var R = (2 * eg.lengte * seg.rho) / (eg.sectie * eg.aantal);
     var IkMin = (c * U0) / (Znet + R);
 
@@ -32591,8 +32634,11 @@ function renderBoardDetailBasis() {
       '<tr><td>Ik2 max</td><td class="num">' + fmtKA(r.Ik2max) + '</td></tr>' +
       '<tr><td>Ik2 min</td><td class="num">' + fmtKA(r.Ik2min) + '</td></tr>' +
       '<tr><td>Ik1 max</td><td class="num">' + fmtKA(r.Ik1max) + '</td></tr>' +
-      '<tr><td>Ik1 min</td><td class="num">' + fmtKA(r.Ik1min) + '</td></tr></table>' +
-      '<p class="hint">Max-waarden met de kabelweerstand bij 20 °C, min-waarden met de warme kabel (zoals Caneco). Ik2 = √3/2 × Ik3.' +
+      '<tr><td>Ik1 min</td><td class="num">' + fmtKA(r.Ik1min) + '</td></tr>' +
+      '<tr><td>If max (fase–PE)</td><td class="num">' + fmtKA(r.Ifmax) + '</td></tr>' +
+      '<tr><td>If min (fase–PE)</td><td class="num">' + fmtKA(r.Ifmin) + '</td></tr></table>' +
+      '<p class="hint">Max-waarden met de kabelweerstand bij 20 °C, min-waarden met de warme kabel (zoals Caneco). Ik2 = √3/2 × Ik3. ' +
+      (r.IfBron === 'pe' ? 'If = fout fase–PE met de opgegeven PE als terugweg.' : r.IfBron === 'opgegeven' ? 'If extern opgegeven.' : 'Geen aparte PE opgegeven: If = Ik1 (PE gelijk aan de neutraal verondersteld).') +
       (r.hsMaxMVA ? ' HS-net meegerekend: ' + r.hsMaxMVA + ' MVA (max)' + (r.hsMinMVA ? ' / ' + r.hsMinMVA + ' MVA (min)' : '') + '.' : '') + '</p>';
 
     html += '<div class="section-title">Kortsluitbeveiliging — uitschakelvermogen</div>';
@@ -32631,10 +32677,11 @@ function renderBoardDetailBasis() {
     }
 
     html += '<div class="section-title">Automatische uitschakeling bij onrechtstreekse aanraking</div>';
-    html += '<table class="results"><tr><td>Magnetische afschakelstroom Im</td><td class="num">' + fmtA(r.Im) + '</td></tr></table>';
+    html += '<table class="results"><tr><td>Magnetische afschakelstroom Im</td><td class="num">' + fmtA(r.Im) + '</td></tr>' +
+      '<tr><td>Foutstroom If min (fase–PE)</td><td class="num">' + fmtA(r.Ifmin) + '</td></tr></table>';
     html += '<div class="pill-row">' + badge(r.uitschakelingToepasbaar ? r.uitschakelingOk : null, 'verwacht binnen 0,4s/5s (AREI/IEC 60364-4-41)', 'niet OK — controleer foutlusimpedantie') + '</div>';
     if (!r.uitschakelingToepasbaar) {
-      html += '<p class="hint">Deze toets (Ik1min ≥ Im) is de <strong>TN-methode</strong> (foutlusimpedantie tegen de magnetische afschakelstroom) — geldig voor TN-C/TN-S/TN-C-S, maar niet voor het gekozen netstelsel <strong>' + escapeHtml(r.netstelsel) + '</strong>. Bij <strong>TT</strong> hoort dit via de aardlekschakelaar geverifieerd te worden (R<sub>A</sub> × I<sub>Δn</sub> ≤ 50V, met R<sub>A</sub> de aardingsweerstand) — nog geen apart invoerveld in deze tool. Bij <strong>IT</strong> via een dubbele-foutberekening. Ik1min/Im hierboven zijn dus enkel informatief voor dit netstelsel, en tellen niet mee in de groen/rood-status.</p>';
+      html += '<p class="hint">Deze toets (If min ≥ Im) is de <strong>TN-methode</strong> (foutlusimpedantie tegen de magnetische afschakelstroom) — geldig voor TN-C/TN-S/TN-C-S, maar niet voor het gekozen netstelsel <strong>' + escapeHtml(r.netstelsel) + '</strong>. Bij <strong>TT</strong> hoort dit via de aardlekschakelaar geverifieerd te worden (R<sub>A</sub> × I<sub>Δn</sub> ≤ 50V, met R<sub>A</sub> de aardingsweerstand) — nog geen apart invoerveld in deze tool. Bij <strong>IT</strong> via een dubbele-foutberekening. Ik1min/Im hierboven zijn dus enkel informatief voor dit netstelsel, en tellen niet mee in de groen/rood-status.</p>';
     }
   } else {
     html += '<div class="panel empty-state">' + (calc.ok ? 'Nog geen resultaat.' : escapeHtml(calc.error)) + '</div>';
@@ -33232,7 +33279,8 @@ function effectiveResultForDiff(diff, b, r, project, cache, guard) {
   var parentDiff = parentEg.differentieelId ? (b.differentielen || []).find(function (d) { return d.id === parentEg.differentieelId; }) : null;
   var grandResult = effectiveResultForDiff(parentDiff, b, r, project, cache, guard);
   var parentEgr = CalcEngine.calcEindgroep(REF, normalizeEg(parentEg), grandResult, b, project, resolveDiffMA(parentEg, b));
-  var derived = { Zmin: grandResult.Zmin + parentEgr.R, Ik3max: grandResult.Ik3max, Ik1max: grandResult.Ik1max, Ik2max: grandResult.Ik2max, Im: parentEgr.Ia };
+  var grandZf = grandResult.ZfMin != null ? grandResult.ZfMin : (grandResult.ZminMin != null ? grandResult.ZminMin : grandResult.Zmin);
+  var derived = { Zmin: grandResult.Zmin + parentEgr.R, ZfMin: grandZf + parentEgr.R, Ik3max: grandResult.Ik3max, Ik1max: grandResult.Ik1max, Ik2max: grandResult.Ik2max, Im: parentEgr.Ia };
   cache[diff.id] = derived;
   return derived;
 }
@@ -34365,9 +34413,9 @@ function renderBoardBlad(b, r, parent, project) {
     (r.Ik2max != null ? bf('Ik2 max' + (r.Ik2Bron === 'opgegeven' ? ' (extern opgegeven)' : ''), fmtKA(r.Ik2max)) : '') +
     (r.Ik2min != null ? bf('Ik2 min' + (r.Ik2Bron === 'opgegeven' ? ' (extern opgegeven)' : ''), fmtKA(r.Ik2min)) : '') +
     (isRoot && r.hsMaxMVA ? bf('HS-net', r.hsMaxMVA + ' MVA max' + (r.hsMinMVA ? ' / ' + r.hsMinMVA + ' MVA min' : '')) : '') +
-    (r.Ifmax != null ? bf('If max (extern opgegeven, informatief)', fmtKA(r.Ifmax)) : '') +
-    (r.Ifmin != null ? bf('If min (extern opgegeven, informatief)', fmtKA(r.Ifmin)) : '') +
-    bf('Automatische uitschakeling', badge(r.uitschakelingToepasbaar ? r.uitschakelingOk : null, 'Ik1min ≥ Im', 'niet OK') + (r.uitschakelingToepasbaar ? '' : ' (TN-methode, n.v.t. voor ' + escapeHtml(r.netstelsel) + ')'), true));
+    (r.Ifmax != null ? bf('If max (fase–PE' + (r.IfBron === 'opgegeven' ? ', extern opgegeven' : '') + ')', fmtKA(r.Ifmax)) : '') +
+    (r.Ifmin != null ? bf('If min (fase–PE' + (r.IfBron === 'opgegeven' ? ', extern opgegeven' : r.IfBron === 'ik1' ? ', = Ik1' : '') + ')', fmtKA(r.Ifmin)) : '') +
+    bf('Automatische uitschakeling', badge(r.uitschakelingToepasbaar ? r.uitschakelingOk : null, 'If min ≥ Im', 'niet OK') + (r.uitschakelingToepasbaar ? '' : ' (TN-methode, n.v.t. voor ' + escapeHtml(r.netstelsel) + ')'), true));
 
   html += '</div>';
   return html;
