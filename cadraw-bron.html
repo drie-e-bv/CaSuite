@@ -9,52 +9,64 @@
      Leest CaDos (project_elektro_dossiers) en CaCalc (project_cacalc_data), bewaart in
      project_cadraw_data en schrijft gewijzigde waarden van gekoppelde kringen terug naar CaDos.
      Draait ook zonder Supabase (lokale modus) wanneer de pagina niet op de CaSuite-site staat. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=Figtree:wght@400..700&display=swap">
 <style>
-:root{--ink:#16181c;--mut:#667085;--line:#d9dde3;--bg:#f4f5f7;--card:#fff;--acc:#0b6bcb;--warn:#b54708;--warnbg:#fff4e5;--infobg:#eef4ff;--danger:#b42318}
+/* 2026-12-04: zelfde huisstijl als CaDos/CaSuite (kleuren, letters, randen, knoppen) en het hele scherm
+   in één venster (100vh): geen zwarte balk meer, geen paginascroll; lange tabbladen scrollen binnenin. */
+:root{--ink:#15241c;--mut:#5b6b62;--faint:#8a988f;--line:#dfe6e1;--line2:#c9d3cc;--bg:#f2f5f3;--card:#fff;--sunken:#f7f9f8;
+ --acc:#1b6b3e;--acc2:#135230;--accs:#e5f1e9;--app:#2f8a4a;--warn:#b7791f;--warnbg:#fdf3e1;--infobg:#e8effb;--danger:#c0392b;
+ --r:10px;--rs:8px;--rl:14px;--sh:0 1px 2px rgba(21,36,28,.06),0 1px 1px rgba(21,36,28,.04);
+ --ui:"Figtree",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--disp:"Archivo","Figtree",-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 *{box-sizing:border-box}
-html,body{margin:0}
-body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-text-size-adjust:100%}
-header{background:#101114;color:#fff;padding:9px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.2px}
-header .tag{font-size:11px;border:1px solid #555;border-radius:20px;padding:1px 8px;color:#cfd3da}
-header .sp{flex:1}
-#cst{font-size:12px;color:#aab0ba}
-nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);display:flex;overflow-x:auto}
-nav button{flex:1 0 auto;min-width:84px;border:0;border-radius:0;background:none;padding:11px 8px;font:inherit;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
-nav button.on{color:var(--ink);border-bottom-color:var(--acc)}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:14px/1.4 var(--ui);color:var(--ink);background:var(--bg);-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
+h1,h2,h3{font-family:var(--ui);font-weight:700;letter-spacing:-.01em}
+#topnav{flex:none;display:flex;align-items:stretch;background:#fff;border-bottom:1px solid var(--line);min-width:0}
+nav{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+nav button{flex:1 1 auto;min-width:0;border:0;border-radius:0;background:none;padding:11px 10px;font:inherit;font-size:13.5px;font-weight:600;color:var(--mut);border-bottom:2.5px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap}
+nav button:hover{color:var(--ink);background:var(--sunken)}
+nav button.on{color:var(--acc);border-bottom-color:var(--acc);background:none}
 nav .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--warn);color:#fff;font-size:11px;line-height:18px}
-main{padding:12px;max-width:1280px;margin:0 auto}
-main.breed{max-width:none}
-.tbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px;margin:0 0 10px;position:sticky;top:48px;z-index:5}
-.tbar .tb{padding:6px 10px;border:1px solid var(--line);background:#fff;border-radius:7px;font-size:13px;cursor:pointer;white-space:nowrap}
-.tbar .tb.on{background:#0b6bcb;color:#fff;border-color:#0b6bcb}.tbar .tb:disabled{opacity:.4;cursor:default}
-.tbar .tsep{width:1px;height:24px;background:var(--line);margin:0 4px}.tbar .tz{min-width:42px;text-align:center;font-size:12px;color:#555}
-.tbar .tl{font-size:12px;color:#555;margin-left:2px}.tbar .seg.sm button{padding:5px 9px;font-size:12px}.tbar .seg.sm{margin:0}
-.tbar .tnote{flex:1 1 220px;font-size:12px;color:#666;margin-left:6px}
-.ws.wsd{grid-template-columns:260px minmax(0,1fr)}
-.pages.strip{height:calc(100vh - 190px);max-height:none;min-height:420px}
-@media(max-width:860px){.ws.wsd{grid-template-columns:minmax(0,1fr)}.pages.strip{height:70vh}.tbar{position:static}.tbar .tnote{flex-basis:100%;margin:4px 0 0}}
+.navr{flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;border-left:1px solid var(--line)}
+#cst{font-size:12px;color:var(--faint);white-space:nowrap}
+#bproj{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 16px}
+main>*{max-width:1400px;margin-left:auto;margin-right:auto}
+main.breed{overflow:hidden;display:flex;flex-direction:column;padding:10px 12px}
+main.breed>*{max-width:none;width:100%}
+.tbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;background:#fff;border:1px solid var(--line);border-radius:var(--rl);box-shadow:var(--sh);padding:6px 8px;margin:0 0 10px}
+.tbar .tb{padding:6px 11px;border:1.5px solid transparent;background:var(--sunken);border-radius:var(--r);font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;color:var(--ink)}
+.tbar .tb:hover{background:#e7ece9}
+.tbar .tb.on{background:var(--acc);color:#fff;border-color:var(--acc)}.tbar .tb:disabled{opacity:.4;cursor:default}
+.tbar .tsep{width:1px;height:24px;background:var(--line);margin:0 4px}.tbar .tz{min-width:42px;text-align:center;font-size:12px;color:var(--mut)}
+.tbar .tl{font-size:12px;color:var(--mut);margin-left:2px}.tbar .seg.sm button{padding:5px 9px;font-size:12px}.tbar .seg.sm{margin:0}
+.tbar .tnote{flex:1 1 220px;min-width:0;font-size:12px;color:var(--mut);margin-left:6px}
+.ws.wsd{flex:1;min-height:0;grid-template-columns:340px minmax(0,1fr);align-items:stretch}
+.ws.wsd .side{position:static;max-height:none;height:100%;overflow:hidden;display:flex;flex-direction:column;margin:0}
+.ws.wsd .side .props{flex:none;max-height:55%;overflow-y:auto}.ws.wsd .side .props:not(:empty){margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.pages.strip{height:100%;max-height:none;min-height:0;scrollbar-width:none;cursor:default}
+.pages.strip::-webkit-scrollbar{display:none}
+.pages.strip.pan{cursor:grabbing}
+@media(max-width:860px){html,body{overflow:auto;height:auto}body{display:block}main,main.breed{overflow:visible}.ws.wsd{grid-template-columns:minmax(0,1fr)}.ws.wsd .side{height:auto}.pages.strip{height:70vh}.tbar .tnote{flex-basis:100%;margin:4px 0 0}}
 .pages.strip svg{margin:0 0 12px}
 .pages svg .einde{fill:rgba(212,53,28,.06);cursor:pointer}.pages svg .einde:hover{fill:rgba(212,53,28,.22)}.pages svg .einde.on{fill:rgba(212,53,28,.14)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
-.card>h2{font-size:14px;margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rl);padding:15px 17px;margin-bottom:14px;box-shadow:var(--sh);min-width:0}
+.card>h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .card>h2 small{font-weight:400;color:var(--mut)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .f{display:flex;flex-direction:column;gap:3px;min-width:0}
 .f.w2{grid-column:span 2}
 .f span{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}
-input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;padding:7px 8px;background:#fff;min-width:0;width:100%}
-input:focus,select:focus,textarea:focus{outline:2px solid #b9d6f5;border-color:var(--acc)}
-button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 11px;cursor:pointer;color:var(--ink)}
-button:hover{background:#f1f3f6}
-button.pri,button.on2{background:var(--acc);border-color:var(--acc);color:#fff}
-button.danger{color:var(--danger)}
-button.sm{padding:4px 8px;font-size:13px}
-header button{background:#23252b;border-color:#3a3d45;color:#fff}
-header button:hover{background:#30333b}
+input,select,textarea{font:inherit;font-size:13px;color:inherit;border:1.5px solid var(--line);border-radius:var(--rs);padding:7px 9px;background:#fff;min-width:0;width:100%}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--accs)}
+button{font:inherit;font-size:12.5px;font-weight:600;border:1.5px solid transparent;background:var(--sunken);border-radius:var(--r);padding:8px 13px;cursor:pointer;color:var(--ink);transition:background .12s,border-color .12s}
+button:hover{background:#e7ece9}
+button.pri,button.on2{background:var(--acc);border-color:var(--acc);color:#fff}button.pri:hover{background:var(--acc2);border-color:var(--acc2)}
+button.danger{color:var(--danger);background:#fbeae8}button.danger:hover{background:var(--danger);color:#fff}
+button.sm{padding:5px 10px;font-size:12px;border-radius:var(--rs)}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .row select,.row input{width:auto;max-width:100%}
-.lb{background:#101114;color:#fff;border-radius:5px;padding:1px 7px;font-size:13px}
+.lb{background:var(--acc);color:#fff;border-radius:5px;padding:1px 7px;font-size:13px}
 details.k{border:1px solid var(--line);border-radius:8px;margin-top:8px;background:#fcfcfd}
 details.k>summary{padding:9px 10px;cursor:pointer;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;list-style:none}
 details.k>summary::-webkit-details-marker{display:none}
@@ -67,51 +79,73 @@ details.k .in{padding:2px 10px 10px}
 .pt .hw{display:flex;align-items:center;gap:3px;font-size:12px;color:var(--mut);white-space:nowrap}
 .pt .hw input{width:auto}
 @media(max-width:560px){.pt{grid-template-columns:22px 1fr 54px auto auto}.pt .tx{grid-column:2/3;grid-row:2}.pt .hw{grid-column:3/6;grid-row:2}}
-.pages{overflow:auto;background:#8d939c;border-radius:10px;padding:10px;max-height:78vh}
+.pages{overflow:auto;background:#a9b3ad;border-radius:var(--rl);padding:10px;max-height:none}
 .pages svg{display:block;background:#fff;margin:0 auto 10px;box-shadow:0 1px 6px rgba(0,0,0,.35)}
 .pages svg text{font-family:Helvetica,Arial,sans-serif;fill:#000;user-select:none}
 .pages svg .hit{fill:transparent;cursor:pointer}
-.pages svg .hit:hover{fill:rgba(11,107,203,.08)}
-.pages svg .hit.sel{fill:rgba(11,107,203,.13);stroke:#0b6bcb;stroke-width:.3}
+.pages svg .hit:hover{fill:rgba(27,107,62,.08)}
+.pages svg .hit.sel{fill:rgba(27,107,62,.13);stroke:var(--acc);stroke-width:.3}
 .pages svg .addm{cursor:pointer}
-.pages svg .addm circle{fill:#0b6bcb;stroke:#fff;stroke-width:.3}
+.pages svg .addm circle{fill:var(--app);stroke:#fff;stroke-width:.3}
 .pages svg .addm path{stroke:#fff;stroke-width:.5;stroke-linecap:round}
-.pages svg .addm:hover circle{fill:#084f97}
+.pages svg .addm:hover circle{fill:var(--acc2)}
 .ws{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;align-items:start}
-.ws .side{position:sticky;top:52px;max-height:calc(100vh - 64px);overflow:auto}
-.lib{overflow:auto;max-height:46vh;border:1px solid var(--line);border-radius:8px;margin-top:8px}
-@media(max-width:860px){.ws{grid-template-columns:minmax(0,1fr)}.ws .side{position:static;max-height:none}.lib{max-height:200px}}
-.libw{display:grid;grid-template-columns:50px minmax(0,1fr);gap:6px;margin-top:8px}
-.libw .lib{margin-top:0}
-.cats{display:flex;flex-direction:column;gap:4px}
-.ct{padding:3px;height:38px;display:flex;align-items:center;justify-content:center;background:#eef0f3;border-color:#d0d5dc}
-.ct svg{width:38px;height:28px}
-.ct.on{background:#fff;border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
-@media(max-width:860px){.libw{grid-template-columns:minmax(0,1fr)}.cats{flex-direction:row;overflow-x:auto}.ct{flex:none;width:50px}}
-.lib h4{margin:0;padding:5px 8px;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--mut);background:#f4f5f7;position:sticky;top:0}
-.sy{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:0;border-bottom:1px solid #eef0f3;padding:5px 8px;text-align:left;font-size:13.5px}
-.sy svg{flex:none;width:44px;height:30px}
-.sy.on{background:#e3effc;box-shadow:inset 3px 0 0 var(--acc)}
+.ws .side{position:sticky;top:0;max-height:100%;overflow:auto}
+/* bibliotheek (modules invoegen): categorieën als knoppenrij, daaronder één lange, vaste lijst over de hele hoogte */
+.libw{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;margin-top:0}
+.cats{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;flex:none}
+.ct{padding:3px 0;height:36px;display:flex;align-items:center;justify-content:center;background:var(--sunken);border:1.5px solid var(--line);border-radius:var(--rs)}
+.ct svg{width:30px;height:24px}
+.ct.on{background:var(--accs);border-color:var(--acc)}
+.lib{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;border:1px solid var(--line);border-radius:var(--r);margin:0;scrollbar-width:thin}
+.lib h4{margin:0;padding:6px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);background:var(--sunken);position:sticky;top:0;z-index:1}
+.sy{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:0;border-bottom:1px solid #edf1ee;padding:3px 10px;text-align:left;font-size:13px;font-weight:500;background:#fff;min-height:34px}
+.sy span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}.sy small{display:block;font-size:11px;color:var(--mut);font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.sy svg{flex:none;width:40px;height:26px}
+.sy:hover{background:var(--sunken)}
+.sy.on{background:var(--accs);box-shadow:inset 3px 0 0 var(--acc)}
+@media(max-width:860px){.ws{grid-template-columns:minmax(0,1fr)}.ws .side{position:static;max-height:none}.lib{max-height:300px}.cats{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg button{flex:1;white-space:nowrap;border:0;border-radius:0;font-weight:600;color:var(--mut)}
 .seg button.on{background:var(--acc);color:#fff}
+.seg button{background:#fff}
 .chkl{display:flex;align-items:center;gap:8px;padding:6px 0}.chkl input{width:auto}
+/* Printcentrum (zelfde opbouw en stijl als CaDos/CaCalc) */
+.pcw{flex:1;min-height:0;display:grid;grid-template-columns:minmax(380px,520px) minmax(0,1fr);gap:14px}
+.pcl{min-height:0;overflow-y:auto;padding-right:4px;scrollbar-width:thin}
+.pcr{min-height:0;display:flex;flex-direction:column;min-width:0}.pcr .pages{flex:1;min-height:0}.pcr .pages svg{max-width:100%;height:auto}
+.pcrk{display:flex;align-items:center;gap:10px;margin:0 0 8px;flex-wrap:wrap}
+.pckop h2{margin:0 0 2px;font-size:20px}.pckop p{margin:0 0 12px;color:var(--mut);font-size:13px}
+.pcb{margin-bottom:12px}.pcbk{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}
+.pcnr{flex:0 0 26px;height:26px;border-radius:50%;background:var(--app);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.pcknop{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.pcsnel{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.pcversie{display:inline-flex;gap:8px;align-items:center;font-size:13px;margin:0 0 4px 38px}.pcversie input{width:150px}
+.pcg{font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;padding:10px 0 4px;border-top:1px solid var(--line);margin-top:4px}
+.pcg:first-of-type{border-top:0}
+.pcc{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13px;cursor:pointer}.pcc input{width:auto;margin:0}
+.pcsub{padding-left:22px}
+.pcopm{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px}.pcopm label{display:inline-flex;align-items:center;gap:6px}.pcopm select{width:auto}
+@media(max-width:1000px){.pcw{grid-template-columns:minmax(0,1fr)}.pcr .pages{height:60vh}}
 #plan .pi{cursor:grab;touch-action:none}
 .ptb{padding:8px 10px}.pzoom{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;margin-left:8px}.pzoom input[type=range]{width:110px;padding:0}
 .pck{display:inline-flex;align-items:center;gap:4px;font-size:13px;margin-right:6px;white-space:nowrap}.pck input{width:auto}
 .filel{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;padding:4px 8px;cursor:pointer;background:#fff}
-.pws{display:grid;grid-template-columns:268px minmax(0,1fr);gap:12px;align-items:start}
-.pside{position:sticky;top:52px;padding:8px;max-height:calc(100vh - 64px);display:flex;flex-direction:column}
+.pws{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;align-items:stretch;flex:1;min-height:0}
+.pws>*{min-height:0;min-width:0}
+.pmain{display:flex;flex-direction:column;min-height:0}.pmain .pages{flex:1;min-height:0}
+main.breed>.card.ptb{flex:none;margin-bottom:8px}main.breed>.row{flex:none}
+.pside{position:static;padding:10px;height:100%;max-height:none;display:flex;flex-direction:column;overflow:hidden;margin:0}
 .ptools{display:flex;gap:6px;margin-bottom:8px}.ptools button{flex:1;display:flex;flex-direction:column;align-items:center;padding:4px;font-size:18px;line-height:1.1}.ptools small{font-size:11px;color:var(--mut)}.ptools button.on{background:#e3effc;border-color:var(--acc)}
 .pcols{display:grid;grid-template-columns:62px minmax(0,1fr);gap:6px;min-height:0;flex:1}
-.plet{overflow:auto;max-height:calc(100vh - 190px);display:flex;flex-direction:column;gap:3px;padding-right:2px}
+.plet{overflow:auto;max-height:none;scrollbar-width:thin;display:flex;flex-direction:column;gap:3px;padding-right:2px}
 .plh{flex:none;font-size:10px;text-transform:uppercase;letter-spacing:.3px;color:var(--mut);margin:5px 0 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .plg{margin-bottom:8px}.plg button{font-size:12.5px;padding:6px 2px}
 #plan .pi.dim{opacity:.35;pointer-events:none}
 .plk{flex:none;position:relative;padding:5px 2px;font-weight:700;font-size:14px;background:#eef0f3;border-color:#d0d5dc}
 .plk i{position:absolute;top:-4px;right:-3px;font-style:normal;font-size:10px;line-height:15px;min-width:15px;border-radius:8px;background:var(--warn);color:#fff;font-weight:600}
-.plk.klaar{color:#98a2b3;background:#f6f7f9}.plk.on{background:#fff;color:var(--ink);border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
-.pcomp{overflow:auto;max-height:calc(100vh - 190px);border:1px solid var(--line);border-radius:8px}
+.plk.klaar{color:#98a2b3;background:#f6f7f9}.plk.on{background:var(--accs);color:var(--ink);border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.pcomp{overflow:auto;max-height:none;scrollbar-width:thin;border:1px solid var(--line);border-radius:8px}
 .pch{padding:6px 8px;font-size:13px;background:#f4f5f7;position:sticky;top:0;z-index:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pc{display:flex;align-items:center;gap:6px;width:100%;border:0;border-radius:0;border-bottom:1px solid #eef0f3;padding:4px 6px;text-align:left;font-size:13px}
 .pc svg{flex:none;width:36px;height:24px}.pc span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pc em{font-style:normal;color:#12b76a;font-weight:700}
@@ -125,32 +159,26 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--mut)}
 td.n,th.n{text-align:right;white-space:nowrap}
-.tw{overflow-x:auto}
+.tw{overflow-x:auto;max-width:100%}
 .tw td select{min-width:68px;padding-right:22px}
 .tw td select[data-cfg$='.kabelType']{min-width:88px}
 .chk{border-radius:8px;padding:9px 11px;margin-top:7px;display:flex;gap:9px;align-items:flex-start;cursor:pointer;border:1px solid transparent}
 .chk.w{background:var(--warnbg);border-color:#f5d6ad}
 .chk.i{background:var(--infobg);border-color:#cfe0fb}
 .note{color:var(--mut);font-size:13px}
-#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#101114;color:#fff;padding:9px 14px;border-radius:9px;display:none;gap:12px;align-items:center;z-index:30;max-width:92vw;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#15241c;color:#fff;padding:9px 14px;border-radius:9px;display:none;gap:12px;align-items:center;z-index:30;max-width:92vw;box-shadow:0 4px 16px rgba(0,0,0,.3)}
 #toast button{background:none;border:0;color:#8ec5ff;padding:0;font-weight:600}
 #ovl{position:fixed;inset:0;background:rgba(16,17,20,.55);z-index:20;display:none;align-items:flex-start;justify-content:center;padding:6vh 12px;overflow:auto}
 #ovl .card{width:100%;max-width:560px}
 .pl{display:flex;justify-content:space-between;gap:8px;padding:9px 6px;border-bottom:1px solid var(--line);cursor:pointer}
 .pl:hover{background:#f1f3f6}
 .pl small{color:var(--mut)}
-html.emb header h1,html.emb header .tag{display:none}
-html.emb header{padding-top:4px;padding-bottom:4px}
+html.emb .navr .wm{display:none}
+.wm{font-family:var(--disp);font-stretch:112%;font-weight:800;color:var(--acc);letter-spacing:.02em;font-size:14px}
 </style>
 </head>
 <body>
-<header>
-  <h1>CaDraw</h1><span class="tag">testversie</span>
-  <button id="bproj" data-a="proj" style="display:none">Project kiezen</button>
-  <span class="sp"></span><span id="cst"></span>
-  <button data-a="pdf">PDF</button>
-</header>
-<nav id="tabs"></nav>
+<div id="topnav"><nav id="tabs"></nav><div class="navr"><span class="wm">CaDraw</span><button id="bproj" class="sm" data-a="proj" style="display:none">Project kiezen</button><span id="cst"></span></div></div>
 <main id="v"></main>
 <div id="ovl"></div>
 <div id="toast"><span id="tmsg"></span><button id="tundo" data-a="undo">Ongedaan maken</button></div>
@@ -540,7 +568,9 @@ function mk(){const o=[];return{o,
  C:(x,y,r,f='w',w=.25)=>o.push(['C',x,y,r,f,w]),
  R:(x,y,w,h,f='w',sw=.25)=>o.push(['R',x,y,w,h,f,sw]),
  F:(...p)=>o.push(['F',...p]),
- T:(x,y,s,q={})=>{if(s!==''&&s!=null)o.push(['T',x,y,String(s),q.z||2.4,q.a||'s',q.r||0,q.b?1:0,q.i?1:0])},
+ T:(x,y,s,q={})=>{if(s!==''&&s!=null)o.push(['T',x,y,String(s),q.z||2.4,q.a||'s',q.r||0,q.b?1:0,q.i?1:0,q.c||undefined])},
+ LC:(x1,y1,x2,y2,w,c)=>o.push(['L',x1,y1,x2,y2,w,0,c]),
+ I:(x,y,w,h,data)=>o.push(['I',x,y,w,h,data]),
  H:(x,y,w,h,id)=>o.push(['H',x,y,w,h,id]),
  A:(x,y,id)=>o.push(['A',x,y,id])}}
 function arc(d,cx,cy,r,a0,a1,w=.25,n=14){let px,py;for(let i=0;i<=n;i++){const a=(a0+(a1-a0)*i/n)*Math.PI/180,x=cx+r*Math.cos(a),y=cy-r*Math.sin(a);if(i)d.L(px,py,x,y,w);px=x;py=y}}
@@ -663,9 +693,9 @@ function titleBlock(d,st,pi,n,soort,sub){const ty=PH-M-TBH,p=st.project;
  d.T(M+3,ty+9.2,p.naam,{z:3,b:1});d.T(M+3,ty+13.6,p.adres,{z:2.5});d.T(M+3,ty+17.6,p.klant,{z:2.5});
  d.T(M+108,ty+4.6,'Installateur',{z:2.2,b:1});d.T(M+108,ty+9.2,p.installateur,{z:3,b:1});
  d.T(M+108,ty+13.6,p.tekenaar?'Getekend door: '+p.tekenaar:'',{z:2.5});d.T(M+108,ty+17.6,p.ean?'EAN '+p.ean:'',{z:2.5});d.T(M+108,ty+21.6,p.organisme?'Controleorganisme: '+p.organisme:'',{z:2.3});
- d.T(PW-M-3,ty+4.6,`p. ${pi+1}/${n}`,{z:2.4,a:'e'});
+ d.T(PW-M-3,ty+4.6,`Pagina ${pi+1} / ${n}`,{z:2.4,a:'e'});
  d.T(M+215,ty+4.6,soort,{z:2.6,b:1});d.T(M+215,ty+9.2,sub||'',{z:2.5});d.T(M+215,ty+13.6,p.net,{z:2.3});d.T(M+215,ty+17.6,p.datum?'Datum: '+p.datum:'',{z:2.3});
- d.T(M+215,ty+21.6,'CaDraw testversie - symbolen nog te valideren',{z:1.8,i:1});
+ d.T(M+215,ty+21.6,[bedrijf().naam,st.print&&st.print._versie?'versie '+st.print._versie:''].filter(Boolean).join('  ·  '),{z:1.9,i:1});
 }
 /* Een automaat op de hoofdgroep die differentielen voedt (remautomaat, volgens de bedrading in CaDos) blijft op
    zijn plaats op de hoofdlijn; de differentielen die hij voedt worden erboven getekend (zoals in Trikker). */
@@ -764,7 +794,7 @@ function tablePages(soort,cols,rows){const out=[],per=Math.max(10,Math.floor((PH
   cols.forEach(c=>d.T(M+4+c[1],y,c[0],{z:2.5,b:1,a:c[3]||'s'}));d.L(M+3,y+1.6,PW-M-3,y+1.6,.3);
   rows.slice(i,i+per).forEach(r=>{y+=4.4;r.forEach((v,j)=>{const c=cols[j],t=String(v??'');d.T(M+4+c[1],y,t.length>c[2]?t.slice(0,c[2]-1)+'.':t,{z:2.4,a:c[3]||'s',b:j===0&&cols[0][4]})})})}});return out}
 function allPages(st,parts){parts=parts||{schema:true,plan:true};setFormaat(st);const out=[],cd=codes(st);
- if(parts.schema)st.borden.forEach(b=>bordPages(st,b).forEach(f=>out.push({soort:'Eendraadschema',sub:b.naam,f})));
+ if(parts.schema)st.borden.forEach(b=>{if(parts.bordUit&&parts.bordUit[b.id])return;bordPages(st,b).forEach(f=>out.push({soort:'Eendraadschema',sub:b.naam,f}))});
  const planKey={elektro:'plan',muziek:'planMuziek',alarm:'planAlarm',netwerk:'planNetwerk'};
  LAGEN.forEach(([laag,naam])=>{if(!parts[planKey[laag]])return;st.plannen.forEach(pl=>{const heeft=pl.items.some(i=>laagVan(i)===laag);
   if(laag==='elektro'?(!heeft&&!pl.muren.length&&!(pl.teksten||[]).length&&!(pl.bg&&pl.bg.data)&&!pl.cad):!heeft)return;
@@ -773,13 +803,51 @@ function allPages(st,parts){parts=parts||{schema:true,plan:true};setFormaat(st);
  if(parts.kringen)out.push(...tablePages('Lijst met kringen',[['Kring',0,8,'s',1],['Benaming',16,46],['Beveiliging',104,18],['Kabel',136,22],['Lengte',178,8],['Differentieel',196,30],['Punten',276,5,'e']],
   st.borden.flatMap(b=>b.groepen.flatMap(g=>g.kringen.map(k=>[cd.k[k.id],(st.borden.length>1?b.naam+' - ':'')+k.naam,`${k.polen} ${k.curve}${k.A}A ${k.kA?k.kA+'kA':''}`,`${k.kabelType} ${k.kabel}`,k.lengte?k.lengte+' m':'',`${g.sub?g.mA:b.hoofd.mA} mA - ${g.sub?g.A:b.hoofd.A}A type ${g.sub?g.type:b.hoofd.type}`,k.punten.length])))));
  if(parts.mat&&!(EMB&&EMB.naarCaMat))out.push(...tablePages('Materiaallijst',[['Omschrijving',0,110],['Aantal',276,10,'e']],materials(st)));
- return out.map((p,i)=>{const d=mk(),draw={d,bg:null};p.f(draw);titleBlock(d,st,i,out.length,p.soort,p.sub);return{ops:d.o,bg:draw.bg,soort:p.soort}})}
+ const tit=parts.titel&&out.length?1:0,n=out.length+tit,res=out.map((p,i)=>{const d=mk(),draw={d,bg:null};p.f(draw);titleBlock(d,st,i+tit,n,p.soort,p.sub);return{ops:d.o,bg:draw.bg,soort:p.soort,sub:p.sub}});
+ if(tit){const d=mk();titelblad(d,st,res);res.unshift({ops:d.o,bg:null,soort:'Titelblad'})}
+ return res}
+/* ---- Casentis-titelblad (zelfde opbouw als CaDos/CaCalc): logo + slogan, titel, projectgegevens, inhoud, voet ---- */
+const SLOGAN='The art of smart living / working',ORANJE='#D9531E',GRIJS='#6B7280',DONKER='#1C2430';
+let LOGO=null;
+function bedrijf(){let B={};try{B=(EMB&&EMB.bedrijf&&EMB.bedrijf())||{}}catch(e){}return{naam:B.naam||'Casentis BV',adres:B.adres||'',email:B.email||'info@casentis.be',website:B.website||'',telefoon:B.telefoon||B.tel||''}}
+function casProject(){try{return(EMB&&EMB.project&&EMB.project())||null}catch(e){return null}}
+async function laadLogo(){if(LOGO)return LOGO;let data=null;try{data=EMB&&EMB.logo?await EMB.logo():null}catch(e){}
+ if(!data)return null;return new Promise(r=>{const im=new Image();im.onload=()=>{LOGO={data,w:im.naturalWidth||4,h:im.naturalHeight||1};r(LOGO)};im.onerror=()=>r(null);im.src=data})}
+const vandaag=()=>new Date().toLocaleDateString('nl-BE',{day:'2-digit',month:'2-digit',year:'numeric'});
+function titelblad(d,st,pages){const p=st.project,g=casProject()||{},B=bedrijf(),x0=M+8,x1=PW-M-8,W=x1-x0;
+ d.R(M,M,PW-2*M,PH-2*M,'n',.35);
+ let y=M+8;
+ if(LOGO){const h=13,w=Math.min(70,h*LOGO.w/LOGO.h);d.I(x0,y,w,h,LOGO.data)}else d.T(x0,y+9,'CASENTIS',{z:8,b:1,c:DONKER});
+ d.T(x0,y+19,SLOGAN,{z:3,i:1,c:GRIJS});
+ for(let i=0;i<24;i++){const cx=x1-52+(i%12)*4.4,cy=y+3+Math.floor(i/12)*7,r=.8+((i*7)%5)*.22,a=.15+((i*3)%5)*.12,mix=v=>Math.round(255-(255-v)*a);
+  d.C(cx,cy,r,'#'+[0xD9,0x53,0x1E].map(v=>mix(v).toString(16).padStart(2,'0')).join(''),0)}
+ y+=25;d.LC(x0,y,x1,y,.8,ORANJE);
+ y+=12;d.T(x0,y,'TECHNISCH INSTALLATIEDOSSIER',{z:7.4,b:1,c:DONKER});
+ y+=7;d.T(x0,y,'Eendraadschema en situatieplan (AREI)',{z:4.2,b:1,c:ORANJE});
+ const pn=p.naam||g.naam||'';if(pn){y+=11;d.R(x0,y-6,1.6,8,DONKER,0);d.T(x0+4.5,y,pn,{z:6,b:1,c:DONKER})}
+ y+=9;const bh=PH-M-22-y,bw=(W-6)/2;
+ d.R(x0,y,bw,bh,'#F6F7F9',0);d.R(x0+bw+6,y,bw,bh,'#F6F7F9',0);
+ const kop=(x,yy,t)=>d.T(x+5,yy,t.toUpperCase(),{z:2.8,b:1,c:ORANJE});
+ kop(x0,y+7,'Projectgegevens');
+ const adr=p.adres||g.locatie||'',rijen=[['Project',pn],['Opdrachtgever',p.klant||g.klant],['Adres',adr],['Projectnummer',g.projectnummer],['Projectleider',g.projectleider_naam],
+  ['Installateur',p.installateur],['Getekend door',p.tekenaar],['Controleorganisme',p.organisme],['EAN',p.ean],['Net',p.net],['Datum van opmaak',p.datum||vandaag()],['Versie',st.print&&st.print._versie]].filter(r=>r[1]);
+ let yy=y+14;rijen.forEach(([k,v])=>{if(yy>y+bh-3)return;d.T(x0+5,yy,k.toUpperCase(),{z:2.2,c:GRIJS});d.T(x0+48,yy,String(v).slice(0,60),{z:2.9,b:1,c:DONKER});d.LC(x0+5,yy+2,x0+bw-5,yy+2,.15,'#E3E6EA');yy+=6.4});
+ const bx=x0+bw+6;kop(bx,y+7,'Inhoud van dit dossier');
+ const tel={},volg=[];pages.forEach(pg=>{const k=pg.soort;if(!tel[k]){tel[k]=0;volg.push(k)}tel[k]++});
+ const uitleg={'Eendraadschema':'zekeringkast met differentiëlen, automaten en kringen','Lijst met kringen':'kringletter, benaming, beveiliging en kabel','Materiaallijst':'onderdelen afgeleid uit het schema'};
+ yy=y+15;volg.forEach(k=>{if(yy>y+bh-3)return;d.T(bx+11,yy,String(tel[k]),{z:3.4,b:1,c:ORANJE,a:'e'});d.T(bx+15,yy,k+(tel[k]>1?' ('+tel[k]+' bladen)':''),{z:3.1,b:1,c:DONKER});
+  const u=uitleg[k]||(k.startsWith('Situatieplan')?'plaatsing van de punten per verdieping':'');if(u)d.T(bx+15,yy+3.8,u,{z:2.3,c:GRIJS});yy+=10});
+ const fy=PH-M-8;d.LC(x0,fy-5,x1,fy-5,.2,'#D9DDE3');
+ d.T(x0,fy,[B.naam,B.website,B.email,B.telefoon].filter(Boolean).join('   ·   '),{z:2.4,c:GRIJS});
+ d.T(x1,fy,[st.print&&st.print._versie?'Versie '+st.print._versie:'','gegenereerd op '+vandaag()].filter(Boolean).join('   ·   '),{z:2.4,c:GRIJS,a:'e'})}
+
 /* SVG backend */
 function opsSVG(ops,edit){const f={n:'none',w:'#fff',b:'#000'};let s='',top='';
  for(const o of ops){const t=o[0];
   if(t==='L')s+=`<line x1="${o[1].toFixed(2)}" y1="${o[2].toFixed(2)}" x2="${o[3].toFixed(2)}" y2="${o[4].toFixed(2)}" stroke="${o[7]||'#000'}" stroke-width="${(+o[5]).toFixed(2)}" stroke-linecap="round"/>`;
-  else if(t==='C')s+=`<circle cx="${o[1].toFixed(2)}" cy="${o[2].toFixed(2)}" r="${o[3].toFixed(2)}" fill="${f[o[4]]}" stroke="#000" stroke-width="${(+o[5]).toFixed(2)}"/>`;
-  else if(t==='R')s+=`<rect x="${o[1].toFixed(2)}" y="${o[2].toFixed(2)}" width="${o[3].toFixed(2)}" height="${o[4].toFixed(2)}" fill="${f[o[5]]}" stroke="#000" stroke-width="${(+o[6]).toFixed(2)}"/>`;
+  else if(t==='C')s+=`<circle cx="${o[1].toFixed(2)}" cy="${o[2].toFixed(2)}" r="${o[3].toFixed(2)}" fill="${f[o[4]]||o[4]}" stroke="${+o[5]?'#000':'none'}" stroke-width="${(+o[5]).toFixed(2)}"/>`;
+  else if(t==='R')s+=`<rect x="${o[1].toFixed(2)}" y="${o[2].toFixed(2)}" width="${o[3].toFixed(2)}" height="${o[4].toFixed(2)}" fill="${f[o[5]]||o[5]}" stroke="${+o[6]?'#000':'none'}" stroke-width="${(+o[6]).toFixed(2)}"/>`;
+  else if(t==='I')s+=`<image href="${o[5]}" x="${o[1].toFixed(2)}" y="${o[2].toFixed(2)}" width="${o[3].toFixed(2)}" height="${o[4].toFixed(2)}" preserveAspectRatio="xMinYMid meet"/>`;
   else if(t==='F')s+=`<polygon points="${o.slice(1).map(v=>v.toFixed(2)).join(' ')}" fill="#000"/>`;
   else if(t==='T')s+=`<text x="${o[1].toFixed(2)}" y="${o[2].toFixed(2)}" font-size="${o[4].toFixed(2)}" text-anchor="${{s:'start',m:'middle',e:'end'}[o[5]]}"${o[6]?` transform="rotate(${-o[6]} ${o[1].toFixed(2)} ${o[2].toFixed(2)})"`:''}${o[7]?' font-weight="700"':''}${o[8]?' font-style="italic"':''}${o[9]?` fill="${o[9]}"`:''}>${esc(o[3])}</text>`;
   else if(t==='H'&&edit)s+=`<rect class="hit${E.sel===o[5]?' sel':''}" data-h="${o[5]}" x="${o[1].toFixed(2)}" y="${o[2].toFixed(2)}" width="${o[3]}" height="${o[4].toFixed(2)}"/>`;
@@ -794,8 +862,9 @@ function buildPdf(st,parts){
   if(pg.bg&&pg.bg.data){try{if(doc.GState)doc.setGState(new doc.GState({opacity:.55}));doc.addImage(pg.bg.data,'JPEG',pg.bg.x,pg.bg.y,pg.bg.w,pg.bg.h);if(doc.GState)doc.setGState(new doc.GState({opacity:1}))}catch(e){}}
   for(const o of pg.ops){const t=o[0];
    if(t==='L'){doc.setLineWidth(o[5]);doc.setLineCap(1);doc.setDrawColor(o[7]||'#000000');doc.line(o[1],o[2],o[3],o[4])}
-   else if(t==='C'){doc.setLineWidth(o[5]);doc.setDrawColor(0);if(o[4]==='b'){doc.setFillColor(0);doc.circle(o[1],o[2],o[3],'FD')}else if(o[4]==='w'){doc.setFillColor(255,255,255);doc.circle(o[1],o[2],o[3],'FD')}else doc.circle(o[1],o[2],o[3],'S')}
-   else if(t==='R'){doc.setLineWidth(o[6]);doc.setDrawColor(0);if(o[5]==='w'){doc.setFillColor(255,255,255);doc.rect(o[1],o[2],o[3],o[4],'FD')}else doc.rect(o[1],o[2],o[3],o[4],'S')}
+   else if(t==='C'){doc.setLineWidth(o[5]);doc.setDrawColor(0);if(o[4]==='b'){doc.setFillColor(0);doc.circle(o[1],o[2],o[3],'FD')}else if(o[4]==='w'){doc.setFillColor(255,255,255);doc.circle(o[1],o[2],o[3],'FD')}else if(o[4][0]==='#'){doc.setFillColor(o[4]);doc.circle(o[1],o[2],o[3],'F')}else doc.circle(o[1],o[2],o[3],'S')}
+   else if(t==='R'){doc.setLineWidth(o[6]||.01);doc.setDrawColor(0);if(o[5]==='w'){doc.setFillColor(255,255,255);doc.rect(o[1],o[2],o[3],o[4],+o[6]?'FD':'F')}else if(o[5][0]==='#'){doc.setFillColor(o[5]);doc.rect(o[1],o[2],o[3],o[4],+o[6]?'FD':'F')}else doc.rect(o[1],o[2],o[3],o[4],'S')}
+   else if(t==='I'){try{const fm=/^data:image\/png/i.test(o[5])?'PNG':'JPEG';doc.addImage(o[5],fm,o[1],o[2],o[3],o[4])}catch(e){}}
    else if(t==='F'){doc.setFillColor(0);doc.triangle(o[1],o[2],o[3],o[4],o[5],o[6],'F')}
    else if(t==='T'){let str=o[3].replace(/Ω/g,'Ohm'),x=o[1];const z=o[4];
     doc.setFont('helvetica',o[7]&&o[8]?'bolditalic':o[7]?'bold':o[8]?'italic':'normal');doc.setFontSize(z*pt);doc.setTextColor(o[9]||'#000000');
@@ -885,14 +954,14 @@ function symIcon(t){const d=mk();
  if(TYPES[t]||LTYPES[t])sym(d,t,0,0,1,'',1);else breakerV(d,6,5.5);return`<svg viewBox="-1 -6.2 16 12.4">${opsSVG(d.o)}</svg>`}
 const CATS=[['Voorgevormde kringen','pre:0'],['Bord','kring'],['Stopcontacten','sc_ak'],['Schakelaars','sw1'],['Verlichting','li'],['Toestellen','t_kook'],['Overige','af'],['Laatst gebruikt','★']];
 function libAll(){return[...CFG.presets.map((x,i)=>['pre:'+i,`${x.naam} · ${x.polen} ${x.curve}${x.A}A · ${x.kabelType} ${x.kabel}${(x.punten||[]).length>2?` · ${x.punten.length} symbolen`:''}`,'Voorgevormde kringen']),['kring','Lege kring (automaat + leiding)','Bord'],['diff','Differentieel','Bord'],...Object.entries(TYPES).map(([k,t])=>[k,t.l,t.g])]}
-function libHtml(){const q=norm(E.q),all=libAll(),btn=e=>`<button class="sy${E.sym===e[0]?' on':''}" data-sym="${e[0]}">${symIcon(e[0])}<span>${esc(e[1])}</span></button>`;
+function libHtml(){const q=norm(E.q),all=libAll(),btn=e=>{const[n,...r]=String(e[1]).split(' · ');return`<button class="sy${E.sym===e[0]?' on':''}" data-sym="${e[0]}" title="${esc(e[1])}">${symIcon(e[0])}<span>${esc(n)}${r.length?`<small>${esc(r.join(' · '))}</small>`:''}</span></button>`};
  if(q)return all.filter(e=>norm(e[1]).includes(q)).map(btn).join('')||'<p class="note" style="padding:8px">Geen symbool gevonden.</p>';
  if(!E.cat)E.cat=CATS[0][0];
  const list=E.cat==='Laatst gebruikt'?E.recent.map(k=>all.find(e=>e[0]===k)).filter(Boolean):all.filter(e=>e[2]===E.cat);
  return`<h4>${E.cat}</h4>`+(list.map(btn).join('')||'<p class="note" style="padding:8px">Nog niets gebruikt.</p>')}
 const catsHtml=()=>CATS.map(c=>`<button class="ct${E.cat===c[0]&&!E.q?' on':''}" data-cat="${c[0]}" title="${c[0]}">${c[1]==='★'?'<span style="font-size:20px;line-height:1">★</span>':symIcon(c[1])}</button>`).join('');
 function vSide(){const cd=codes(S),L=locate(E.sel);if(E.sel&&!L)E.sel=null;
- let h=`<datalist id="kamers">${S.kamers.map(k=>`<option value="${esc(k)}">`).join('')}</datalist>`;
+ let h=`<datalist id="kamers">${S.kamers.map(k=>`<option value="${esc(k)}">`).join('')}</datalist><div class="props">`;
  if(L){const bp=`borden.${L.bx}`,gp=`${bp}.groepen.${L.gi}`,kp=`${gp}.kringen.${L.ki}`,dd=`data-g="${L.gi}" data-k="${L.ki}"`;
   if(L.t==='p'){const pp=`${kp}.punten.${L.pi}`;
    h+=`<h2 style="font-size:14px;margin:12px 0 8px"><span class="lb">${cd.k[L.k.id]}${L.pi+1}</span> Eigenschappen symbool</h2><div class="grid">
@@ -903,8 +972,9 @@ function vSide(){const cd=codes(S),L=locate(E.sel);if(E.sel&&!L)E.sel=null;
    <div class="row"><button class="sm" data-a="upK" ${dd}>← links</button><button class="sm" data-a="dnK" ${dd}>rechts →</button><button class="sm" data-a="dupK" ${dd}>Kopiëren</button><button class="sm danger" data-a="delK" ${dd}>Wissen</button></div><div class="row"><button class="sm" data-a="saveAsPre" data-kid="${L.k.id}">★ Bewaar als voorgevormde kring</button></div><p class="note">${L.k.bron?'Gekoppeld aan CaDos: wijzigingen, tussenvoegen, verplaatsen en wissen gebeuren ook in de zekeringkast; de letter volgt CaDos.':L.b.kastId?`Deze kring bestaat nog niet in de zekeringkast van CaDos.</p><div class="row"><button class="sm pri" data-a="naarCados" ${dd}>In CaDos aanmaken</button></div><p class="note">`:'Alleen in CaDraw (bord niet gekoppeld aan CaDos).'}</p>`}
   else if(L.t==='g'){h+=`<h2 style="font-size:14px;margin:12px 0 8px"><span class="lb">${cd.g[L.g.id]||'Δ'}</span> Eigenschappen differentieel</h2><div class="grid">${fld('Gevoeligheid (mA)',gp+'.mA',{n:1,opts:[10,30,100,300]})}${fld('Stroom (A)',gp+'.A',{n:1,opts:[25,40,63,80]})}${fld('Polen',gp+'.polen',{opts:POL})}${fld('Type',gp+'.type',{opts:['A','A-SI','B','F','AC']})}</div>${L.g.bron?'':`<div class="row"><button class="sm danger" data-a="delG" data-g="${L.gi}">Wissen</button></div>`}`}
   else{h+=`<h2 style="font-size:14px;margin:12px 0 8px">Hoofddifferentieel</h2><div class="grid">${fld('Gevoeligheid (mA)',bp+'.hoofd.mA',{n:1,opts:[30,100,300]})}${fld('Stroom (A)',bp+'.hoofd.A',{n:1,opts:[25,40,63,80,100]})}${fld('Polen',bp+'.hoofd.polen',{opts:POL})}${fld('Type',bp+'.hoofd.type',{opts:['A','A-SI','B','F','AC']})}${fld('Voedingskabel','project.voeding')}${fld('Aarding','project.aarding')}</div>`}}
+ h+='</div>';
  if(!E.cat)E.cat=CATS[0][0];
- if(E.mode==='teken')h+=`<input id="libq" placeholder="Zoek symbool" value="${esc(E.q)}" style="margin-top:${L?10:0}px"><div class="libw"><div class="cats" id="libc">${catsHtml()}</div><div class="lib" id="libl">${libHtml()}</div></div>`;
+ if(E.mode==='teken')h+=`<input id="libq" placeholder="Zoek symbool" value="${esc(E.q)}" style="margin:0 0 8px;flex:none"><div class="libw"><div class="cats" id="libc">${catsHtml()}</div><div class="lib" id="libl">${libHtml()}</div></div>`;
  else if(!L)h+=`<p class="note" style="margin-top:0">${E.mode==='einde'?'Rode stippellijn = zelf aangeduid pagina-einde, grijs = automatisch.':E.mode==='mv'?'Verplaatsen: eerst de kring, dan de plaats.':'Tik in het schema op een symbool, een automaat of een differentieel.'}</p>`;
  return h}
 /* tekenscherm: elk bord als één doorlopende rij; pagina-einden als stippellijnen (rood = zelf aangeduid,
@@ -945,10 +1015,35 @@ function kringTabel(){const cd=codes(S);
 /* 22/11/2026 (punt 16): in CaSuite is CaMat de enige materiaallijst -- hier één knop "Naar CaMat" */
 function vMat(){if(EMB&&EMB.naarCaMat){const n=materials(S).length;return`<div class="card"><h2>Materiaal</h2><p class="note">De materiaallijst van dit project staat in <b>CaMat › Project</b>. Uit dit schema worden ${n} regel(s) afgeleid (kabellengtes uit het veld Lengte per kring); ze komen daar bij, of worden bijgewerkt.</p><div class="row"><button class="pri" data-a="naarCaMat">Naar CaMat →</button></div></div>`}
  return`<div class="card"><h2>Materiaallijst <small>afgeleid uit het schema; kabellengtes uit het veld Lengte per kring</small><span style="flex:1"></span><button class="sm" data-a="csv">Exporteren naar Excel (CSV)</button></h2><div class="tw"><table><tr><th>Omschrijving</th><th class="n">Aantal</th></tr>${materials(S).map(m=>`<tr><td>${esc(m[0])}</td><td class="n">${m[1]}</td></tr>`).join('')}</table></div></div>`}
-function vPrint(){const pr=S.print||(S.print={schema:true,plan:true,kringen:true,mat:false}),pg=allPages(S,pr);if(!pr.formaat)pr.formaat='A4';
- return`<div class="card"><h2>Dossier samenstellen</h2>${[['schema','Eendraadschema'],['plan','Situatieplan elektro'],['planMuziek','Situatieplan muziek'],['planAlarm','Situatieplan alarm'],['planNetwerk','Situatieplan netwerk'],['kringen','Lijst met kringen'],['mat','Materiaallijst']].filter(x=>!(x[0]==='mat'&&EMB&&EMB.naarCaMat)).map(x=>`<label class="chkl"><input type="checkbox" data-c="print.${x[0]}" data-r${pr[x[0]]?' checked':''}>${x[1]}</label>`).join('')}
- <div class="row"><button class="pri" data-a="pdf">PDF maken (${pg.length} blad${pg.length===1?'':'en'})</button><button class="sm" data-a="zo">−</button><button class="sm" data-a="zi">+</button><button class="sm" data-a="trik" title="Eendraadschema en situatieplan als .trik-bestand om in Trikker te openen">Exporteer naar Trikker (.trik)</button><label class="pck" style="margin-left:6px">Bladen <select data-b="print.paginering" data-r style="width:auto"><option value="auto">automatisch</option><option value="zelf"${zelfEinden(S)?' selected':''}>zelf aangeduid</option></select></label><label class="pck" style="margin-left:6px">Papier <select data-b="print.formaat" data-r style="width:auto">${Object.keys(FORMATEN).map(f=>`<option${pr.formaat===f?' selected':''}>${f}</option>`).join('')}</select> liggend</label><span class="note">Elke laag van het situatieplan komt op een eigen blad. Titelblok: zie tabblad Document.</span></div></div>
- <div class="pages">${pg.map(p=>pageSVG(p,false)).join('')||'<p style="color:#fff;padding:20px">Niets geselecteerd.</p>'}</div>`}
+/* ---- Printcentrum (zelfde opbouw als in CaDos en CaCalc): 1. volledig dossier, 2. zelf samenstellen, 3. losse documenten ---- */
+function prDef(){const pr=S.print||(S.print={});['titel','schema','plan','kringen'].forEach(k=>{if(pr[k]===undefined)pr[k]=true});if(!pr.formaat)pr.formaat='A4';if(!pr.bordUit)pr.bordUit={};return pr}
+const PC_PLAN=[['plan','elektro'],['planMuziek','muziek'],['planAlarm','alarm'],['planNetwerk','netwerk']];
+function laagHeeft(laag){return S.plannen.some(pl=>laag==='elektro'?(pl.items.some(i=>laagVan(i)===laag)||pl.muren.length):pl.items.some(i=>laagVan(i)===laag))}
+function pcVersieTekst(pr){return pr.versie?String(pr.versie):String((+pr.afdrukNr||0)+1)}
+function vPrint(){const pr=prDef(),pg=allPages(S,pr),nr=+pr.afdrukNr||0,matOk=!(EMB&&EMB.naarCaMat);
+ const cb=(k,l,extra='')=>`<label class="pcc"><input type="checkbox" data-c="print.${k}" data-r${pr[k]?' checked':''}> <span>${l}${extra}</span></label>`;
+ const leeg=t=>` <span class="note">${t}</span>`;
+ const borden=S.borden.map(b=>`<label class="pcc"><input type="checkbox" data-a="pcBord" data-bid="${b.id}"${pr.bordUit[b.id]?'':' checked'}${pr.schema?'':' disabled'}> <span>${esc(b.naam||'Zekeringkast')}</span> <span class="note">(${b.groepen.reduce((n,g)=>n+g.kringen.length,0)} kringen)</span></label>`).join('');
+ return`<div class="pcw"><div class="pcl">
+ <div class="pckop"><h2>Printcentrum</h2><p>Alle documenten van deze tekening op één plek: alles in één keer, of zelf samengesteld. Elke afdruk begint met het Casentis-titelblad.</p></div>
+ <div class="card pcb"><div class="pcbk"><span class="pcnr">1</span><div><strong>Volledig dossier</strong><div class="note">Titelblad, eendraadschema, situatieplannen (elektro, muziek, alarm, netwerk), lijst met kringen${matOk?' en materiaallijst':''}. Lege onderdelen worden overgeslagen.</div></div></div>
+  <label class="pcversie" title="Versie op het titelblad. Leeg = automatisch: elke afdruk vanuit het Printcentrum telt één op.">Versie <input data-b="print.versie" data-r placeholder="auto (${nr?nr+' → '+(nr+1):'1'})" value="${esc(pr.versie||'')}"></label>
+  <div class="pcknop"><button class="pri" data-a="pcAlles">🖨 Alles afdrukken (PDF)</button></div></div>
+ <div class="card pcb"><div class="pcbk"><span class="pcnr">2</span><div><strong>Zelf samenstellen</strong><div class="note">Vink aan wat mee moet. Het voorbeeld rechts toont enkel wat aangevinkt is.</div></div></div>
+  <div class="pcsnel"><span class="note">Snel kiezen:</span><button class="sm" data-a="pcSnel" data-v="alles">Alles</button><button class="sm" data-a="pcSnel" data-v="schemas">Enkel schema's</button><button class="sm" data-a="pcSnel" data-v="plannen">Enkel plannen</button><button class="sm" data-a="pcSnel" data-v="lijsten">Enkel lijsten</button><button class="sm" data-a="pcSnel" data-v="niets">Niets</button></div>
+  <div class="pcg">Algemeen</div>${cb('titel','Titelblad',leeg('projectgegevens, inhoud, versie'))}
+  <div class="pcg">Eendraadschema</div>${cb('schema','Eendraadschema')}<div class="pcsub">${borden}</div>
+  <div class="pcg">Situatieplan</div>${PC_PLAN.map(([k,l])=>cb(k,'Situatieplan '+l,laagHeeft(l)?'':leeg('(nog leeg)'))).join('')}
+  <div class="pcg">Lijsten</div>${cb('kringen','Lijst met kringen')}${matOk?cb('mat','Materiaallijst'):''}
+  <div class="pcg">Opmaak</div>
+  <div class="pcopm"><label>Papier <select data-b="print.formaat" data-r>${Object.keys(FORMATEN).map(f=>`<option${pr.formaat===f?' selected':''}>${f}</option>`).join('')}</select> liggend</label>
+   <label>Bladen eendraadschema <select data-b="print.paginering" data-r><option value="auto">automatisch</option><option value="zelf"${zelfEinden(S)?' selected':''}>zelf aangeduid</option></select></label></div>
+  <div class="pcknop"><button class="pri" data-a="pdf">🖨 Selectie afdrukken (PDF)</button><span class="note">${pg.length} blad${pg.length===1?'':'en'}</span></div></div>
+ <div class="card pcb"><div class="pcbk"><span class="pcnr">3</span><div><strong>Losse documenten</strong></div></div>
+  <div class="pcknop"><button class="sm" data-a="pcKastdeur" title="Lijst met kringen zonder titelblad, voor in de kastdeur">📄 Lijst kringen (kastdeur)</button><button class="sm" data-a="trik" title="Eendraadschema en situatieplan als .trik-bestand voor Trikker">⇄ Exporteer naar Trikker (.trik)</button>${matOk?'<button class="sm" data-a="csv">⬇ Materiaallijst (CSV)</button>':''}</div>
+  <p class="note" style="margin:8px 0 0">Het eendraadschema op een ander papierformaat (A4/A3/A2) kies je hierboven bij <b>Opmaak</b>.</p></div>
+ </div><div class="pcr"><div class="pcrk"><b>Voorbeeld</b><span class="note">${pg.length} blad${pg.length===1?'':'en'} · ${pr.formaat} liggend</span><span style="flex:1"></span><button class="sm" data-a="zo">−</button><button class="sm" data-a="zi">+</button></div>
+ <div class="pages">${pg.map(p=>pageSVG(p,false)).join('')||'<p style="color:#fff;padding:20px">Niets aangevinkt.</p>'}</div></div></div>`}
 function vPlan(){P.pi=clamp(P.pi,0,S.plannen.length-1);const pl=S.plannen[P.pi],H=pl.h||707,ix=pindex(S),gs=laagGroepen(P.laag),cd=codes(S);if(!pl.teksten)pl.teksten=[];
  if(!gs.some(g=>g.id===P.kring))P.kring=gs[0]?gs[0].id:'';
  const placed=new Set(S.plannen.flatMap(p=>p.items.map(i=>i.pid))),kr=gs.find(g=>g.id===P.kring),tot=gs.reduce((n,g)=>n+g.comps.length,0),opLaag=new Set(gs.flatMap(g=>g.comps.map(c=>c.id)));
@@ -1001,11 +1096,11 @@ function vPlan(){P.pi=clamp(P.pi,0,S.plannen.length-1);const pl=S.plannen[P.pi],
   <div class="seg plg">${LAGEN.map(([k,n])=>`<button data-a="plaag" data-l="${k}" class="${P.laag===k?'on':''}">${n}</button>`).join('')}</div>
   <div class="ptools"><button class="${P.mode==='teken'&&P.wat==='muur'?'on':''}" data-a="pwat" data-w="muur" title="Muren tekenen">⌂<small>Muren</small></button><button class="${P.mode==='teken'&&P.wat==='tekst'?'on':''}" data-a="pwat" data-w="tekst" title="Tekst plaatsen"><i style="font-family:serif">abc</i><small>Tekst</small></button></div>
   <div class="pcols"><div class="plet">${lets}</div><div class="pcomp">${comp}</div></div></div>
- <div><p class="note" style="margin:0 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>${hint}</span>${rotKnop}</p><div class="pages">${svg}</div></div></div>`}
+ <div class="pmain"><p class="note" style="margin:0 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>${hint}</span>${rotKnop}</p><div class="pages">${svg}</div></div></div>`}
 function render(){gc();const nw=checks(S).filter(x=>x.lvl==='w').length;
- $('#tabs').innerHTML=[['doc','Document'],['schema','Eendraadschema'],['plan','Situatieplan'],['kring','Kringen'+(nw?`<span class="badge">${nw}</span>`:'')],['mat',EMB&&EMB.naarCaMat?'Materiaal':'Materiaallijst'],['print','Afdrukken'],['extra','Extra']].map(t=>`<button data-tab="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('');
+ $('#tabs').innerHTML=[['doc','Document'],['schema','Eendraadschema'],['plan','Situatieplan'],['kring','Kringen'+(nw?`<span class="badge">${nw}</span>`:'')],['mat',EMB&&EMB.naarCaMat?'Materiaal':'Materiaallijst'],['print','Printcentrum'],['extra','Extra']].map(t=>`<button data-tab="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('');
  const sc=document.querySelector('.pages'),sx=sc?sc.scrollLeft:0,sy=sc?sc.scrollTop:0,sd=$('.lib'),ls=sd?sd.scrollTop:0;
- $('#v').classList.toggle('breed',tab==='schema');
+ $('#v').classList.toggle('breed',tab==='schema'||tab==='plan'||tab==='print');
  $('#v').innerHTML=tab==='doc'?vDoc():tab==='kring'?vKring():tab==='mat'?vMat():tab==='print'?vPrint():tab==='extra'?vExtra():tab==='plan'?vPlan():vSchema();
  const s2=document.querySelector('.pages');if(s2&&sc){s2.scrollLeft=sx;s2.scrollTop=sy}const l2=$('.lib');if(l2)l2.scrollTop=ls}
 let tt;function toast(msg,undo){$('#tmsg').textContent=msg;$('#tundo').style.display=undo?'':'none';$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',undo?7000:3800)}
@@ -1077,6 +1172,13 @@ function trikExport(st){
   +`  <Klant>\r\n    <Adres>\r\n${adr(pr.adres)}    </Adres>\r\n    <Naam>${X(pr.klant||pr.naam||'')}</Naam>\r\n    <Werfadres>\r\n${adr(pr.adres)}    </Werfadres>\r\n  </Klant>\r\n`
   +`  <Gebruiker Naam="${X(pr.tekenaar||pr.installateur||'Casentis')}" />\r\n  <HandtekeningEigenaar ColorInt="-16777216" LuminanceMid="231" LuminanceDev="25" Scale="1" SelectionSourceRight="250" SelectionSourceBottom="177" />\r\n  <HandtekeningInstallateur ColorInt="-16777216" LuminanceMid="231" LuminanceDev="25" Scale="1" SelectionSourceRight="250" SelectionSourceBottom="177" />\r\n`
   +`  <Grondplan>\r\n    <Breedte>22000</Breedte>\r\n    <Hoogte>15000</Hoogte>\r\n    <Pages>\r\n${pages.join('')}    </Pages>\r\n  </Grondplan>\r\n</Document>\r\n`}
+/* afdruk maken; met versie = het titelblad krijgt de (automatische) versie en de teller gaat één omhoog */
+async function drukAf(parts,metVersie,naam){const pr=prDef();try{await laadLogo();
+ if(metVersie)pr._versie=pcVersieTekst(pr);
+ if(!allPages(S,parts).length){delete pr._versie;toast('Vink in het Printcentrum minstens één onderdeel met inhoud aan.');return}
+ const blob=buildPdf(S,parts).output('blob');
+ if(metVersie&&!pr.versie)pr.afdrukNr=(+pr.afdrukNr||0)+1;delete pr._versie;persist();
+ await saveFile(naam?fname('pdf').replace(/\.pdf$/,'-'+naam+'.pdf'):fname('pdf'),blob);render()}catch(err){delete pr._versie;toast(err.message)}}
 async function saveFile(filename,data){
  let dl=null;try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}
  if(dl){try{await dl.save({filename,data});toast('Bewaard: '+filename)}catch(e){if(!e||e.code!=='declined')toast('Bewaren lukt hier niet ('+((e&&e.code)||'fout')+')')}return}
@@ -1304,7 +1406,12 @@ document.addEventListener('click',async e=>{
  else if(a==='json')saveFile(fname('json'),JSON.stringify(S,null,1));
  else if(a==='trik'){try{saveFile(fname('trik').replace(/^cadraw-/,''),trikExport(S));toast('Trikker-bestand gemaakt: openen in Trikker via Bestand > Openen')}catch(e){melding('Export naar Trikker mislukt',e.message)}}
  else if(a==='csv')saveFile(fname('csv'),'﻿Omschrijving;Aantal\r\n'+materials(S).map(m=>`"${m[0].replace(/"/g,'""')}";${m[1]}`).join('\r\n'));
- else if(a==='pdf'){try{const pr=S.print||{schema:true,plan:true};if(!allPages(S,pr).length){toast('Kies onder Afdrukken minstens één onderdeel met inhoud.');return}saveFile(fname('pdf'),buildPdf(S,pr).output('blob'))}catch(err){toast(err.message)}}
+ else if(a==='pdf')await drukAf(prDef(),true);
+ else if(a==='pcAlles'){const pr=prDef();await drukAf(Object.assign({},pr,{titel:true,schema:true,plan:true,planMuziek:true,planAlarm:true,planNetwerk:true,kringen:true,mat:true,bordUit:{}}),true)}
+ else if(a==='pcKastdeur')await drukAf({kringen:true,formaat:prDef().formaat},false,'lijst-kringen');
+ else if(a==='pcSnel'){const v=b.dataset.v,pr=prDef(),K=['titel','schema','plan','planMuziek','planAlarm','planNetwerk','kringen','mat'],aan={alles:K,schemas:['titel','schema'],plannen:['titel','plan','planMuziek','planAlarm','planNetwerk'],lijsten:['titel','kringen','mat'],niets:[]}[v]||[];
+  mut('',()=>{K.forEach(k=>pr[k]=aan.includes(k));if(v==='alles')pr.bordUit={}})}
+ else if(a==='pcBord'){const pr=prDef();mut('',()=>{if(b.checked)delete pr.bordUit[b.dataset.bid];else pr.bordUit[b.dataset.bid]=true})}
  else if(a==='zi'||a==='zo'){zoom=clamp(zoom*(a==='zi'?1.25:.8),.35,3);render()}
  else if(a==='pzi'||a==='pzo'){P.zoom=clamp(P.zoom*(a==='pzi'?1.25:.8),.3,4);render()}
  else if(a==='goK')goKring(b.dataset.kid);
@@ -1372,6 +1479,14 @@ document.addEventListener('pointerup',async e=>{if(e.button===2)return;const pl=
 document.addEventListener('contextmenu',e=>{const s=e.target.closest&&e.target.closest('#plan');if(!s)return;e.preventDefault();const pl=S.plannen[P.pi],tl=ptool();
  if(tl==='punt'&&P.punt){P.rot=(P.rot+1)%4;const g=$('#ghost');if(g)g.innerHTML=ghostHtml(pl);const kb=$('[data-a=prot]');if(kb)kb.textContent=`↻ Draaien (${P.rot*90}°)`;return}
  const g=e.target.closest('[data-it]');if(g){const it=pl.items.find(i=>i.id===g.dataset.it);if(it)mut('',()=>{it.rot=((it.rot||0)+1)%4;P.sel=it.id})}});
+/* tekenvlak eendraadschema: slepen op een lege plek = schuiven, muiswiel = horizontaal schuiven (geen zichtbare scrollbalken) */
+let PAN=null;
+document.addEventListener('pointerdown',e=>{const sc=e.target.closest&&e.target.closest('#sch.strip');if(!sc||e.button!==0||e.target.closest('.hit,.addm,[data-einde]'))return;
+ PAN={sc,x:e.clientX,y:e.clientY,l:sc.scrollLeft,t:sc.scrollTop,m:false}});
+document.addEventListener('pointermove',e=>{if(!PAN)return;const dx=e.clientX-PAN.x,dy=e.clientY-PAN.y;if(!PAN.m&&Math.hypot(dx,dy)<4)return;PAN.m=true;PAN.sc.classList.add('pan');PAN.sc.scrollLeft=PAN.l-dx;PAN.sc.scrollTop=PAN.t-dy});
+document.addEventListener('pointerup',()=>{if(PAN){PAN.sc.classList.remove('pan');PAN=null}});
+document.addEventListener('wheel',e=>{const sc=e.target.closest&&e.target.closest('#sch.strip');if(!sc||e.ctrlKey)return;
+ if(sc.scrollHeight<=sc.clientHeight+2||e.shiftKey){sc.scrollLeft+=e.deltaY||e.deltaX;e.preventDefault()}},{passive:false});
 document.addEventListener('keydown',e=>{if(tab!=='plan'||/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName||''))return;
  if(e.key==='r'||e.key==='R'){if(ptool()==='punt'&&P.punt){P.rot=(P.rot+1)%4;const g=$('#ghost');if(g)g.innerHTML=ghostHtml(S.plannen[P.pi]);const kb=$('[data-a=prot]');if(kb)kb.textContent=`↻ Draaien (${P.rot*90}°)`}
   else if(P.sel){const it=S.plannen[P.pi].items.find(i=>i.id===P.sel);if(it)mut('',()=>{it.rot=((it.rot||0)+1)%4})}}

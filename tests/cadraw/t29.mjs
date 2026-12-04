@@ -1,0 +1,15 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import fs from 'fs';
+const dos=JSON.parse(fs.readFileSync('/home/claude/edstest/dieltjens.json','utf8'));
+const b = await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const p = await b.newPage({viewport:{width:1366,height:768}});const errs=[];p.on('pageerror',e=>errs.push('PAGEERR '+e.message));
+await p.route('**/jspdf.umd.min.js',r=>r.fulfill({path:'/home/claude/edstest/node_modules/jspdf/dist/jspdf.umd.min.js',contentType:'text/javascript'}));
+await p.route('**/fonts.googleapis.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));
+await p.goto('file:///home/claude/casuite/cadraw-bron.html');await p.waitForTimeout(500);
+await p.evaluate(d=>{const st=fromCaDos(d);st.cadosLokaal=d;st.project.adres='Heidebergen 31, 9830 Sint-Martens-Latem';S=st;tab='print';render()},dos);
+const b64=await p.evaluate(async()=>{const pr=prDef();pr._versie=pcVersieTekst(pr);const doc=buildPdf(S,Object.assign({},pr,{titel:true,schema:true,kringen:true,mat:true}));delete pr._versie;return doc.output('datauristring').split(',')[1]});
+fs.writeFileSync('/home/claude/edstest/pc.pdf',Buffer.from(b64,'base64'));
+await p.click('[data-a=pcSnel][data-v=schemas]');await p.waitForTimeout(200);
+console.log('na enkel schemas:',await p.evaluate(()=>JSON.stringify(S.print)));
+await p.screenshot({path:'/home/claude/edstest/pc.png'});
+console.log(errs.join('\n')||'no errors');await b.close();
