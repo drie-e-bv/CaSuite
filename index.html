@@ -7527,6 +7527,34 @@ function ovStandaardKabel(m){
   return a<=10 ? "3G1,5" : a<=20 ? "3G2,5" : a<=32 ? "3G6" : "3G10";
 }
 let ovFocus = null, ovVolgende = null;
+/* 04/12/2026 (Peter): "klemmenlijst in mijn kast, maar daar staat niks in". Klemmen kwamen enkel op een
+   rijgklemmenmodule die er al stond op het moment dat ze aangemaakt werden. Deze update maakt eerst de
+   ontbrekende klemmen aan (op klemmen aangevinkt) en zet daarna alle klemmen van deze kast die nog op geen
+   enkele module staan op de gegeven module (of de eerste rijgklemmenmodule van de kast). */
+function zkRijgklemmenBijwerken(kast, rk){
+  kast = kast || huidigeZekeringKast();
+  try{ if(typeof autoZekeringKlemmen==="function") autoZekeringKlemmen(); }catch(e){ console.warn("CaDos: klemmen", e); }
+  rk = rk || kast.rijen.flatMap(r=> r.items).find(m=> m.categorie==="Rijgklemmenmodule");
+  if(!rk) return {module:false, n:0};
+  const il = state.interlex || {items:[]};
+  const opModule = new Set();
+  state.zekeringen.kasten.forEach(k=> k.rijen.forEach(r=> r.items.forEach(m=>{ if(m.categorie==="Rijgklemmenmodule" && m!==rk) (m.rijgklemKlemIds||[]).forEach(id=> opModule.add(id)); })));
+  const kastVanMod = (id)=> state.zekeringen.kasten.find(k=> k.rijen.some(r=> r.items.some(m=> m.id===id)));
+  const meerKasten = state.zekeringen.kasten.length > 1;
+  const hoortHier = (klem)=>{
+    if(!meerKasten) return true;
+    const modId = klem.bronType==="zekeringen" && klem.bronId ? String(klem.bronId).split("::")[0] : "";
+    const k = modId ? kastVanMod(modId) : null;
+    return !k || k===kast;
+  };
+  if(!Array.isArray(rk.rijgklemKlemIds)) rk.rijgklemKlemIds = [];
+  const voor = rk.rijgklemKlemIds.length;
+  const bestaand = new Set(il.items.map(k=> k.id));
+  rk.rijgklemKlemIds = rk.rijgklemKlemIds.filter(id=> bestaand.has(id));   // verwijderde klemmen eruit
+  il.items.forEach(klem=>{ if(!opModule.has(klem.id) && !rk.rijgklemKlemIds.includes(klem.id) && hoortHier(klem)) rk.rijgklemKlemIds.push(klem.id); });
+  if(typeof berekenRijgklemBreedte==="function") rk.breedte = berekenRijgklemBreedte(rk.rijgklemKlemIds.length);
+  return {module:true, n: rk.rijgklemKlemIds.length, bij: rk.rijgklemKlemIds.length - voor};
+}
 function renderComponentenOverzicht(codes, rebuildAll, openEditor){
   const rijen = [];
   huidigeZekeringKast().rijen.forEach(rij=>{
@@ -7536,7 +7564,7 @@ function renderComponentenOverzicht(codes, rebuildAll, openEditor){
     });
   });
   const wrap = el(`<div class="card" style="margin-top:18px;">
-    <div class="card-head"><h3>Overzicht componenten</h3><span class="hint">${rijen.length} stuk(s) · pas benoeming, ampère, klemmen en kabel hier aan · code aantikken = module-editor · Enter = volgende rij</span></div>
+    <div class="card-head"><h3>Overzicht componenten</h3><button type="button" class="btn small ov-rk-update" title="Ontbrekende klemmen aanmaken (Op klemmen ✓) en alle klemmen van deze kast op de rijgklemmenmodule zetten">↻ Rijgklemmen bijwerken</button><span class="hint">${rijen.length} stuk(s) · pas benoeming, ampère, klemmen en kabel hier aan · code aantikken = module-editor · Enter = volgende rij</span></div>
     <div class="card-body" style="padding:0;overflow-x:auto;">
       <table class="grid ov-tabel">
         <thead><tr><th>Code</th><th>Type</th><th>Specs</th><th>Benoeming</th><th>Ampère</th><th>Op klemmen</th><th>Aantal kabels</th><th>Type kabel</th></tr></thead>
@@ -7550,6 +7578,11 @@ function renderComponentenOverzicht(codes, rebuildAll, openEditor){
     tbody.appendChild(el(`<tr class="emptyrow"><td colspan="8">Nog geen componenten geplaatst.</td></tr>`));
   }
   const herbouw = (id, veld)=>{ ovFocus = ovVolgende || {id, veld}; ovVolgende = null; rebuildAll(); };
+  wrap.querySelector(".ov-rk-update").addEventListener("click", ()=>{
+    const r = zkRijgklemmenBijwerken();
+    if(!r.module){ toast("Er staat nog geen rijgklemmenmodule in deze kast — voeg er een toe (Rijgklemmenmodule) en tik daar op ↻ Update"); return; }
+    save(); rebuildAll(); toast(`Rijgklemmen bijgewerkt: ${r.n} klem(men) op de module${r.bij ? " (" + r.bij + " nieuw)" : ""}`);
+  });
   rijen.forEach(m=>{
     const cat = m.categorie || "Overig";
     const code = codes[m.id] || "—";
@@ -9969,6 +10002,12 @@ function renderStagingArea(item, rebuildAll, selectModule, editingId, clearStagi
   const codes = {}; // een niet-geplaatste module heeft nog geen code
   grid.appendChild(renderModuleChip(item, null, grid, rebuildAll, "", editingId===item.id, selectModule, clearStaging));
   box.querySelector("#stagingQuick").appendChild(renderQuickStagingControls(item, rebuildAll));
+  // 04/12/2026 (Peter): rijgklemmenmodule meteen vullen met de klemmen van deze kast
+  if(item.categorie==="Rijgklemmenmodule"){
+    const up = el(`<button type="button" class="btn small btn-primary" style="margin-top:8px;" title="Alle klemmen van deze kast (Op klemmen ✓) op deze module zetten">↻ Update: klemmen van deze kast toevoegen</button>`);
+    up.addEventListener("click", ()=>{ const r = zkRijgklemmenBijwerken(huidigeZekeringKast(), item); save(); rebuildAll(); toast(`${r.n} klem(men) op de module`); });
+    box.querySelector("#stagingQuick").appendChild(up);
+  }
   if(editingId===item.id){
     box.appendChild(renderModuleEditor(item, codes, rebuildAll, selectModule, clearStaging, null, null));
   }
@@ -26982,29 +27021,41 @@ function zkPasSoortToe(t, soort){
   t.naamAuto = true;
 }
 // vaste voorzieningen uit het dossier (na het inlezen van de offerte staat alles al in state)
+// 04/12/2026 (Peter): de vaste voorzieningen komen er altijd bij, met als ruimte "Zekeringkast"
+// (technische ruimte: staat zo in de lijst, maar wordt geen kamer). Driverkasten: zoveel als er nodig zijn.
+const ZK_TECH_RUIMTE = "Zekeringkast";
+function zkVastKamer(lijst){ (lijst||[]).forEach(v=>{ if(v && !v.kamer) v.kamer = ZK_TECH_RUIMTE; }); return lijst; }
 function zkVasteVoorzieningen(bron){
   const out = [];
-  const voeg = (soort, naam, ref, extra)=> out.push(zkNieuwToestel(soort, Object.assign({bron:"vast", naam:zkUp(naam), naamAuto:false, ref}, extra||{})));
+  const voeg = (soort, naam, ref, extra)=> out.push(zkNieuwToestel(soort, Object.assign({bron:"vast", naam:zkUp(naam), naamAuto:false, ref, kamer: ZK_TECH_RUIMTE}, extra||{})));
   const alleMods = [];
   state.zekeringen.kasten.forEach(k=> k.rijen.forEach(r=> r.items.forEach(m=> alleMods.push(m))));
-  if(alleMods.some(m=> ["Voeding","Centrale","DALI","HVAC"].includes(m.categorie)) || (state.modules && state.modules.knx)) voeg("domotica","Domotica",{type:"domotica"});
+  const tb = ((bron && bron.tebepalen) || []).map(t=> String(t.oms||"").toLowerCase());
+  const uitOfferte = (re)=> tb.some(o=> re.test(o));   // staat al als toestel uit de offerte -> niet dubbel
+  // altijd
+  if(!((bron && bron.voedingen) || []).some(v=> /^alarm/i.test(v.sectie||""))) voeg("alarm","Alarm",{type:"alarm"});
+  voeg("domotica","Domotica",{type:"domotica"});
+  voeg("pv","Zonnepanelen",{type:"pv"});
+  if(!uitOfferte(/hvac|warmtepomp/)) voeg("warmtepomp","Warmtepomp",{type:"warmtepomp"});
+  if(!uitOfferte(/tuinverlichting/)) voeg("tuin","Tuinverlichting",{type:"tuin"});
+  if(!uitOfferte(/ventilat/)) voeg("ventilatie","Ventilatie",{type:"ventilatie"});
+  if(!uitOfferte(/hek|poort/)) voeg("poort","Garagepoort / hekken",{type:"poort"});
+  voeg("kastverlichting","Ledverlichting kasten",{type:"kastverlichting"});
   const pk = state.patchkast.kasten.filter(k=> k.items.length);
-  pk.forEach((k,i)=> voeg("patchkast", "Patchkast"+(pk.length>1?" "+(i+1):""), {type:"patchkast", kastId:k.id}));
-  const heeftAlarm = (state.alarmCentrale && state.alarmCentrale.type) || (state.alarm||[]).some(a=> a && (a.omschrijving||"").trim());
-  if(heeftAlarm && !bron.voedingen.some(v=> /^alarm/i.test(v.sectie||""))) voeg("alarm","Alarm",{type:"alarm"});
-  const heeftVideofoon = (state.toegangscontrole||[]).some(t=> /videofoon/i.test((t&&t.omschrijving)||""));
-  if(heeftVideofoon) voeg("videofoon","Videofoon",{type:"videofoon"});
+  if(pk.length) pk.forEach((k,i)=> voeg("patchkast", "Patchkast"+(pk.length>1?" "+(i+1):""), {type:"patchkast", kastId:k.id}));
+  else voeg("patchkast", "Patchkast", {type:"patchkast"});
+  // driverkasten: één automaat per driverkast die drivers heeft
   const dk = state.driverkast.kasten.filter(k=> k.items.some(d=>!d.leeg));
   dk.forEach((k,i)=> voeg("driverkast", "Driverkast "+(i+1)+(k.kamer?" "+k.kamer:""), {type:"driverkast", kastId:k.id}));
+  // afhankelijk van het dossier
+  const heeftVideofoon = (state.toegangscontrole||[]).some(t=> /videofoon/i.test((t&&t.omschrijving)||""));
+  if(heeftVideofoon) voeg("videofoon","Videofoon",{type:"videofoon"});
   const relais = alleMods.filter(m=> m.categorie==="Relais");
   const schakel = relais.filter(m=> !(m.uitgangen||[]).some(u=>u.type==="motor"));
   const motor = relais.filter(m=> (m.uitgangen||[]).some(u=>u.type==="motor"));
   schakel.forEach((m,i)=> voeg("actor", "Schakelactor "+(i+1), {type:"actor", moduleId:m.id}));
   motor.forEach((m,i)=> voeg("motoren", "Zonnewering "+(i+1), {type:"motoractor", moduleId:m.id}));
-  if(state.verwarming.items.some(z=>!z.leeg) || alleMods.some(m=> m.categorie==="HVAC")) voeg("verwarming","Verwarming collectoren",{type:"verwarming"});
-  if((state.zonnepanelen.items||[]).some(p=>!p.leeg) || bron.pv) voeg("pv","Zonnepanelen",{type:"pv"});
-  // kastverlichting (in-motion in de kast, geen actor): eigen voeding, zoals "LEDVERLICHTING KASTEN" op de plannen
-  if(state.kringen.items.some(k=> !k.leeg && /kastverlichting/i.test(k.info||""))) voeg("kastverlichting","Ledverlichting kasten",{type:"kastverlichting"});
+  voeg("verwarming","Verwarmingsturing collectoren",{type:"verwarming"});   // 04/12/2026: altijd
   state.laadpalen.items.filter(l=>!l.leeg).forEach((l,i)=> voeg("laadpaal", "Autolader "+(i+1), {type:"laadpaal", laadpaalId:l.id}));
   return out;
 }
@@ -27167,8 +27218,14 @@ function zkToestelLengte(t){
   }
   return t.kamer ? zkLengte([t.kamer]) : null;
 }
+/* 04/12/2026 (Peter): alles van HVAC samen op één 4P 30 mA differentieel: eerst de warmtepomp (4P), dan
+   eventueel de bijverwarming (4P), dan de elektrische radiatoren om beurten op L1, L2, L3, en daarna (verder in
+   dezelfde beurtrol) de sturing van de collectoren en de airco. */
+const ZK_HVAC_VOLGORDE = ["warmtepomp","bijverwarming","radiator","verwarming","airco"];
 function zkVerdeel(O){
-  const K = zkAlleKringen(O);
+  const K0 = zkAlleKringen(O);
+  const hvac = K0.filter(k=> ZK_HVAC_VOLGORDE.includes(k.soort) && k.diff!=="eigen");
+  const K = K0.filter(k=> !hvac.includes(k));
   const fasen = O.fasen===1 ? [""] : ["L1","L2","L3"];
   const last = {L1:0, L2:0, L3:0, "":0};
   const voegLast = (k, f)=>{ if(k.polen==="4P"||k.polen==="3P"){ fasen.forEach(x=> last[x] += k.W/fasen.length); } else last[f] += k.W; };
@@ -27181,7 +27238,8 @@ function zkVerdeel(O){
   });
   const hoofd = {key:"H", soort:"hoofd", polen:O.fasen===1?"2P":"4P", mA:"300mA", A:O.aansluitingA, fase:O.fasen===1?"":"L1L2L3N", items:[]};
   groepen.push(hoofd);
-  if(O.pv==="ja" || O.pv==="toekomst"){
+  // REM: bij zonnepanelen (nu of later) — ook als "Zonnepanelen (omvormer)" bij de vaste voorzieningen aangevinkt is
+  if(O.pv==="ja" || O.pv==="toekomst" || (O.vast||[]).some(t=> t.aan && t.soort==="pv")){
     hoofd.items.push({id:"rem", bron:"rem", soort:"rem", naam:"REMAUTOMAAT", polen:hoofd.polen, A:O.aansluitingA, diff:"300", W:0, kabel:"", curve:"C", orde:0, fase:hoofd.fase});
   }
   K.filter(k=> k.diff==="300" && vierP(k)).forEach(k=>{ k.fase = "L1L2L3N"; voegLast(k); hoofd.items.push(k); });
@@ -27219,7 +27277,7 @@ function zkVerdeel(O){
   monoGroepen.length = 0; monoGroepen.push(...volg, ...resG);
   monoGroepen.forEach(g=> g.items.sort(sorteer));
   // reserve
-  const aantalAut = K.length;
+  const aantalAut = K0.length;
   let reserve = Math.ceil(aantalAut * (parseFloat(O.reservePct)||0) / 100);
   const resItem = f=> ({id:cryptoId(), bron:"reserve", soort:"reserve", naam:"RESERVE", polen:"2P", A:"20A", diff:"30", W:0, kabel:"", curve:"C", orde:99, fase:f});
   let vrijePlaats = 0;
@@ -27233,6 +27291,17 @@ function zkVerdeel(O){
     // als de laatste mono-groep te veel zou zijn: 4P 30 mA komt na de mono-groepen (zoals Diff E op de plannen)
     groepen.push(g);
   }
+  if(hvac.length){
+    const hg = {key:"V", soort:"hvac", polen:O.fasen===1?"2P":"4P", mA:"30mA", A:"40A", fase:O.fasen===1?"":"L1L2L3N", items:[]};
+    let beurt = 0;
+    hvac.sort((a,b)=> (ZK_HVAC_VOLGORDE.indexOf(a.soort) - ZK_HVAC_VOLGORDE.indexOf(b.soort)) || String(a.naam).localeCompare(String(b.naam), "nl"))
+      .forEach(k=>{
+        if(vierP(k)){ k.fase = O.fasen===1 ? "" : "L1L2L3N"; voegLast(k); }
+        else { const f = (k.fase!=="auto" && fasen.includes(k.fase)) ? k.fase : fasen[beurt++ % fasen.length]; k.fase = f; last[f] += k.W; }
+        hg.items.push(k);
+      });
+    groepen.push(hg);
+  }
   groepen.push(...monoGroepen.filter(g=> g.items.length && g.reserveGroep)); // reserve-groepen achteraan (zoals Diff F)
   // codes: X-reeks vóór het hoofddifferentieel, daarna A, B, C …
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -27241,7 +27310,7 @@ function zkVerdeel(O){
     g.code = g.voorHoofd ? "X"+letters[x++] : (letters[n++]||"Z"+n);
     g.items.forEach((k,i)=> k.code = g.code + (letters[i] || i));
   });
-  return {groepen, last, vrijePlaats, kringen:K};
+  return {groepen, last, vrijePlaats, kringen:K0};
 }
 function zkControles(O, R){
   const fout = [], let_ = [];
@@ -27298,39 +27367,8 @@ function zkLayout(O, R, extraModules){
 }
 
 /* ---------- toepassen ---------- */
-function zkPasToe(O){
-  const R = zkVerdeel(O);
-  const kast = state.zekeringen.kasten[0] || (state.zekeringen.kasten.push(newZekeringKast("Zekeringkast 1")), state.zekeringen.kasten[0]);
-  const alle = [];
-  state.zekeringen.kasten.forEach(k=> k.rijen.forEach(r=> r.items.forEach(m=> alle.push({k, m}))));
-  const weg = alle.filter(({k, m})=> (k===kast || k.zkDomotica) && (m.categorie==="Automaat" || m.categorie==="Differentieel" || (m.categorie==="Leeg" && m.zkAuto) || m.categorie==="Leeg" && O.vervangen));
-  const blijf = alle.filter(x=> (x.k===kast || x.k.zkDomotica) && !weg.includes(x)).map(x=> x.m);
-  weg.forEach(({m})=> ontkoppelZekeringModule(m.id));
-  const isOversp = m=> /overspanning|dehn/i.test((m.naam||"")+" "+(m.type||""));
-  const vooraan = blijf.filter(m=> isOversp(m));
-  const rijgklem = blijf.filter(m=> m.categorie==="Rijgklemmenmodule");
-  const domotica = blijf.filter(m=> !vooraan.includes(m) && !rijgklem.includes(m));
-  vooraan.forEach(m=> delete m.__vooraan);
-  if(kast.formaatVast) O.rijMaat = kast.maat || 24;   // vergrendeld: modules per rij liggen vast
-  const L = zkLayout(O, R, {vooraan, achteraan:rijgklem, domotica});
-  if(kast.formaatVast && L.rijen.length > kast.rijen.length)
-    throw zkFormaatFout(`De AREI-verdeling heeft ${L.rijen.length} rijen van ${kast.maat} modules nodig, maar "${kast.naam||"de zekeringkast"}" is vergrendeld op ${zkFormaatTekst(kast)}. Er werd niets gewijzigd. Zet "Formaat vast" uit of maak de kast groter.`);
-  const vasteRijen = kast.formaatVast ? kast.rijen.length : 0;
-  kast.maat = parseInt(O.rijMaat)||36;
-  kast.rijen = L.rijen.map(items=> Object.assign(newRij(), {items}));
-  while(kast.rijen.length < vasteRijen) kast.rijen.push(newRij());   // vergrendeld: zelfde aantal rijen houden
-  let dkast = state.zekeringen.kasten.find(k=> k.zkDomotica);
-  if(O.domoticaApart && L.domoRijen.length){
-    if(!dkast){ dkast = newZekeringKast("Domoticakast"); dkast.zkDomotica = true; state.zekeringen.kasten.push(dkast); }
-    dkast.maat = kast.maat; dkast.rijen = L.domoRijen.map(items=> Object.assign(newRij(), {items}));
-  } else if(dkast){
-    state.zekeringen.kasten.splice(state.zekeringen.kasten.indexOf(dkast), 1);
-  }
-  if(!kast.rijen.length) kast.rijen.push(newRij());
-  // koppelingen
-  state.kringen.items = state.kringen.items.filter(k=> !k.zkStop);
-  const leeg = id=> !id || !alle.some(x=> x.m.id===id) || weg.some(x=> x.m.id===id);
-  L.mods.forEach(m=>{
+// koppeling van een nieuw geplaatste automaat (m.__k) aan zijn verbruikers (gedeeld door volledig en "met behoud")
+function zkKoppelMod(m, O, leeg){
     const k = m.__k; delete m.__k; if(!k) return;
     if(k.bron==="stop"){
       const kr = newKringItem(); kr.kamer = k.delen[0].kamer; kr.verdieping = O.verdiepingen[kr.kamer]||"";
@@ -27363,7 +27401,111 @@ function zkPasToe(O){
       }
     }
     if(k.t && /^alarm$/.test(k.soort) && leeg(state.alarmCentrale.zekeringModuleId)) state.alarmCentrale.zekeringModuleId = m.id;
+}
+/* 04/12/2026 (Peter): "update van het dossier met behoud van nummers (kabels reeds getrokken)".
+   Bestaande automaten en differentiëlen blijven staan met hun codes. Enkel wat in het nieuwe voorstel ontbreekt
+   (vaste voorzieningen, toestellen, REM …; niet de stopcontactkringen) komt erbij: in een bestaand differentieel van
+   dezelfde soort met plaats (max. 8), anders met een nieuw differentieel, telkens achteraan in een nieuwe rij. */
+function zkPasToeBehoud(O){
+  const kast = state.zekeringen.kasten.find(k=> !k.zkDomotica);
+  if(!kast || !kast.rijen.some(r=> r.items.some(m=> m.categorie==="Automaat"))) return Object.assign(zkPasToe(O), {behoud:false});
+  const R = zkVerdeel(O);
+  const vorige = zekeringHuidigeKastId; zekeringHuidigeKastId = kast.id;
+  const flat = []; kast.rijen.forEach(r=> r.items.forEach(m=> flat.push(m)));
+  const groupOf = determineAutomaatGroups(flat);
+  zekeringHuidigeKastId = vorige;
+  const norm = t=> String(t||"").trim().toUpperCase().replace(/\s+/g, " ");
+  const bestaand = new Set(flat.filter(m=> m.categorie==="Automaat").map(m=> norm(m.naam)));
+  const diffs = flat.filter(m=> m.categorie==="Differentieel");
+  const telling = new Map(diffs.map(d=> [d, flat.filter(m=> m.categorie==="Automaat" && groupOf[m.id]===d).length]));
+  const alle = []; state.zekeringen.kasten.forEach(k=> k.rijen.forEach(r=> r.items.forEach(m=> alle.push(m))));
+  const leeg = id=> !id || !alle.some(m=> m.id===id);
+  const maat = parseInt(kast.maat)||36;
+  const nieuweRijen = [[]];
+  const plaats = (mods)=>{ const br = mods.reduce((t,m)=> t + moduleBreedte(m), 0); let rij = nieuweRijen[nieuweRijen.length-1];
+    if(rij.reduce((t,m)=> t + moduleBreedte(m), 0) + br > maat && rij.length){ rij = []; nieuweRijen.push(rij); } rij.push(...mods); };
+  const nieuweDiff = {};
+  let n = 0, nieuwDiff = 0, rem = false;
+  const mods = [];
+  R.groepen.forEach(g=>{
+    g.items.forEach(k=>{
+      if(k.bron==="stop" || k.bron==="gesch" || k.bron==="reserve") return;
+      if(k.soort==="rem"){
+        if(!flat.some(m=> m.categorie==="Automaat" && zkIsRem(m))){
+          // REM vooraan in de rij van het hoofddifferentieel (eigen R-reeks: de andere codes verschuiven niet)
+          const h = diffs.find(d=> d.isHoofd) || diffs[0];
+          const rij = kast.rijen.find(r=> r.items.includes(h)) || kast.rijen[0];
+          rij.items.splice(Math.max(0, rij.items.indexOf(h)), 0, {id:cryptoId(), categorie:"Automaat", type:"Resi9 C 3kA", curve:"C", polen:k.polen, mA:"", A:k.A, breedte:polenToBreedte(k.polen),
+            naam:"REMAUTOMAAT", isRem:true, fase:k.fase, kabelOpKlemmen:false, kabelType:"", kabelAantal:1, zkAuto:true});
+          rem = true;
+        }
+        return;
+      }
+      if(bestaand.has(norm(k.naam))) return;
+      // doel-differentieel
+      let d = null;
+      if(g.soort==="hoofd") d = diffs.find(x=> x.isHoofd) || null;
+      else d = diffs.find(x=> x.zkGroep===g.soort && (g.soort!=="mono" || !k.fase || x.fase===k.fase) && telling.get(x) < 8) || null;
+      let eigen = null;
+      if(!d){
+        d = nieuweDiff[g.key];
+        if(!d){
+          d = nieuweDiff[g.key] = {id:cryptoId(), categorie:"Differentieel", type:"Type A", polen:g.polen, mA:g.mA, A:g.A, breedte:polenToBreedte(g.polen),
+            naam: g.soort==="hvac" ? "DIFF HVAC" : "DIFF "+(g.fase||g.code), isHoofd:false, isRem:false, fase:g.fase, kabelOpKlemmen:false, kabelType:"", kabelAantal:1, zkAuto:true, zkGroep:g.soort};
+          telling.set(d, 0); eigen = d; nieuwDiff++;
+        }
+      }
+      const fase = (k.polen==="4P"||k.polen==="3P") ? "L1L2L3N" : (d.fase && d.fase!=="L1L2L3N" ? d.fase : k.fase);
+      const m = {id:cryptoId(), categorie:"Automaat", type:"Resi9 "+(k.curve||"C")+" 3kA", curve:k.curve||"C", polen:k.polen, mA:"", A:k.A,
+        breedte:polenToBreedte(k.polen), naam:k.naam, isRem:false, fase, linkedDiffId:d.id,
+        kabelOpKlemmen:!!k.kabel, kabelType:k.kabel||"", kabelAantal:1, kabelLengte:k.lengte||null, zkAuto:true, __k:k};
+      telling.set(d, telling.get(d)+1);
+      plaats(eigen ? [eigen, m] : [m]);
+      mods.push(m); n++;
+    });
   });
+  nieuweRijen.filter(r=> r.length).forEach(items=> kast.rijen.push(Object.assign(newRij(), {items})));
+  mods.forEach(m=> zkKoppelMod(m, O, leeg));
+  O.toegepast = new Date().toISOString(); O.geraden = false; O.behoud = true;
+  state.zkOntwerp = O;
+  zekeringHuidigeKastId = kast.id;
+  try{ if(typeof autoZekeringKlemmen==="function") autoZekeringKlemmen(); }catch(e){ console.warn("CaDos: rijgklemmen", e); }
+  try{ O.indeling = zkIndeling(kast); }catch(e){}
+  return {R, behoud:true, nieuw:n, nieuwDiff, rem, aantal:n, groepen:nieuwDiff};
+}
+function zkPasToe(O){
+  const R = zkVerdeel(O);
+  const kast = state.zekeringen.kasten[0] || (state.zekeringen.kasten.push(newZekeringKast("Zekeringkast 1")), state.zekeringen.kasten[0]);
+  const alle = [];
+  state.zekeringen.kasten.forEach(k=> k.rijen.forEach(r=> r.items.forEach(m=> alle.push({k, m}))));
+  const weg = alle.filter(({k, m})=> (k===kast || k.zkDomotica) && (m.categorie==="Automaat" || m.categorie==="Differentieel" || (m.categorie==="Leeg" && m.zkAuto) || m.categorie==="Leeg" && O.vervangen));
+  const blijf = alle.filter(x=> (x.k===kast || x.k.zkDomotica) && !weg.includes(x)).map(x=> x.m);
+  weg.forEach(({m})=> ontkoppelZekeringModule(m.id));
+  const isOversp = m=> /overspanning|dehn/i.test((m.naam||"")+" "+(m.type||""));
+  const vooraan = blijf.filter(m=> isOversp(m));
+  const rijgklem = blijf.filter(m=> m.categorie==="Rijgklemmenmodule");
+  const domotica = blijf.filter(m=> !vooraan.includes(m) && !rijgklem.includes(m));
+  vooraan.forEach(m=> delete m.__vooraan);
+  if(kast.formaatVast) O.rijMaat = kast.maat || 24;   // vergrendeld: modules per rij liggen vast
+  const L = zkLayout(O, R, {vooraan, achteraan:rijgklem, domotica});
+  if(kast.formaatVast && L.rijen.length > kast.rijen.length)
+    throw zkFormaatFout(`De AREI-verdeling heeft ${L.rijen.length} rijen van ${kast.maat} modules nodig, maar "${kast.naam||"de zekeringkast"}" is vergrendeld op ${zkFormaatTekst(kast)}. Er werd niets gewijzigd. Zet "Formaat vast" uit of maak de kast groter.`);
+  const vasteRijen = kast.formaatVast ? kast.rijen.length : 0;
+  kast.maat = parseInt(O.rijMaat)||36;
+  kast.rijen = L.rijen.map(items=> Object.assign(newRij(), {items}));
+  while(kast.rijen.length < vasteRijen) kast.rijen.push(newRij());   // vergrendeld: zelfde aantal rijen houden
+  let dkast = state.zekeringen.kasten.find(k=> k.zkDomotica);
+  if(O.domoticaApart && L.domoRijen.length){
+    if(!dkast){ dkast = newZekeringKast("Domoticakast"); dkast.zkDomotica = true; state.zekeringen.kasten.push(dkast); }
+    dkast.maat = kast.maat; dkast.rijen = L.domoRijen.map(items=> Object.assign(newRij(), {items}));
+  } else if(dkast){
+    state.zekeringen.kasten.splice(state.zekeringen.kasten.indexOf(dkast), 1);
+  }
+  if(!kast.rijen.length) kast.rijen.push(newRij());
+  // koppelingen
+  state.kringen.items = state.kringen.items.filter(k=> !k.zkStop);
+  const leeg = id=> !id || !alle.some(x=> x.m.id===id) || weg.some(x=> x.m.id===id);
+  L.mods.forEach(m=> zkKoppelMod(m, O, leeg));
   // verdieping van de kamers ook op de bestaande kringen zetten (waar nog leeg)
   // punt 13: verdiepingen die nog niet in Kamers & verdiepingen stonden, daar bewaren (bestaande blijven)
   Object.entries(O.verdiepingen||{}).forEach(([kamer, code])=>{ if(state.kamers.includes(kamer)) zetKamerVerdieping(kamer, code, true); });
@@ -27419,7 +27561,8 @@ function zkPrintLijst(){
 }
 
 /* ---------- venster ---------- */
-const ZK_STAPPEN = ["Aansluiting & kast","Stopcontacten","Toestellen","Vaste voorzieningen","Differentiëlen","Overzicht"];
+// 04/12/2026 (Peter): vaste voorzieningen vóór de toestellen
+const ZK_STAPPEN = ["Aansluiting & kast","Stopcontacten","Vaste voorzieningen","Toestellen","Differentiëlen","Overzicht"];
 function zkCss(){
   if(document.getElementById("zkw-css")) return;
   const st = document.createElement("style"); st.id = "zkw-css";
@@ -27548,6 +27691,7 @@ async function zkOpen(opties){
     nieuw.forEach(v=>{ const oud = O.vast.find(x=> x.ref && v.ref && x.ref.type===v.ref.type && (x.ref.kastId||x.ref.moduleId||x.ref.laadpaalId||"")===(v.ref.kastId||v.ref.moduleId||v.ref.laadpaalId||"")); if(oud){ Object.assign(v, oud, {ref:v.ref}); } });
     O.vast = nieuw;
   }
+  zkVastKamer(O.vast);
   let stap = opties.stap || 0;
   zkCss(); zkSluit();
   const ov = document.createElement("div");
@@ -27578,8 +27722,8 @@ async function zkOpen(opties){
     let h = `<div class="zkw-stappen">${ZK_STAPPEN.map((s,i)=>`<button class="zkw-stap ${i===stap?"on":i<stap?"klaar":""}" data-stap="${i}">${i+1}. ${escapeHtml(s)}</button>`).join("")}</div>`;
     if(stap===0) h += stap1();
     if(stap===1) h += stap2();
-    if(stap===2) h += stapToestellen(O.toestellen, "toestellen");
-    if(stap===3) h += stapToestellen(O.vast, "vast");
+    if(stap===2) h += stapToestellen(O.vast, "vast");
+    if(stap===3) h += stapToestellen(O.toestellen, "toestellen");
     if(stap===4) h += stapDiff(R, C);
     if(stap===5) h += stapOverzicht(R, C);
     const scroll = teken.vorigeStap===stap ? body.scrollTop : 0;
@@ -27587,7 +27731,16 @@ async function zkOpen(opties){
     body.scrollTop = scroll; teken.vorigeStap = stap;
     ov.querySelector("#zkw-terug").style.visibility = stap ? "visible" : "hidden";
     const verder = ov.querySelector("#zkw-verder");
-    verder.textContent = stap===ZK_STAPPEN.length-1 ? "✓ Toepassen in zekeringkast" : "Volgende →";
+    const alVerdeeld = !!state.zkOntwerp && state.zekeringen.kasten.some(k=> !k.zkDomotica && k.rijen.some(r=> r.items.some(m=> m.categorie==="Automaat")));
+    verder.textContent = stap===ZK_STAPPEN.length-1 ? (alVerdeeld ? "↻ Volledig opnieuw (nieuwe nummers)" : "✓ Toepassen in zekeringkast") : "Volgende →";
+    // 04/12/2026: bij een kast die al verdeeld is ook "bijwerken met behoud van nummers"
+    let bw = ov.querySelector("#zkw-behoud");
+    if(stap===ZK_STAPPEN.length-1 && alVerdeeld){
+      if(!bw){ bw = document.createElement("button"); bw.className = "btn btn-primary"; bw.id = "zkw-behoud"; bw.type = "button";
+        bw.title = "Bestaande automaten en hun codes blijven (kabels zijn al getrokken); enkel wat ontbreekt komt erbij, achteraan in de kast";
+        bw.textContent = "✓ Bijwerken met behoud van nummers"; verder.insertAdjacentElement("beforebegin", bw); bw.addEventListener("click", ()=> toepassen(true)); verder.className = "btn btn-secondary"; }
+      bw.disabled = verder.disabled;
+    } else if(bw){ bw.remove(); verder.className = "btn btn-primary"; }
     verder.disabled = stap===ZK_STAPPEN.length-1 && C.fout.length>0 && !O.negeerFouten;
     body.querySelectorAll(".zkw-stap").forEach(b=> b.addEventListener("click", ()=>{ stap = parseInt(b.dataset.stap); teken(); }));
     bind();
@@ -27647,7 +27800,7 @@ async function zkOpen(opties){
   function stapToestellen(lijst, wat){
     const isVast = wat==="vast";
     let h = isVast
-      ? `<p class="hint">Wat in het dossier zit en stroom nodig heeft: domotica, patchkast, alarm, videofoon, driverkasten (16A per kast), schakelactoren (16A per actor), zonnewering, verwarming, zonnepanelen en laadpalen. Vink uit wat niet nodig is.</p>`
+      ? `<p class="hint">Komen er altijd bij, met als ruimte <b>Zekeringkast</b> (geen kamer): alarm, domotica, zonnepanelen (omvormer — met REM-automaat), warmtepomp, tuinverlichting, ventilatie, garagepoort/hekken, ledverlichting kasten, patchkast, verwarmingsturing en één automaat per driverkast. Daarnaast wat in het dossier zit: videofoon, schakelactoren, zonnewering en laadpalen. HVAC (warmtepomp, bijverwarming, el. radiatoren, verwarmingsturing, airco) komt samen op één 4P 30 mA-differentieel. Vink uit wat niet nodig is.</p>`
       : `<p class="hint">De voedingen uit de offerte. Kies per voeding wat er aangesloten wordt — ampère, polen, differentieel (30 / 300 mA), vermogen en kabel volgen de standaard en blijven aanpasbaar. Vast aangesloten toestellen mogen achter 300 mA; de rest en natte toestellen achter 30 mA.</p>`;
     h += `<div class="zkw-scroll"><table class="zkw-tabel"><thead><tr><th></th><th>Kamer</th><th>Toestel</th><th>Naam op de kast</th><th>A</th><th>Polen</th><th>Diff.</th><th>W</th><th>Kabel</th><th></th></tr></thead><tbody>
       ${lijst.map((t,i)=>`<tr data-i="${i}" class="${t.aan?"":"uit"}"><td><input type="checkbox" class="zkw-t-aan" ${t.aan?"checked":""}></td>
@@ -27673,7 +27826,7 @@ async function zkOpen(opties){
     h += meldingen(C);
     const faseOpts = [["auto","auto"], ...fasen.map(f=>[f,f])];
     R.groepen.forEach(g=>{
-      const titel = g.soort==="hoofd" ? "Hoofddifferentieel" : g.soort==="laadpaal" ? "Laadpaal" : g.soort==="4p30" ? "4P 30 mA" : "Mono 30 mA";
+      const titel = g.soort==="hoofd" ? "Hoofddifferentieel" : g.soort==="laadpaal" ? "Laadpaal" : g.soort==="4p30" ? "4P 30 mA" : g.soort==="hvac" ? "HVAC — 4P 30 mA" : "Mono 30 mA";
       const kw = g.items.reduce((t,k)=> t + (k.W||0), 0);
       h += `<div class="zkw-groep"><div><span class="zkw-code">DIFF ${escapeHtml(g.code)}</span> ${escapeHtml(titel)} <span>${escapeHtml([g.polen, g.fase, g.mA, g.A, "type A"].filter(Boolean).join(" · "))}</span>
         <span style="margin-left:auto">${g.items.length}${g.mA==="30mA"&&g.soort!=="laadpaal"?"/8":""} automaten · ${(kw/1000).toFixed(1)} kW</span></div>
@@ -27776,7 +27929,7 @@ async function zkOpen(opties){
       teken();
     }));
     // stap 3/4
-    const lijst = stap===2 ? O.toestellen : O.vast;
+    const lijst = stap===3 ? O.toestellen : O.vast;
     const rij = e=> lijst[parseInt(e.target.closest("tr").dataset.i)];
     qa(".zkw-t-aan").forEach(cb=> cb.addEventListener("change", e=>{ rij(e).aan = e.target.checked; teken(); }));
     qa(".zkw-t-kamer").forEach(inp=> inp.addEventListener("change", e=>{ rij(e).kamer = e.target.value.trim(); }));
@@ -27788,7 +27941,7 @@ async function zkOpen(opties){
     qa(".zkw-t-W").forEach(inp=> inp.addEventListener("change", e=>{ rij(e).W = Math.max(0, parseInt(e.target.value)||0); }));
     qa(".zkw-t-kabel").forEach(inp=> inp.addEventListener("change", e=>{ rij(e).kabel = e.target.value.trim(); }));
     qa(".zkw-t-del").forEach(b=> b.addEventListener("click", e=>{ lijst.splice(parseInt(e.target.closest("tr").dataset.i),1); teken(); }));
-    op(".zkw-t-add","click", ()=>{ lijst.push(zkNieuwToestel("toestel", {bron: stap===3 ? "vast" : "hand"})); teken(); });
+    op(".zkw-t-add","click", ()=>{ lijst.push(zkNieuwToestel("toestel", {bron: stap===2 ? "vast" : "hand"})); teken(); });
     op(".zkw-std","click", ()=> zkStandaarden(()=> teken()));
     // stap 5
     qa("tr[data-id] .zkw-d-fase").forEach(sel=> sel.addEventListener("change", e=>{
@@ -27802,17 +27955,19 @@ async function zkOpen(opties){
     }));
     op("#zkw-negeer","change", e=>{ O.negeerFouten = e.target.checked; teken(); });
   }
-  async function toepassen(){
-    const knop = ov.querySelector("#zkw-verder"); knop.disabled = true; knop.textContent = "Bezig…";
+  async function toepassen(behoud){
+    const knop = ov.querySelector(behoud ? "#zkw-behoud" : "#zkw-verder"); knop.disabled = true; knop.textContent = "Bezig…";
     try{ if(window.CaDosApp && window.CaDosApp.flushSave) await window.CaDosApp.flushSave(); }catch(e){}
     let backupOk = false;
     try{ if(window.dbBackupCadosDossier) backupOk = await window.dbBackupCadosDossier(currentProjectId, "CaDos: voor zekeringkast verdelen (AREI)"); }catch(e){ console.warn("CaDos: back-up mislukt", e); }
     const vorige = JSON.stringify(state);
     let res;
-    try{ res = zkPasToe(O); delete state.zkConcept; }
+    try{ res = behoud ? zkPasToeBehoud(O) : zkPasToe(O); delete state.zkConcept; }
     catch(e){ console.error("CaDos: zekeringkast verdelen mislukt", e); state = JSON.parse(vorige); if(e && e.zkFormaat) zkFormaatMelding(e.message); else toast("⚠️ Verdelen mislukt, er is niets gewijzigd."); knop.disabled = false; knop.textContent = "✓ Toepassen in zekeringkast"; return; }
     save(); buildNav(); selectTab("zekeringen");
-    body.innerHTML = `<div class="zkw-ok"><b>✓ Zekeringkast verdeeld:</b> ${res.groepen} differentiëlen en ${res.aantal - res.groepen} automaten, met codes, fasen en kabels. Stopcontactkringen staan bij Kringen, de rijgklemmen zijn bijgewerkt.</div>
+    if(res.behoud) body.innerHTML = `<div class="zkw-ok"><b>✓ Zekeringkast bijgewerkt met behoud van nummers:</b> ${res.nieuw} automaat/automaten bijgevoegd${res.nieuwDiff ? `, met ${res.nieuwDiff} nieuw(e) differentieel/differentiëlen` : " in bestaande differentiëlen"}${res.rem ? ", REM-automaat vooraan" : ""}. Bestaande automaten en hun codes zijn ongewijzigd; het nieuwe staat achteraan in de kast.</div>
+      <p class="hint">${backupOk ? "Er werd vooraf een back-up van het dossier bewaard." : ""} Niet goed? "Ongedaan maken" zet alles terug zoals het was.</p>`;
+    else body.innerHTML = `<div class="zkw-ok"><b>✓ Zekeringkast verdeeld:</b> ${res.groepen} differentiëlen en ${res.aantal - res.groepen} automaten, met codes, fasen en kabels. Stopcontactkringen staan bij Kringen, de rijgklemmen zijn bijgewerkt.</div>
       <p class="hint">${backupOk ? "Er werd vooraf een back-up van het dossier bewaard." : ""} Niet goed? "Ongedaan maken" zet alles terug zoals het was.</p>`;
     const acts = ov.querySelector(".modal-actions");
     acts.innerHTML = `<button class="btn btn-ghost" id="zkw-undo" style="margin-right:auto">Ongedaan maken</button><button class="btn btn-secondary" id="zkw-lijst">📄 Lijst kringen</button><button class="btn btn-primary" id="zkw-sluit">Sluiten</button>`;
@@ -28435,7 +28590,7 @@ function gcControles(){
   const gebruikt = new Map();
   gcWandel((o, k, v, top)=>{ if((k === "kamer" || k === "ruimte") && typeof v === "string" && v.trim() && top !== "zkOntwerp"){ const g = gebruikt.get(v) || {n: 0, tops: new Set()}; g.n++; g.tops.add(GC_TOP_NAAM[top] || top); gebruikt.set(v, g); } });
   gebruikt.forEach((g, naam)=>{
-    if(kamerSet.has(naam)) return;
+    if(kamerSet.has(naam) || naam === ZK_TECH_RUIMTE) return;   // "Zekeringkast" = technische ruimte, geen kamer
     add({groep: "Kamers en verdiepingen", cat: "verweesd", tab: "kamers", titel: `Kamer "${naam}" bestaat niet (meer) maar wordt gebruikt door ${g.n} onderdeel/onderdelen`,
       detail: "Gebruikt in: " + [...g.tops].join(", ") + ". Zet ze terug in de kamerlijst, of verplaats alles naar een bestaande kamer.",
       acties: [{t: "＋ Terug als kamer", fn: ()=>{ state.kamers.push(naam); }},
@@ -28485,10 +28640,19 @@ function gcControles(){
   gcWandel((o, k, v)=>{ if((k === "zekeringModuleId" || k === "voedingZek") && v) gevoed.add(v); });
   try{ dkFysiekeKasten().forEach(v=>{ const z = dkVoedingZekVan(v); if(z) gevoed.add(z); }); }catch(_e){}
   const zc = computeZekeringCodes();
-  const ongebruikt = [], reserve = [];
-  alleZekeringAutomaten().forEach(a=>{ if(gevoed.has(a.id)) return; (/reserve/i.test(a.naam || "") ? reserve : ongebruikt).push(a); });
+  const ongebruikt = [], reserve = [], rechtstreeks = [];
+  // 04/12/2026 (Peter: "hebben die koppeling nodig?"): nee — een toestel of vaste voorziening uit de AREI-verdeling
+  // (kookplaat, oven, warmtepomp, zwembad, ventilatie …) hangt met zijn kabel rechtstreeks op de automaat.
+  // Enkel voor een driverkast hoort er wel een koppeling te zijn (voeding van de kast).
+  const dkNamen = /^DRIVERKAST\b/i;
+  alleZekeringAutomaten().forEach(a=>{ if(gevoed.has(a.id)) return;
+    if(/reserve/i.test(a.naam || "")) reserve.push(a);
+    else if(a.zkAuto && !dkNamen.test(a.naam || "")) rechtstreeks.push(a);
+    else ongebruikt.push(a); });
   if(ongebruikt.length) add({groep: "Zekeringen", cat: "open", tab: "koppelen", titel: `${ongebruikt.length} automaat/automaten waar niets aan gekoppeld is`,
     detail: ongebruikt.map(a=> [zc[a.id] || a.code, a.naam].filter(Boolean).join(" ")).join(" · ")});
+  if(rechtstreeks.length) add({groep: "Zekeringen", cat: "bewust", tab: "zekeringen", titel: `${rechtstreeks.length} automaat/automaten voor een toestel of voorziening — kabel rechtstreeks op de automaat, geen koppeling nodig`,
+    detail: rechtstreeks.map(a=> [zc[a.id] || a.code, a.naam].filter(Boolean).join(" ")).join(" · ")});
   if(reserve.length) add({groep: "Zekeringen", cat: "bewust", tab: "zekeringen", titel: `${reserve.length} reserve-automaat/automaten`, detail: reserve.map(a=> zc[a.id] || a.code).join(", ")});
   // 5. rijgklemmen
   const klemmen = (state.interlex && state.interlex.items) || [];

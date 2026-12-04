@@ -1,0 +1,50 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const p=await b.newPage({viewport:{width:1400,height:950}});
+const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',d=>d.accept());
+await p.route(/^https?:\/\/(?!localhost)/,r=>{const u=r.request().url();
+ if(/supabase/.test(u))return r.fulfill({path:'stub3.js',contentType:'text/javascript'});
+ if(/pdf\.worker/.test(u))return r.fulfill({path:'pdf.worker.min.js',contentType:'text/javascript'});
+ if(/pdf\.min\.js/.test(u))return r.fulfill({path:'pdf.min.js',contentType:'text/javascript'});
+ return r.fulfill({body:'',contentType:'text/javascript'})});
+const E=(code,arg)=> p.evaluate(([c,a])=> window.__cdEval('(function(A){ return ('+c+'); })')(a), [code, arg===undefined?null:arg]);
+const ok=(c,m)=>console.log((c?'OK  ':'FOUT')+' '+m);
+await p.goto('http://localhost:8771/index.html');await p.waitForTimeout(2500);
+await p.click('#main-nav-btn-cados');await p.waitForTimeout(600);
+const [fc]=await Promise.all([p.waitForEvent('filechooser'), p.selectOption('#global-project-select','__uit_offerte__')]);
+await fc.setFiles('a508e6fe-Offerte_2600124_v7_0006.pdf');
+await p.waitForSelector('#of-modal summary input',{timeout:30000});
+await p.click('#of-modal #of-ok');await p.waitForTimeout(800);
+if(await p.$('.dq-ok')) await p.click('.dq-ok');
+await p.waitForSelector('#of-modal #of-verder',{timeout:20000});
+await p.click('#of-modal #of-verder'); await p.click('#of-modal #of-plan-over');
+await p.waitForSelector('#zkw-modal .zkw-stap');
+for(let i=0;i<5;i++){ await p.click('#zkw-verder'); await p.waitForTimeout(300); }
+if(await p.$eval('#zkw-verder',x=>x.disabled)) await p.check('#zkw-negeer');
+await p.click('#zkw-verder'); await p.waitForTimeout(1500); await p.click('#zkw-sluit');
+await p.waitForSelector('#kv-modal'); await p.evaluate(()=>document.querySelector('#kv-modal .kv-annul')?.click()); await p.waitForTimeout(800);
+// 1. volgorde stappenbalk + geen ⇄/↻
+const st = await p.evaluate(()=> [...document.querySelectorAll('.dv-stap, [data-stap]')].map(x=>x.dataset.stap||x.textContent.trim().slice(0,20)));
+await p.setViewportSize({width:1400,height:900});
+const weg = await E(`(()=>{ const k=state.zekeringen.kasten[0]; const n=[]; k.rijen.forEach(r=>{ r.items = r.items.filter(m=>{ const x = m.categorie==='Automaat' && /^(VENTILATIE|LEDVERLICHTING KASTEN|REMAUTOMAAT)$/.test(m.naam||''); if(x){ n.push(m.naam); ontkoppelZekeringModule(m.id); } return !x; }); }); save(); return n; })()`);
+console.log('verwijderd om te testen:', weg.join(', '));
+const voor = await E(`(()=>{ const k=state.zekeringen.kasten[0]; zekeringHuidigeKastId=k.id; const c=computeZekeringCodes(); const o={}; k.rijen.forEach(r=>r.items.forEach(m=>{ if(m.categorie==='Automaat'||m.categorie==='Differentieel') o[m.id]=c[m.id]+'|'+m.naam; })); return o; })()`);
+ok(Object.keys(voor).length>5, 'bestaande kast: '+Object.keys(voor).length+' modules');
+// verdeelwizard: snel naar overzicht
+await E(`zkOpen({snel:true, stap: ZK_STAPPEN.length-1})`); await p.waitForTimeout(1500);
+ok(await p.$('#zkw-behoud'), 'knop "Bijwerken met behoud van nummers"');
+ok(await p.evaluate(()=> /Volledig opnieuw/.test(document.querySelector('#zkw-verder').textContent)), 'knop "Volledig opnieuw"');
+await p.screenshot({path:'/tmp/zk10a.png'});
+await p.evaluate(()=>{ const n=document.querySelector('#zkw-negeer'); if(n && !n.checked){ n.checked=true; n.dispatchEvent(new Event('change')); } });
+await p.waitForTimeout(300);
+await p.click('#zkw-behoud'); await p.waitForTimeout(2000);
+console.log(await p.evaluate(()=> document.querySelector('.zkw-ok')?.innerText || 'geen resultaat'));
+const na = await E(`(()=>{ const k=state.zekeringen.kasten[0]; zekeringHuidigeKastId=k.id; const c=computeZekeringCodes(); const o={}; k.rijen.forEach(r=>r.items.forEach(m=>{ if(m.categorie==='Automaat'||m.categorie==='Differentieel') o[m.id]=c[m.id]+'|'+m.naam; })); return o; })()`);
+const gewijzigd = Object.keys(voor).filter(id=> na[id]!==voor[id]);
+ok(gewijzigd.length===0, 'bestaande codes ongewijzigd ('+gewijzigd.slice(0,3).map(id=>voor[id]+' -> '+na[id]).join('; ')+')');
+const nieuw = Object.keys(na).filter(id=> !(id in voor)).map(id=>na[id]);
+ok(nieuw.length>0, 'nieuw bijgevoegd: '+nieuw.join(', '));
+// nog eens: niets dubbel
+const res2 = await E(`(()=>{ const r = zkPasToeBehoud(zkNieuwOntwerp(state.zkBron || zkNieuweBron())); return r.nieuw; })()`);
+ok(res2===0, 'tweede keer niets dubbel ('+res2+')');
+await b.close(); console.log('klaar');
