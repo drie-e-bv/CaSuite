@@ -10335,6 +10335,50 @@ function renderModuleChip(m, rij, grid, rebuildAll, code, selected, selectModule
   return chip;
 }
 
+/* 04/12/2026 (Peter): "differentieel samen met zijn automaten naar een nieuwe rij verplaatsen".
+   doel: "nieuw" = nieuwe rij net onder de huidige rij, of een rij-index (enkel als er plaats genoeg is).
+   De automaten krijgen linkedDiffId, zodat de groep ook over rijen heen klopt. */
+function zkDiffGroep(kast, diff){
+  const vorige = zekeringHuidigeKastId; zekeringHuidigeKastId = kast.id;
+  try{ const flat = []; kast.rijen.forEach(r=> r.items.forEach(x=> flat.push(x))); const g = determineAutomaatGroups(flat);
+    return flat.filter(x=> x.categorie==="Automaat" && g[x.id] === diff); }
+  finally{ zekeringHuidigeKastId = vorige; }
+}
+function zkVerplaatsDiffGroep(kast, diff, doel){
+  const leden = zkDiffGroep(kast, diff);
+  const groep = [diff, ...leden];
+  const bronRij = kast.rijen.findIndex(r=> r.items.includes(diff));
+  const breedte = groep.reduce((t,x)=> t + moduleBreedte(x), 0), maat = parseInt(kast.maat)||36;
+  let doelRij;
+  if(doel === "nieuw" && kast.formaatVast){
+    // vergrendeld formaat: geen rijen bijmaken -> eerste lege rij onder deze rij
+    const vrij = kast.rijen.findIndex((r, i)=> i > bronRij && !r.items.some(x=> x.categorie!=="Leeg"));
+    if(vrij < 0) return {ok:false, reden:"de kast is vergrendeld en er is geen lege rij meer"};
+    doel = vrij; kast.rijen[vrij].items = [];
+  }
+  if(doel === "nieuw"){ doelRij = null; }
+  else {
+    doelRij = kast.rijen[doel]; if(!doelRij) return {ok:false, reden:"rij bestaat niet"};
+    const bezet = doelRij.items.filter(x=> !groep.includes(x) && x.categorie!=="Leeg").reduce((t,x)=> t + moduleBreedte(x), 0);
+    if(bezet + breedte > maat) return {ok:false, reden:`niet genoeg plaats in rij ${doel+1} (${maat - bezet} vrij, ${breedte} nodig)`};
+  }
+  kast.rijen.forEach(r=>{ r.items = r.items.filter(x=> !groep.includes(x)); });
+  leden.forEach(a=>{ a.linkedDiffId = diff.id; });
+  if(doelRij){
+    // lege plaatsen opvullen: eerst de groep achteraan, dan overtollige "Leeg" weg tot het past
+    doelRij.items.push(...groep);
+    let over = doelRij.items.reduce((t,x)=> t + moduleBreedte(x), 0) - maat;
+    for(let i = doelRij.items.length - 1; i >= 0 && over > 0; i--){ const x = doelRij.items[i]; if(x.categorie==="Leeg" && !groep.includes(x)){ over -= moduleBreedte(x); doelRij.items.splice(i, 1); } }
+  } else {
+    // nieuwe rij(en) net onder de oorspronkelijke rij; past de groep niet op één rij, dan verdeeld over meerdere
+    const nieuwe = []; let rij = [];
+    groep.forEach(x=>{ if(rij.length && rij.reduce((t,y)=> t + moduleBreedte(y), 0) + moduleBreedte(x) > maat){ nieuwe.push(rij); rij = []; } rij.push(x); });
+    if(rij.length) nieuwe.push(rij);
+    kast.rijen.splice(Math.max(0, bronRij) + 1, 0, ...nieuwe.map(items=> Object.assign(newRij(), {items})));
+  }
+  if(!kast.formaatVast) kast.rijen = kast.rijen.filter((r, i)=> r.items.length || i === 0);
+  return {ok:true, n: groep.length};
+}
 function renderModuleEditor(m, codes, rebuildAll, selectModule, onDelete, rij, startMoving){
   const kastVoorEditor = rij ? kastVanRij(rij) : huidigeZekeringKast();
   const cat = m.categorie || "Overig";
@@ -10409,6 +10453,11 @@ function renderModuleEditor(m, codes, rebuildAll, selectModule, onDelete, rij, s
     <div class="hint" style="margin:4px 0;font-weight:700;">Welke rijgklemmen zitten op deze module</div>
     <button class="btn small ghost me-rijgklem-alles" type="button" style="margin-bottom:6px;">Alles selecteren</button>
     <div class="me-rijgklem-lijst"></div>` : ""}
+    ${m.categorie==="Differentieel" && startMoving ? `<div class="me-diffgroep" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px;">
+      <b style="font-size:13px;">Met zijn automaten verplaatsen:</b>
+      <button class="btn small me-dg-nieuw" type="button" title="differentieel + al zijn automaten naar een nieuwe rij onder deze rij">⤵ Naar nieuwe rij</button>
+      <select class="me-dg-rij" title="naar een bestaande rij (enkel als er plaats is)"><option value="">naar rij…</option>${huidigeZekeringKast().rijen.map((r,i)=>`<option value="${i}">Rij ${i+1}</option>`).join("")}</select>
+      <span class="hint" style="margin:0;">Codes kunnen mee verschuiven (volgorde in de kast).</span></div>` : ""}
     <div class="me-acties">
       ${startMoving ? `<button class="btn small me-move">Verplaatsen</button>` : ""}
       <button class="btn small me-delete">Module verwijderen</button>
@@ -10418,9 +10467,27 @@ function renderModuleEditor(m, codes, rebuildAll, selectModule, onDelete, rij, s
 
   const moveBtn = box.querySelector(".me-move");
   if(moveBtn) moveBtn.addEventListener("click", ()=> startMoving());
+  { const dgN = box.querySelector(".me-dg-nieuw"), dgR = box.querySelector(".me-dg-rij");
+    const doe = (doel)=>{ const kast = huidigeZekeringKast(); const r = zkVerplaatsDiffGroep(kast, m, doel);
+      if(!r.ok){ toast("⚠️ " + r.reden); if(dgR) dgR.value = ""; return; }
+      save(); rebuildAll(); toast(`Differentieel met ${r.n - 1} automaat/automaten verplaatst`); };
+    if(dgN) dgN.addEventListener("click", ()=> doe("nieuw"));
+    if(dgR) dgR.addEventListener("change", ()=>{ if(dgR.value!=="") doe(parseInt(dgR.value)); }); }
   box.querySelector(".me-close").addEventListener("click", ()=> selectModule(m.id));
   box.querySelector(".me-delete").addEventListener("click", ()=>{
+    // 04/12/2026 (Peter): een differentieel wissen mag zijn automaten niet bij het vorige differentieel laten
+    // schuiven (zo kom je aan meer dan 8). Er komt een lege plaats in de plaats: de automaten staan dan
+    // zonder differentieel, tot je ze bij een ander zet (Herschikken) of er een nieuw differentieel voor plaatst.
+    let leden = [], plaatsRij = null, plaatsIdx = -1;
+    if(m.categorie==="Differentieel"){
+      try{ const kast = huidigeZekeringKast(); leden = zkDiffGroep(kast, m); plaatsRij = kast.rijen.find(r=> r.items.includes(m)); plaatsIdx = plaatsRij ? plaatsRij.items.indexOf(m) : -1; }catch(_e){}
+    }
     onDelete();
+    if(leden.length && plaatsRij && plaatsIdx >= 0){
+      plaatsRij.items.splice(Math.min(plaatsIdx, plaatsRij.items.length), 0, {id:cryptoId(), categorie:"Leeg", type:"", polen:"", mA:"", A:"", breedte: moduleBreedte(m), naam:"", isAutoGap:true});
+      leden.forEach(a=>{ if(a.linkedDiffId===m.id) a.linkedDiffId = ""; });
+      toast(`${leden.length} automaat/automaten staan nu zonder differentieel — zet ze bij een ander (⇄ Herschikken) of plaats er een nieuw differentieel voor`);
+    }
     selectModule(m.id); // sluit editor (id bestaat niet meer)
     save(); rebuildAll();
   });
