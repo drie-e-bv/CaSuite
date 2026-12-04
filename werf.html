@@ -29803,6 +29803,53 @@ window.CaDosApp = {
   #cacalc-app .cc-ac-groep > .cc-ac-item, #cacalc-app .cc-ac-groep summary .cc-ac-item{padding:2px 0}
   #cacalc-app .cc-ac-egkop{font-size:11.5px;font-weight:700;color:var(--muted, #666);margin-top:4px}
   @media print{ #cc-afdrukcentrum{display:none !important} }
+  /* 2026-12-04: zelfde opbouw als het CaDos-Printcentrum (genummerde blokken) */
+  #cacalc-app .cc-pc-kop h2{margin:0 0 2px}
+  #cacalc-app .cc-pc-kop p{margin:0 0 12px;color:var(--muted,#666);font-size:13px}
+  #cacalc-app .cc-pc-blok{border:1px solid var(--border);border-radius:10px;background:#fff;padding:14px 16px;margin-bottom:12px}
+  #cacalc-app .cc-pc-blokkop{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}
+  #cacalc-app .cc-pc-nr{flex:0 0 26px;height:26px;border-radius:50%;background:var(--app-dossier,#1e6b43);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+  #cacalc-app .cc-pc-blokkop .hint{margin:2px 0 0}
+  #cacalc-app .cc-pc-knoppen{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  #cacalc-app .cc-pc-snel{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+  #cacalc-app .cc-pc-snel .btn{padding:4px 10px;font-size:12px;min-height:0}
+  #cacalc-app .cc-pc-versie{display:inline-flex;gap:8px;align-items:center;font-size:13px;margin:0 0 6px 38px;text-transform:none;letter-spacing:0;font-weight:400;color:inherit}
+  #cacalc-app .cc-pc-versie input{width:150px}
+  #cacalc-app .cc-pc-groepkop{font-size:12px;font-weight:700;color:var(--muted,#5b6b63);text-transform:uppercase;letter-spacing:.04em;padding:10px 0 4px;border-top:1px solid var(--border)}
+  #cacalc-app .cc-pc-groepkop:first-child{border-top:0;padding-top:0}
+  #cacalc-app .cc-pc-rij{display:grid;grid-template-columns:minmax(160px,260px) 140px minmax(200px,280px) 1fr;align-items:center;gap:6px;padding:5px 0;border-top:1px dashed #edf0ee}
+  #cacalc-app .cc-pc-rij:first-of-type{border-top:0}
+  #cacalc-app .cc-pc-rij > div:first-child{font-size:13px;font-weight:600}
+  #cacalc-app .cc-pc-rij details summary{cursor:pointer;font-size:13px;list-style:none;display:inline-flex;gap:6px;align-items:center}
+  #cacalc-app .cc-pc-rij details summary::-webkit-details-marker{display:none}
+  #cacalc-app .cc-pc-egs{grid-column:1 / -1;padding:4px 0 6px 18px}
+  #cacalc-app .cc-pc-telling{margin:0}
+  @media (max-width:820px){ #cacalc-app .cc-pc-rij{grid-template-columns:1fr 1fr} #cacalc-app .cc-pc-versie{margin-left:0} }
+  /* titelblad op scherm (voorbeeld van pagina 1) -- zelfde opbouw als het CaDos-titelblad */
+  #cacalc-app .cc-tb{background:#fff;border:1px solid var(--border);border-radius:10px;padding:22px 26px;margin-bottom:16px;color:#1C2430;display:flex;flex-direction:column;gap:14px}
+  #cacalc-app .cc-tb-top{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:12px;border-bottom:3px solid #D9531E}
+  #cacalc-app .cc-tb-logo img{max-height:52px;max-width:260px;display:block;object-fit:contain}
+  #cacalc-app .cc-woordmerk{font-weight:800;letter-spacing:.18em;font-size:22px;color:#1C2430}
+  #cacalc-app .cc-tb-slogan{font-size:12px;color:#6B7280;font-style:italic;margin-top:6px}
+  #cacalc-app .cc-tb-bollen{width:150px;height:50px}
+  #cacalc-app .cc-tb-doc{font-size:26px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;line-height:1.1}
+  #cacalc-app .cc-tb-sub{font-size:15px;font-weight:600;color:#D9531E;margin-top:6px}
+  #cacalc-app .cc-tb-project{font-size:20px;font-weight:700;margin-top:14px;padding-left:12px;border-left:5px solid #1C2430}
+  #cacalc-app .cc-tb-midden{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+  #cacalc-app .cc-tb-blok{background:#F6F7F9;border-radius:8px;padding:14px 18px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #cacalc-app .cc-tb-blok h3{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#D9531E}
+  #cacalc-app .cc-tb-veld{display:grid;grid-template-columns:170px 1fr;gap:10px;padding:4px 0;border-bottom:1px solid #E3E6EA;font-size:13px}
+  #cacalc-app .cc-tb-veld:last-child{border-bottom:0}
+  #cacalc-app .cc-tb-veld span{color:#6B7280;font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding-top:2px}
+  #cacalc-app .cc-tb-veld b{font-weight:600}
+  #cacalc-app .cc-tb-inhoud ul{list-style:none;margin:0;padding:0}
+  #cacalc-app .cc-tb-inhoud li{display:grid;grid-template-columns:28px 1fr;column-gap:8px;padding:3px 0;font-size:13px;font-weight:600}
+  #cacalc-app .cc-tb-inhoud li b{text-align:right;color:#D9531E;font-weight:800}
+  #cacalc-app .cc-tb-inhoud li i{grid-column:2;font-style:normal;font-weight:400;color:#6B7280;font-size:11px}
+  #cacalc-app .cc-tb-disc{font-size:10.5px;color:#6B7280;line-height:1.4}
+  #cacalc-app .cc-tb-voet{margin-top:auto;display:flex;justify-content:space-between;gap:16px;padding-top:8px;border-top:1px solid #D9DDE3;font-size:10.5px;color:#6B7280}
+  /* paginakop (enkel afdruk, zie ccPrintStijl) */
+  #cacalc-app .report-page-header .cc-kop-logo img{display:block;object-fit:contain}
 </style>
 <section id="cc-tab-rapport" style="display:none">
   <!-- 2026-12-02: Afdrukcentrum -- vinkjes bepalen wat in het rapport/de PDF komt (enkel op scherm). -->
@@ -33503,7 +33550,146 @@ function onFieldChange(b, el) {
 // herhaalt. Enkel zichtbaar in print/PDF (op scherm zou dit dubbel op met
 // de titelpagina hierboven staan, zie de "display:none" buiten @media
 // print).
+/* 2026-12-04 -- Casentis-huisstijl, gelijk aan de CaDos-afdruk (crKopHtml / crTitelblad / crStijl).
+ * Bedrijf en project komen uit het hoofdscript (window.casuiteBedrijf / casuiteProject); het logo uit de
+ * gedeelde cache van CaDos (crLogo, via crLaadLogo). Valt elk van die weg, dan de CaCalc-firmavelden. */
+var CC_TEL = '+32 (0)9 374 05 65';
+var CC_SLOGAN = 'The art of smart living / working';
+function ccBedrijf() {
+  var B = null; try { B = window.casuiteBedrijf ? window.casuiteBedrijf() : null; } catch (e) {}
+  B = B || {};
+  var p = state.project || {};
+  return { naam: B.naam || p.firmaNaam || 'Casentis BV', adres: B.adres || p.firmaAdres || '', email: B.email || p.firmaEmail || 'info@casentis.be',
+    website: B.website || '', logo_url: B.logo_url || p.firmaLogo || '' };
+}
+function ccLogo() {
+  try { if (typeof crLaadLogo === 'function') crLaadLogo(); } catch (e) {}
+  try { if (typeof crLogo !== 'undefined' && crLogo && crLogo.data) return crLogo.data; } catch (e) {}
+  return ccBedrijf().logo_url;
+}
+function ccLogoHtml(cls) {
+  var l = ccLogo();
+  return l ? '<img src="' + escapeAttr(l) + '" alt="' + escapeAttr(ccBedrijf().naam) + '">' : '<span class="' + (cls || 'cc-woordmerk') + '">CASENTIS</span>';
+}
+function ccVandaag() { return new Date().toLocaleDateString('nl-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }); }
+function ccProjectInfo() {
+  var p = state.project || {}, g = null;
+  try { g = window.casuiteProject ? window.casuiteProject() : null; } catch (e) {}
+  var cp = g && g.contactpersonen; if (typeof cp === 'string') { try { cp = JSON.parse(cp); } catch (e) { cp = []; } }
+  if (!Array.isArray(cp)) cp = [];
+  var persoon = function (c) { return c ? [c.naam, c.bedrijf ? '(' + c.bedrijf + ')' : ''].filter(Boolean).join(' ') : ''; };
+  var rol = function (re) { return cp.filter(function (c) { return c && re.test(c.rol || ''); }).map(persoon).filter(Boolean).join(', '); };
+  var adres = p.adres || (g && g.locatie) || '';
+  var m = /^(.*?)[\s,\-–]+(\d{4})\s+(.+)$/.exec(adres.trim());
+  return {
+    naam: p.naam || (g && g.naam) || '',
+    klant: (g && g.klant) || rol(/klant|bouwheer|opdrachtgever/i),
+    straat: m ? m[1].trim() : adres, gemeente: m ? m[2] + ' ' + m[3].trim() : '', adres: adres,
+    nr: (g && g.projectnummer) || '', ref: (p.referentie && p.referentie !== ((g && g.projectnummer) || '')) ? p.referentie : '',
+    architect: rol(/architect|studiebureau|ingenieur/i),
+    projectleider: (g && g.projectleider_naam) || rol(/projectleider/i),
+    opsteller: p.opsteller || '', datum: p.datum || ccVandaag(), versie: ccVersie()
+  };
+}
+function ccVersie() { var p = state.project || {}; return String(p.afdrukVersie || (p.afdrukNr ? p.afdrukNr : '') || '').trim(); }
+function ccVolgendeVersie() {
+  var p = state.project; if (!p || p.afdrukVersie) return;
+  p.afdrukNr = (parseInt(p.afdrukNr, 10) || 0) + 1;
+  try { if (typeof scheduleCacalcAutosave === 'function') scheduleCacalcAutosave(); } catch (e) {}
+}
+function ccTitelbladHtml(calc) {
+  var P = ccProjectInfo(), B = ccBedrijf(), p = state.project || {};
+  var rij = function (k, w) { return w ? '<div class="cc-tb-veld"><span>' + escapeHtml(k) + '</span><b>' + escapeHtml(w) + '</b></div>' : ''; };
+  var borden = (calc && calc.ok && calc.order ? calc.order : (state.boards || []).map(function (b) { return b.id; })).map(findBoard).filter(Boolean);
+  var nBord = borden.filter(function (b) { return ccPrintAan('bord:' + b.id); }).length;
+  var nBschema = borden.filter(function (b) { return ccPrintAan('bschema:' + b.id) && ((b.eindgroepen || []).length || (b.differentielen || []).length); }).length;
+  var nEg = 0; borden.forEach(function (b) { nEg += (b.eindgroepen || []).filter(function (eg) { return ccPrintAan('eg:' + eg.id); }).length; });
+  var inhoud = [];
+  if (ccPrintAan('schema')) inhoud.push('<li><b>1</b>Eendraadschema<i>bordketen van voeding tot laatste bord</i></li>');
+  if (nBschema) inhoud.push('<li><b>' + nBschema + '</b>Bordschema' + (nBschema > 1 ? "'s" : '') + '<i>hoofdautomaat, differentiëlen en automaten per bord</i></li>');
+  if (nBord) inhoud.push('<li><b>' + nBord + '</b>Berekeningsblad' + (nBord > 1 ? 'en' : '') + ' voedingskabel<i>belastbaarheid, spanningsval, kortsluitstromen, beveiliging</i></li>');
+  if (nEg) inhoud.push('<li><b>' + nEg + '</b>Vertrekkende automat' + (nEg > 1 ? 'en' : '') + '<i>kabel, Ik min / Ia, Icu, selectiviteit</i></li>');
+  var voeding = p.voedingstype === 'net' ? 'Openbaar net, ' + (p.aansluitvermogenA || '—') + ' A' : 'Eigen transformator, ' + (p.SnKVA || '—') + ' kVA';
+  var bollen = '';
+  for (var i = 0; i < 24; i++) bollen += '<circle cx="' + (6 + (i % 12) * 10) + '" cy="' + (10 + Math.floor(i / 12) * 18) + '" r="' + (2.2 + ((i * 7) % 5) * 0.5) + '" fill="#D9531E" opacity="' + (0.15 + ((i * 3) % 5) * 0.12).toFixed(2) + '"/>';
+  var voet = [B.naam, B.website, B.email, CC_TEL].filter(Boolean);
+  return '<section class="cc-tb report-title-blad">' +
+    '<div class="cc-tb-top"><div class="cc-tb-logo">' + ccLogoHtml() + '<div class="cc-tb-slogan">' + escapeHtml(CC_SLOGAN) + '</div></div>' +
+      '<svg class="cc-tb-bollen" viewBox="0 0 120 40" aria-hidden="true">' + bollen + '</svg></div>' +
+    '<div class="cc-tb-titel"><div class="cc-tb-doc">Technisch installatiedossier</div>' +
+      '<div class="cc-tb-sub">Kabel- en kortsluitberekening (AREI / IEC 60364)</div>' +
+      (P.naam ? '<div class="cc-tb-project">' + escapeHtml(P.naam) + '</div>' : '') + '</div>' +
+    '<div class="cc-tb-midden">' +
+      '<div class="cc-tb-blok"><h3>Projectgegevens</h3>' + rij('Project', P.naam) + rij('Opdrachtgever', P.klant) + rij('Adres', P.straat) +
+        rij('Postcode en gemeente', P.gemeente) + rij('Projectnummer', P.nr) + rij('Referentie', P.ref) + rij('Architect / studiebureau', P.architect) +
+        rij('Projectleider', P.projectleider) + rij('Opgesteld door', P.opsteller) + rij('Datum van opmaak', P.datum) + rij('Versie', P.versie) + '</div>' +
+      '<div class="cc-tb-blok cc-tb-inhoud"><h3>Inhoud van dit rapport</h3><ul>' + inhoud.join('') + '</ul>' +
+        '<h3 style="margin-top:12px">Voeding</h3>' + rij('Netstelsel', p.netstelsel) + rij('Spanning', p.Un ? p.Un + ' V' : '') + rij('Voeding', voeding) + '</div>' +
+    '</div>' +
+    '<div class="cc-tb-disc">Rekenhulpmiddel met vereenvoudigde, gangbare formules (transfo-Ucc uit typetabel, of bij een tellersaansluiting de standaard Synergrid-kortsluitstroomregel; kabelreactantie uit typewaarden). Berekening volgens IEC 60364-4-43 (overbelastings- en kortsluitbeveiliging). Vervangt niet de eigen verantwoordelijkheid van de ontwerper.</div>' +
+    '<div class="cc-tb-voet"><span>' + voet.map(escapeHtml).join('   ·   ') + '</span><span>' + (P.versie ? 'Versie ' + escapeHtml(P.versie) + '   ·   ' : '') + 'gegenereerd op ' + ccVandaag() + '</span></div>' +
+    '</section>';
+}
+/* Afdrukstijl: A4 liggend, kop zoals CaDos, voet met bedrijfsgegevens + "Pagina x / y" in de paginamarge.
+ * Enkel tijdens het afdrukken van CaCalc in de pagina (beforeprint -> afterprint). */
+function ccPrintStijl(aan) {
+  var st = document.getElementById('ccCrStijl');
+  if (!aan) { if (st) st.remove(); return; }
+  var B = ccBedrijf();
+  var css = function (t) { return String(t || '').replace(/["\\]/g, '\\$&').replace(/[\r\n]+/g, ' '); };
+  var voet = [B.naam, B.adres, B.email, CC_TEL, B.website].filter(Boolean).join('   ·   ');
+  var fnt = 'font-family:"Inter","Segoe UI",Arial,sans-serif;';
+  ['.report-board', '.report-print-page'].forEach(function (sel) {
+    var bladen = document.querySelectorAll('#cc-rapport-holder ' + sel);
+    bladen.forEach(function (el, i) { var l = i === bladen.length - 1; el.style.pageBreakAfter = l ? 'auto' : ''; el.style.breakAfter = l ? 'auto' : ''; });
+  });
+  if (!st) { st = document.createElement('style'); st.id = 'ccCrStijl'; }
+  document.head.appendChild(st); // altijd als laatste: wint van een eventuele CaDos-@page (crStijl)
+  st.textContent =
+    '@page{size:A4 landscape;margin:10mm 12mm 13mm 12mm;' +
+    '@bottom-left{content:"' + css(voet) + '";' + fnt + 'font-size:6.8pt;color:#6B7280;vertical-align:top;padding-top:3.5mm;}' +
+    '@bottom-right{content:"Pagina " counter(page) " / " counter(pages);' + fnt + 'font-size:7.5pt;font-weight:600;color:#1C2430;vertical-align:top;padding-top:3.5mm;}}' +
+    (ccPrintAan('titel') ? '@page :first{@bottom-left{content:none;} @bottom-right{content:none;}}' : '') +
+    '@media print{' +
+    'body #cacalc-app .report-firm-footer{display:none !important;}' +
+    'body #cacalc-app .report-page-header{display:flex !important;align-items:center;gap:6mm;height:7.4mm;padding:0 0 1mm;border-bottom:0.6mm solid #D9531E;background:#fff;color:#1C2430;' + fnt + '}' +
+    'body #cacalc-app .report-page-header .cc-kop-logo{flex:0 0 34mm;display:flex;align-items:center;}' +
+    'body #cacalc-app .report-page-header .cc-kop-logo img{max-height:6.5mm;max-width:34mm;}' +
+    'body #cacalc-app .report-page-header .cc-woordmerk{font-size:10pt;}' +
+    'body #cacalc-app .report-page-header .cc-kop-proj{flex:1 1 auto;min-width:0;overflow:visible;}' +
+    'body #cacalc-app .report-page-header .cc-kop-naam{font-size:9pt;font-weight:700;line-height:1.25;white-space:nowrap;}' +
+    'body #cacalc-app .report-page-header .cc-kop-sub{font-size:6.8pt;line-height:1.25;color:#6B7280;white-space:nowrap;}' +
+    'body #cacalc-app .report-page-header .cc-kop-soort{flex:0 0 auto;text-align:right;}' +
+    'body #cacalc-app .report-page-header .cc-kop-type{font-size:7pt;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#D9531E;}' +
+    /* titelblad: vult pagina 1 en bedekt de herhaalde kop */
+    'body #cacalc-app .cc-tb{position:relative;z-index:20;height:187mm;box-sizing:border-box;margin:-1.5mm 0 0;border:0;border-radius:0;padding:2mm 4mm;gap:4mm;break-after:page;page-break-after:always;overflow:hidden;background:#fff;box-shadow:0 0 0 5mm #fff;' + fnt + '}' +
+    'body #cacalc-app .cc-tb-top{padding-bottom:4mm;border-bottom-width:0.8mm;}' +
+    'body #cacalc-app .cc-tb-logo img{max-height:15mm;max-width:75mm;}' +
+    'body #cacalc-app .cc-tb-bollen{width:48mm;height:16mm;}' +
+    'body #cacalc-app .cc-tb-doc{font-size:22pt;}' +
+    'body #cacalc-app .cc-tb-sub{font-size:12pt;}' +
+    'body #cacalc-app .cc-tb-project{font-size:17pt;margin-top:5mm;}' +
+    'body #cacalc-app .cc-tb-veld{font-size:9pt;padding:1.1mm 0;grid-template-columns:44mm 1fr;}' +
+    'body #cacalc-app .cc-tb-veld span{font-size:7.2pt;}' +
+    'body #cacalc-app .cc-tb-inhoud li{font-size:9.5pt;padding:1mm 0;}' +
+    'body #cacalc-app .cc-tb-inhoud li i{font-size:7.5pt;}' +
+    'body #cacalc-app .cc-tb-blok{padding:4mm 6mm;}' +
+    'body #cacalc-app .cc-tb-blok h3{font-size:7.5pt;}' +
+    'body #cacalc-app .cc-tb-disc{font-size:7pt;}' +
+    'body #cacalc-app .cc-tb-voet{font-size:7pt;}' +
+    '}';
+}
 function reportPageHeaderHtml(p) {
+  // 2026-12-04: zelfde kop als de CaDos-afdruk (logo · project/adres/projectnr · soort/datum)
+  var P = ccProjectInfo();
+  var sub = [P.adres, P.nr ? 'project ' + P.nr : '', P.ref ? 'ref. ' + P.ref : ''].filter(Boolean).join('  ·  ');
+  return '<div class="report-page-header">' +
+    '<div class="cc-kop-logo">' + ccLogoHtml() + '</div>' +
+    '<div class="cc-kop-proj"><div class="cc-kop-naam">' + escapeHtml(P.naam || 'Kabelberekening') + '</div><div class="cc-kop-sub">' + escapeHtml(sub) + '</div></div>' +
+    '<div class="cc-kop-soort"><div class="cc-kop-type">Kabelberekening</div><div class="cc-kop-sub">' + escapeHtml(P.datum) + (P.versie ? '  ·  versie ' + escapeHtml(P.versie) : '') + '</div></div>' +
+    '</div>';
+}
+function reportPageHeaderHtmlOud(p) {
   var left = [];
   if (p.naam) left.push(escapeHtml(p.naam));
   if (p.referentie) left.push('Ref. ' + escapeHtml(p.referentie));
@@ -33551,79 +33737,124 @@ function ccBordSleutels(b) {
   return ['bschema:' + b.id, 'bord:' + b.id].concat((b.eindgroepen || []).map(function (eg) { return 'eg:' + eg.id; }));
 }
 function renderAfdrukcentrum() {
+  // 2026-12-04: zelfde opbouw als het CaDos-Printcentrum: 1. alles in één keer, 2. zelf samenstellen,
+  // 3. losse documenten; Versie op het titelblad (leeg = automatisch, elke afdruk telt één op).
   var box = document.getElementById('cc-afdrukcentrum');
   if (!box) return;
   var calc = recompute();
   var order = calc && calc.ok && calc.order ? calc.order : (state.boards || []).map(function (b) { return b.id; });
   var alle = ccPrintSleutels();
   var aantalAan = alle.filter(ccPrintAan).length;
+  var p = state.project || {};
   var cb = function (k, label, extra) {
     return '<label class="cc-ac-item"><input type="checkbox" data-ac="' + escapeAttr(k) + '"' + (ccPrintAan(k) ? ' checked' : '') + '> <span>' + label + (extra || '') + '</span></label>';
   };
-  var h = '<div class="panel cc-ac">';
-  h += '<div class="cc-ac-kop"><h2 style="margin:0">Afdrukcentrum</h2>' +
-    '<span class="hint" style="margin:0">' + aantalAan + ' van ' + alle.length + ' onderdelen aangevinkt — het rapport hieronder toont enkel wat aangevinkt is.</span></div>';
-  h += '<div class="cc-ac-knoppen">' +
-    '<button type="button" class="btn" data-ac-actie="alles">Alles</button>' +
-    '<button type="button" class="btn" data-ac-actie="niets">Niets</button>' +
-    '<button type="button" class="btn primary" data-ac-actie="print">🖨 Afdrukken / PDF</button></div>';
-  h += '<div class="cc-ac-lijst">';
-  h += '<div class="cc-ac-groep">' + cb('titel', '<strong>Titelpagina</strong>', ' <span class="hint" style="display:inline">(projectgegevens, voorbehoud' + (state.project.voedingstype === 'net' ? ', voedingskabel netbeheerder' : '') + ')</span>') + '</div>';
-  h += '<div class="cc-ac-groep">' + cb('schema', '<strong>Eendraadschema</strong> (bordketen)') + '</div>';
+  var nr = parseInt(p.afdrukNr, 10) || 0;
+  var h = '<div class="cc-pc">';
+  h += '<div class="cc-pc-kop"><h2>Afdrukcentrum</h2><p>Alle documenten van deze berekening op één plek: alles in één keer, of zelf samengesteld. Elke afdruk begint met het Casentis-titelblad.</p></div>';
+  // 1. Volledig rapport
+  h += '<div class="cc-pc-blok"><div class="cc-pc-blokkop"><span class="cc-pc-nr">1</span><div><strong>Volledig rapport</strong>' +
+    '<div class="hint">Titelblad, eendraadschema en per bord het bordschema, het berekeningsblad van de voedingskabel en alle vertrekkende automaten.</div></div></div>' +
+    '<label class="cc-pc-versie" title="Versie op het titelblad. Leeg = automatisch: elke afdruk vanuit het Afdrukcentrum telt één op.">Versie ' +
+    '<input type="text" id="cc-pc-versie" placeholder="' + escapeAttr(nr ? 'auto (' + nr + ' → ' + (nr + 1) + ')' : 'auto (1)') + '" value="' + escapeAttr(p.afdrukVersie || '') + '"></label>' +
+    '<div class="cc-pc-knoppen"><button type="button" class="btn primary" data-ac-actie="printAlles">🖨 Alles afdrukken (PDF)</button></div></div>';
+  // 2. Zelf samenstellen
+  h += '<div class="cc-pc-blok"><div class="cc-pc-blokkop"><span class="cc-pc-nr">2</span><div><strong>Zelf samenstellen</strong>' +
+    '<div class="hint">Vink per bord aan wat mee moet. Het rapport hieronder toont enkel wat aangevinkt is.</div></div></div>';
+  h += '<div class="cc-pc-snel"><span class="hint" style="margin:0">Snel kiezen:</span>' +
+    '<button type="button" class="btn ghost" data-ac-actie="alles">Alles</button>' +
+    '<button type="button" class="btn ghost" data-ac-actie="schemas">Enkel schema\'s</button>' +
+    '<button type="button" class="btn ghost" data-ac-actie="voeding">Enkel voedingskabels</button>' +
+    '<button type="button" class="btn ghost" data-ac-actie="automaten">Enkel automaten</button>' +
+    '<button type="button" class="btn ghost" data-ac-actie="niets">Niets</button></div>';
+  h += '<div class="cc-ac-lijst cc-pc-lijst">';
+  h += '<div class="cc-pc-groepkop">Algemeen</div>';
+  h += '<div class="cc-pc-rij"><div>Titelblad</div><div>' + cb('titel', 'titelblad') + '</div><div class="hint" style="margin:0;grid-column:span 2">projectgegevens, inhoud, versie' + (p.voedingstype === 'net' ? ' (+ voedingskabel netbeheerder)' : '') + '</div></div>';
+  h += '<div class="cc-pc-rij"><div>Eendraadschema</div><div>' + cb('schema', 'schema') + '</div><div class="hint" style="margin:0;grid-column:span 2">bordketen</div></div>';
+  h += '<div class="cc-pc-groepkop">Borden</div>';
   order.forEach(function (id) {
     var b = findBoard(id);
     if (!b) return;
     var keys = ccBordSleutels(b);
     var nAan = keys.filter(ccPrintAan).length;
     var codes = computeEindgroepCodes(b);
-    var open = ccAcOpen[b.id] != null ? ccAcOpen[b.id] : (order.length <= 3 || (nAan > 0 && nAan < keys.length));
-    h += '<details class="cc-ac-groep" data-ac-details="' + escapeAttr(b.id) + '"' + (open ? ' open' : '') + '>';
-    h += '<summary><label class="cc-ac-item" style="display:inline-flex"><input type="checkbox" data-ac-bord="' + escapeAttr(b.id) + '"' +
-      (nAan === keys.length ? ' checked' : '') + (nAan > 0 && nAan < keys.length ? ' data-half="1"' : '') + '> <strong>' + escapeHtml(b.naam || 'Bord') + '</strong></label>' +
-      ' <span class="hint" style="display:inline">' + nAan + '/' + keys.length + '</span>' +
-      ' <button type="button" class="link-btn" data-ac-enkel="' + escapeAttr(b.id) + '">enkel dit bord</button></summary>';
-    h += '<div class="cc-ac-sub">';
-    h += '<div class="cc-ac-rij">' + cb('bord:' + b.id, 'Berekeningsblad voedingskabel', ' <span class="hint" style="display:inline">(' + escapeHtml(boardFeedLabelVoorAfdruk(b)) + ')</span>') + '</div>';
-    h += '<div class="cc-ac-rij">' + cb('bschema:' + b.id, 'Bordschema') + '</div>';
     var egs = b.eindgroepen || [];
+    var egAan = egs.filter(function (eg) { return ccPrintAan('eg:' + eg.id); }).length;
+    var open = ccAcOpen[b.id] != null ? ccAcOpen[b.id] : false;
+    h += '<div class="cc-pc-rij" data-ac-rij="' + escapeAttr(b.id) + '">';
+    h += '<div><label class="cc-ac-item" style="font-weight:600"><input type="checkbox" data-ac-bord="' + escapeAttr(b.id) + '"' +
+      (nAan === keys.length ? ' checked' : '') + (nAan > 0 && nAan < keys.length ? ' data-half="1"' : '') + '> <span>' + escapeHtml(b.naam || 'Bord') + '</span></label>' +
+      ' <button type="button" class="link-btn" data-ac-enkel="' + escapeAttr(b.id) + '" style="font-size:11.5px;font-weight:400">enkel dit bord</button></div>';
+    h += '<div>' + cb('bschema:' + b.id, 'bordschema') + '</div>';
+    h += '<div>' + cb('bord:' + b.id, 'voedingskabel', ' <span class="hint" style="display:inline;margin:0">(' + escapeHtml(boardFeedLabelVoorAfdruk(b)) + ')</span>') + '</div>';
     if (egs.length) {
-      h += '<div class="cc-ac-egkop">Vertrekkende automaten</div>';
+      h += '<div><details data-ac-details="' + escapeAttr(b.id) + '"' + (open ? ' open' : '') + '><summary>' +
+        '<input type="checkbox" data-ac-bord-egs="' + escapeAttr(b.id) + '"' + (egAan === egs.length ? ' checked' : '') + (egAan > 0 && egAan < egs.length ? ' data-half="1"' : '') + '>' +
+        ' automaten <span class="hint" style="display:inline;margin:0">' + egAan + '/' + egs.length + ' ▾</span></summary></details></div>';
+      h += '<div class="cc-pc-egs"' + (open ? '' : ' hidden') + ' data-ac-egs="' + escapeAttr(b.id) + '">';
       egs.forEach(function (eg) {
         var code = (codes[eg.id] || [])[0];
         var lab = (code ? code + ' — ' : '') + escapeHtml(eg.naam || 'Automaat');
-        var spec = [eg.In ? eg.In + ' A' : '', eg.sectie ? eg.sectie + ' mm²' : '', eg.lengte ? eg.lengte + ' m' : ''].filter(Boolean).join(', ');
+        var spec = [eg.polen || '', eg.In ? eg.In + ' A' : '', eg.sectie ? eg.sectie + ' mm²' : '', eg.lengte ? eg.lengte + ' m' : ''].filter(Boolean).join(', ');
         h += '<div class="cc-ac-rij">' + cb('eg:' + eg.id, lab, spec ? ' <span class="hint" style="display:inline">(' + escapeHtml(spec) + ')</span>' : '') +
           '<button type="button" class="link-btn" data-ac-enkel-eg="' + escapeAttr(eg.id) + '" data-ac-eg-bord="' + escapeAttr(b.id) + '">enkel deze</button></div>';
       });
+      h += '</div>';
+    } else {
+      h += '<div class="hint" style="margin:0">geen automaten</div>';
     }
-    h += '</div></details>';
+    h += '</div>';
   });
-  h += '</div></div>';
+  h += '</div>';
+  h += '<div class="cc-pc-knoppen"><button type="button" class="btn primary" data-ac-actie="print">🖨 Selectie afdrukken (PDF)</button>' +
+    '<span class="hint cc-pc-telling">' + (aantalAan ? aantalAan + ' van ' + alle.length + ' aangevinkt' : 'niets aangevinkt') + '</span></div></div>';
+  // 3. Losse documenten
+  h += '<div class="cc-pc-blok"><div class="cc-pc-blokkop"><span class="cc-pc-nr">3</span><div><strong>Losse documenten</strong></div></div>' +
+    '<div class="cc-pc-knoppen">' +
+    '<button type="button" class="btn small ghost" data-ac-los="schema" title="Enkel het eendraadschema, zonder titelblad">📄 Eendraadschema</button>' +
+    '<button type="button" class="btn small ghost" data-ac-los="bschema" title="Alle bordschema\'s, zonder titelblad">📄 Bordschema\'s</button>' +
+    '<button type="button" class="btn small ghost" data-ac-los="bord" title="Berekeningsbladen van alle voedingskabels, zonder titelblad">📄 Berekeningsbladen voedingskabels</button>' +
+    '</div><p class="hint" style="margin:8px 0 0">Eén bord of één automaat afdrukken: "enkel dit bord" / "enkel deze" in blok 2.</p></div>';
+  h += '</div>';
   box.innerHTML = h;
   box.querySelectorAll('input[data-half]').forEach(function (el) { el.indeterminate = true; });
-  box.querySelectorAll('details[data-ac-details]').forEach(function (el) {
-    el.addEventListener('toggle', function () { ccAcOpen[el.getAttribute('data-ac-details')] = el.open; });
+  var versie = box.querySelector('#cc-pc-versie');
+  if (versie) versie.addEventListener('change', function () {
+    state.project.afdrukVersie = versie.value.trim();
+    try { scheduleCacalcAutosave(); } catch (e) {}
+    setTimeout(renderReport, 0); // niet tijdens de blur van het veld zelf hertekenen
   });
-  box.querySelectorAll('input[data-ac]').forEach(function (el) {
-    el.addEventListener('change', function () {
-      var k = el.getAttribute('data-ac');
-      if (el.checked) delete ccPrintUit[k]; else ccPrintUit[k] = true;
-      renderReport();
+  box.querySelectorAll('details[data-ac-details]').forEach(function (el) {
+    el.addEventListener('toggle', function () {
+      var id = el.getAttribute('data-ac-details');
+      ccAcOpen[id] = el.open;
+      var lijst = box.querySelector('[data-ac-egs="' + id + '"]'); if (lijst) lijst.hidden = !el.open;
     });
   });
+  function zet(keys, aan) { keys.forEach(function (k) { if (aan) delete ccPrintUit[k]; else ccPrintUit[k] = true; }); }
+  box.querySelectorAll('input[data-ac]').forEach(function (el) {
+    el.addEventListener('change', function () { zet([el.getAttribute('data-ac')], el.checked); renderReport(); });
+  });
   box.querySelectorAll('input[data-ac-bord]').forEach(function (el) {
-    el.addEventListener('click', function (e) { e.stopPropagation(); });
     el.addEventListener('change', function () {
       var b = findBoard(el.getAttribute('data-ac-bord'));
-      if (!b) return;
-      ccBordSleutels(b).forEach(function (k) { if (el.checked) delete ccPrintUit[k]; else ccPrintUit[k] = true; });
-      renderReport();
+      if (b) { zet(ccBordSleutels(b), el.checked); renderReport(); }
+    });
+  });
+  box.querySelectorAll('input[data-ac-bord-egs]').forEach(function (el) {
+    el.addEventListener('click', function (e) { e.stopPropagation(); });
+    el.addEventListener('change', function () {
+      var b = findBoard(el.getAttribute('data-ac-bord-egs'));
+      if (b) { zet((b.eindgroepen || []).map(function (eg) { return 'eg:' + eg.id; }), el.checked); renderReport(); }
     });
   });
   function enkel(keysAan) {
     ccPrintUit = {};
     ccPrintSleutels().forEach(function (k) { if (keysAan.indexOf(k) === -1) ccPrintUit[k] = true; });
     renderReport();
+  }
+  function soortSleutels(soort) {
+    return ccPrintSleutels().filter(function (k) { return k.indexOf(soort + ':') === 0; });
   }
   box.querySelectorAll('[data-ac-enkel]').forEach(function (el) {
     el.addEventListener('click', function (e) {
@@ -33633,22 +33864,33 @@ function renderAfdrukcentrum() {
     });
   });
   box.querySelectorAll('[data-ac-enkel-eg]').forEach(function (el) {
-    el.addEventListener('click', function (e) {
-      e.preventDefault();
-      enkel(['eg:' + el.getAttribute('data-ac-enkel-eg')]);
+    el.addEventListener('click', function (e) { e.preventDefault(); enkel(['eg:' + el.getAttribute('data-ac-enkel-eg')]); });
+  });
+  box.querySelectorAll('[data-ac-los]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var w = el.getAttribute('data-ac-los');
+      enkel(w === 'schema' ? ['schema'] : soortSleutels(w));
+      ccAfdrukken();
     });
   });
   box.querySelectorAll('[data-ac-actie]').forEach(function (el) {
     el.addEventListener('click', function () {
       var a = el.getAttribute('data-ac-actie');
       if (a === 'alles') { ccPrintUit = {}; renderReport(); }
-      else if (a === 'niets') { ccPrintUit = {}; ccPrintSleutels().forEach(function (k) { ccPrintUit[k] = true; }); renderReport(); }
-      else if (a === 'print') {
-        if (!ccPrintSleutels().some(ccPrintAan)) { alert('Vink minstens één onderdeel aan om af te drukken.'); return; }
-        window.print();
-      }
+      else if (a === 'niets') { enkel([]); }
+      else if (a === 'schemas') { enkel(['titel', 'schema'].concat(soortSleutels('bschema'))); }
+      else if (a === 'voeding') { enkel(['titel'].concat(soortSleutels('bord'))); }
+      else if (a === 'automaten') { enkel(['titel'].concat(soortSleutels('eg'))); }
+      else if (a === 'printAlles') { ccPrintUit = {}; renderReport(); ccAfdrukken(); }
+      else if (a === 'print') { ccAfdrukken(); }
     });
   });
+}
+function ccAfdrukken() {
+  if (!ccPrintSleutels().some(ccPrintAan)) { alert('Vink minstens één onderdeel aan om af te drukken.'); return; }
+  ccVolgendeVersie();
+  renderReport();
+  window.print();
 }
 // Korte kabelomschrijving voor het afdrukcentrum (bv. "XGB 4G16, 25 m").
 function boardFeedLabelVoorAfdruk(b) {
@@ -33663,22 +33905,10 @@ function renderReport() {
   var calc = recompute();
   var p = state.project;
   var html = reportPageHeaderHtml(p);
-  if (ccPrintAan('titel')) { // 2026-12-02: Afdrukcentrum
-  html += '<div class="panel report-title">';
-  html += '<div class="report-brand">CaCalc &mdash; kabelberekeningen</div>';
-  html += '<h1>Kabelberekening — ' + escapeHtml(p.naam || 'Project') + '</h1>';
-  html += '<div class="report-meta">' +
-    '<div><span>Adres: </span>' + escapeHtml(p.adres) + '</div>' +
-    '<div><span>Referentie: </span>' + escapeHtml(p.referentie) + '</div>' +
-    '<div><span>Datum: </span>' + escapeHtml(p.datum) + '</div>' +
-    '<div><span>Opgesteld door: </span>' + escapeHtml(p.opsteller) + '</div>' +
-    '<div><span>Netstelsel: </span>' + escapeHtml(p.netstelsel) + '</div>' +
-    (p.voedingstype === 'net'
-      ? '<div><span>Un: </span>' + p.Un + ' V — Aansluiting openbaar net: ' + (p.aansluitvermogenA || '—') + ' A</div>'
-      : '<div><span>Un: </span>' + p.Un + ' V — Sn: ' + p.SnKVA + ' kVA</div>') +
-    '</div></div>';
+  if (ccPrintAan('titel')) { // 2026-12-02: Afdrukcentrum; 2026-12-04: Casentis-titelblad zoals CaDos
+  html += ccTitelbladHtml(calc);
 
-  html += '<div class="disclaimer">Rekenhulpmiddel met vereenvoudigde, gangbare formules (transfo-Ucc uit typetabel, of bij een tellersaansluiting de standaard Synergrid-kortsluitstroomregel; kabelreactantie uit typewaarden). Vervangt niet de eigen verantwoordelijkheid van de ontwerper: verifieer bij twijfel met effectieve gegevens van transformator/netaansluiting, kabels en beveiligingstoestellen.</div>';
+  // (voorbehoud staat nu op het titelblad)
 
   // Voedingskabel "straat -> teller" -- enkel informatief (zie
   // calcNetkabel()'s toelichting in calc-engine.js), dus op de titelpagina
@@ -33686,7 +33916,7 @@ function renderReport() {
   if (p.voedingstype === 'net' && calc.ok) {
     var nkResult = calc.project ? CalcEngine.calcNetkabel(REF, calc.project) : null;
     if (nkResult) {
-      html += '<div class="panel">' + bladSection('Voedingskabel netbeheerder (straat &rarr; teller) — informatief, sectiebepaling',
+      html += '<div class="panel report-board">' + bladSection('Voedingskabel netbeheerder (straat &rarr; teller) — informatief, sectiebepaling',
         bf('Ib (aansluitvermogen)', fmtA(nkResult.Ib)) +
         bf('Iz', fmtA(nkResult.Iz)) +
         bf('Toets Ib ≤ Iz', badge(nkResult.iz_ok, 'OK', 'onvoldoende')) +
@@ -35608,7 +35838,11 @@ document.addEventListener('DOMContentLoaded', function () {
   window.addEventListener('beforeprint', function () {
     renderReport();
     paginateReportForPrint();
+    // 2026-12-04: Casentis-kop/voet + paginanummers, enkel als CaCalc zelf in beeld is (niet bij een CaDos-afdruk)
+    var app = document.getElementById('cacalc-app');
+    ccPrintStijl(!!(app && app.offsetParent !== null && !document.body.classList.contains('print-patchkast')));
   });
+  window.addEventListener('afterprint', function () { ccPrintStijl(false); });
   // Ronde 51 — Fix 2: gedelegeerde luisteraars op de hele CaCalc-container i.p.v. per veld/knop --
   // vangt zo elke wijziging op (bordvelden, differentieel-/eindgroepvelden, projectvelden, maar ook
   // knoppen als "+ Bord toevoegen"/"Bord verwijderen"/Excel-import "Importeren", die state.boards
