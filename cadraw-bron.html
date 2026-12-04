@@ -240,6 +240,22 @@ function cadosCodes(rijen){
   else if(m.categorie==='Automaat'&&m.isRem){rem++;codes[m.id]='R'+rem}
   else if(m.categorie==='Automaat'){const d=groupOf[m.id];if(d){const n=sub[d.id]||0;codes[m.id]=letterOf[d.id]+(L[n]||n);sub[d.id]=n+1}else codes[m.id]=letterOf[m.id]}});
  return{codes,groupOf,flat}}
+/* Welke automaat voedt welk differentieel? Uit de bedrading van het uitvoeringsplan (kast.bedrading, draden
+   {a:{m,k},b:{m,k}}, klem t* = boven, b* = onder). Vanaf een differentieel volgen we de draden aan één kant;
+   via andere differentielen enkel aan dezelfde kant (parallel aangesloten ingangen, bv. DIFF L1 -> DIFF L2),
+   tot we een automaat vinden die niet onder dat differentieel zelf hangt: dat is zijn voeding (bv. de remautomaat). */
+function cadosVoedingen(kast,flat,groupOf){
+ const kant=k=>String(k||'').charAt(0)==='b'?'b':'t',adj={},byId={},res={};
+ flat.forEach(m=>{byId[m.id]=m});
+ (kast.bedrading||[]).forEach(w=>{if(!w||!w.a||!w.b||!w.a.m||!w.b.m||w.a.m===w.b.m)return;
+  const a=w.a.m+'|'+kant(w.a.k),b=w.b.m+'|'+kant(w.b.k);(adj[a]=adj[a]||[]).push(b);(adj[b]=adj[b]||[]).push(a)});
+ flat.forEach(d=>{if(d.categorie!=='Differentieel'||d.isHoofd)return;
+  let best=null;['t','b'].forEach(z=>{if(best)return;const st=d.id+'|'+z,seen=new Set([st]),q=[st];
+   while(q.length&&!best){const c=q.shift();for(const n of adj[c]||[]){if(seen.has(n))continue;seen.add(n);const m=byId[n.split('|')[0]];if(!m)continue;
+    if(m.categorie==='Differentieel'){if(!m.isHoofd)q.push(n)}
+    else if(m.categorie==='Automaat'&&groupOf[m.id]!==d){best=m.id;break}}}});
+  if(best)res[d.id]=best});
+ return res}
 function fromCaDos(src){
  const d=(src&&src.data&&src.data.zekeringen)?src.data:src;
  if(!d||!d.zekeringen||!Array.isArray(d.zekeringen.kasten))throw new Error('Geen CaDos-dossier herkend (zekeringen.kasten ontbreekt).');
@@ -252,13 +268,13 @@ function fromCaDos(src){
  if(vd.length)st.plannen=vd.map(v=>newPlan(v.label));
  st.borden=[];let over=0;
  d.zekeringen.kasten.forEach((kast,ki)=>{
-  const {codes,groupOf,flat}=cadosCodes(kast.rijen||[]);
+  const {codes,groupOf,flat}=cadosCodes(kast.rijen||[]),voed=cadosVoedingen(kast,flat,groupOf);
   const b=newBord({naam:kast.naam||('Zekeringkast '+(ki+1)),kastId:kast.id});b.hoofd.polen=mono?'2P':'4P';
   const direct=b.groepen[0],gmap={};let hoofd=false;
   flat.forEach(it=>{const x=it.cadraw||{};
    if(it.categorie==='Differentieel'){
     if(it.isHoofd&&!hoofd){hoofd=true;b.hoofd={mA:num(it.mA)||300,A:num(it.A)||40,polen:it.polen||b.hoofd.polen,type:it.diffType||x.type||'A',bron:it.id};direct.letter=codes[it.id];gmap[it.id]=direct}
-    else{const g=newGroep({mA:num(it.mA)||30,A:num(it.A)||40,polen:it.polen||'2P',type:it.diffType||x.type||'A',bron:it.id,letter:codes[it.id]});b.groepen.push(g);gmap[it.id]=g}
+    else{const g=newGroep({mA:num(it.mA)||30,A:num(it.A)||40,polen:it.polen||'2P',type:it.diffType||x.type||'A',bron:it.id,letter:codes[it.id]});if(voed[it.id])g.voeding=voed[it.id];b.groepen.push(g);gmap[it.id]=g}
    }else if(it.categorie==='Automaat'){
     const A=num(it.A)||20,kab=kabFmt(it.kabelType)||kabFmt(x.kabel),gd=groupOf[it.id],g=(gd&&gmap[gd.id])||direct;
     g.kringen.push(newKring({naam:it.naam||'',polen:it.polen||'2P',A,curve:it.curve||x.curve||'C',kA:(it.kA!==undefined&&it.kA!=='')?parseFloat(String(it.kA).replace(',','.')):(x.kA??3),kabelType:x.mantel||'XVB',lengte:x.lengte??'',
@@ -593,6 +609,14 @@ function column(d,x,yb,k,code){
  d.H(x-8,yb-27,CW,33,'k:'+k.id);
  d.A(x,Math.max(TOP-2.5,n?ytop-RH*.5-3:yb-27),'p:'+k.id);
 }
+/* automaat in serie op de hoofdlijn (bv. remautomaat die de 30mA-differentielen voedt) */
+function inlineAutomaat(d,x,k,code){const y=R0,xa=x-4;
+ d.C(xa,y,.6,'b');d.L(xa,y,xa+7.6,y-3,.4);d.L(xa+6.2,y-2.45,xa+7.6,y-3,1.05);d.C(x+4,y,.6,'b');
+ if(code)d.T(x,y+4.6,code,{z:code.length>2?2.8:3.3,b:1,a:'m'});
+ d.T(xa-1,y-7.2,`${k.polen||''} - ${k.curve||''} ${k.A||'?'}A`,{z:2.3});
+ const nm=wrap(k.naam,16,2);nm.forEach((l,i)=>d.T(xa-1,y-10.5-(nm.length-1-i)*2.7,l,{z:2.1,i:1}));
+ if(k.kA){const kt=String(Math.round(k.kA*1000));d.R(xa+9,y-6.2,kt.length*1.2+1.1,2.7,'n',.15);d.T(xa+9.55,y-4.2,kt,{z:2})}
+ d.H(x-8,y-17,CW,22,'k:'+k.id)}
 function feed(d,st,b,gl){const y=R0,a=M,h=b.hoofd,hx=a+27;
  d.T(a+5,y-34,st.project.net,{z:2.8,b:1});d.T(a+5,y-30,'Voeding: '+(st.project.voeding||''),{z:2.2});
  d.L(a+5,y,hx,y,.5);d.L(hx+9,y,a+52,y,.5);
@@ -615,19 +639,28 @@ function titleBlock(d,st,pi,n,soort,sub){const ty=PH-M-TBH,p=st.project;
  d.T(M+215,ty+4.6,soort,{z:2.6,b:1});d.T(M+215,ty+9.2,sub||'',{z:2.5});d.T(M+215,ty+13.6,p.net,{z:2.3});d.T(M+215,ty+17.6,p.datum?'Datum: '+p.datum:'',{z:2.3});
  d.T(M+215,ty+21.6,'CaDraw testversie - symbolen nog te valideren',{z:1.8,i:1});
 }
+/* Een automaat op de hoofdgroep die differentielen voedt (remautomaat, volgens de bedrading in CaDos) staat in
+   serie op de hoofdlijn: eerst de rechtstreekse kringen, dan die automaat, dan de differentielen erachter. */
+function voedingVan(b){const out={};const d=b.groepen[0];b.groepen.forEach(g=>{if(!g.sub||!g.voeding)return;
+ const k=d&&d.kringen.find(k=>k.bron===g.voeding);if(k)(out[k.id]=out[k.id]||[]).push(g)});return out}
 function bordPages(st,b){
- const cd=codes(st),slots=[];
- b.groepen.forEach((g,gi)=>{if(!g.kringen.length){if(g.sub)slots.push({g,gi,k:null,first:true})}else g.kringen.forEach((k,ki)=>slots.push({g,gi,k,first:ki===0}))});
+ const cd=codes(st),slots=[],fv=voedingVan(b),gepland=new Set();
+ const zet=(g,gi,ks)=>{if(!ks.length){if(g.sub)slots.push({g,gi,k:null,first:true})}else ks.forEach((k,ki)=>slots.push({g,gi,k,first:ki===0}))};
+ Object.values(fv).forEach(l=>l.forEach(g=>gepland.add(g.id)));
+ b.groepen.forEach((g,gi)=>{if(gepland.has(g.id))return;zet(g,gi,gi===0&&!g.sub?g.kringen.filter(k=>!fv[k.id]):g.kringen)});
+ (b.groepen[0]?b.groepen[0].kringen:[]).forEach(k=>{if(!fv[k.id])return;slots.push({g:b.groepen[0],gi:-1-slots.length,k,inline:true});
+  fv[k.id].forEach(g=>zet(g,b.groepen.indexOf(g),g.kringen))});
  const capF=x0=>Math.max(1,Math.floor((PW-M-20-x0-8)/CW)+1),pages=[];let i=0;do{const cap=pages.length?capF(M+10):capF(M+52);pages.push(slots.slice(i,i+cap));i+=cap}while(i<slots.length);
  return pages.map((sl,pi)=>draw=>{const d=draw.d,n=pages.length;
   const x0=pi?M+10:M+52,xs=j=>x0+j*CW+8,more=pi<n-1;
   const prev=pi?pages[pi-1][pages[pi-1].length-1]:null,next=more?pages[pi+1][0]:null;
   if(pi===0)feed(d,st,b,st.codering==='cados'?cd.g[b.groepen[0].id]:'');
   let le=-1;sl.forEach((s,j)=>{if(!s.g.sub||s.first)le=j});
-  if(more||le>=0||!pi)d.L(pi?M+3:M+52,R0,more?PW-M-3:(le>=0?xs(le):x0),R0,.5);
+  {const xa=pi?M+3:M+52,xe=more?PW-M-3:(le>=0?xs(le):x0);if(more||le>=0||!pi){let x1=xa;
+   sl.forEach((s,j)=>{if(!s.inline)return;const x=xs(j);if(x-4>x1)d.L(x1,R0,x-4,R0,.5);x1=x+4});if(xe>x1)d.L(x1,R0,xe,R0,.5)}}
   if(pi&&(more||le>=0))d.T(M+4,R0-1.6,'vervolg',{z:1.9,i:1});
   if(more)d.T(PW-M-4,R0-1.6,'vervolg op volgende pagina',{z:1.9,i:1,a:'e'});
-  for(let a=0;a<sl.length;){let e=a;while(e+1<sl.length&&sl[e+1].gi===sl[a].gi)e++;const g=sl[a].g;
+  for(let a=0;a<sl.length;){let e=a;while(e+1<sl.length&&sl[e+1].gi===sl[a].gi)e++;const g=sl[a].g;if(sl[a].inline){a=e+1;continue}
    if(g.sub){const cf=a===0&&prev&&prev.gi===sl[a].gi,ct=e===sl.length-1&&next&&next.gi===sl[a].gi;
     d.L(cf?M+3:xs(a),R1,ct?PW-M-3:xs(e),R1,.5);
     if(cf)d.T(M+4,R1+8.5,'vervolg '+gLabel(b,g),{z:1.9,i:1});}
@@ -637,6 +670,7 @@ function bordPages(st,b){
    if(s.first&&g.sub){d.C(x,R0,.7,'b');d.L(x,R0,x,R0-5,.3);breakerV(d,x,R0-2);d.L(x,R0-13.2,x,R1,.3);d.C(x,R1,.7,'b');
     d.T(x+3.3,R0-12.5,'Δ'+g.mA+'mA - type '+g.type,{z:2.3,b:1});d.T(x+3.3,R0-9.3,`${g.polen} - ${g.A}A`,{z:2.3});
     if(st.codering==='cados')d.T(x,R0+4.6,cd.g[g.id],{z:3.3,b:1,a:'m'});d.H(x-8,R0-21,CW,27,'g:'+g.id);}
+   if(s.inline){inlineAutomaat(d,x,s.k,cd.k[s.k.id]);return}
    if(s.k){const yb=g.sub?R1:R0;column(d,x,yb,s.k,cd.k[s.k.id]);if(s.first)d.A(x-6,yb-4,'i:'+s.k.id);else d.A(x-13,yb+3.4,'i:'+s.k.id)}});});
 }
 /* ---- situatieplan ---- */

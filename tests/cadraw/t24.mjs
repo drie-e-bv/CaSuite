@@ -1,0 +1,13 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import fs from 'fs';
+const dos=JSON.parse(fs.readFileSync('/home/claude/edstest/dieltjens.json','utf8'));
+const b = await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const p = await b.newPage({viewport:{width:1500,height:950}});const errs=[];p.on('pageerror',e=>errs.push('PAGEERR '+e.message));
+await p.route('**/jspdf.umd.min.js',r=>r.fulfill({path:'/home/claude/edstest/node_modules/jspdf/dist/jspdf.umd.min.js',contentType:'text/javascript'}));
+await p.goto('file:///home/claude/casuite/cadraw-bron.html');await p.waitForTimeout(500);
+const info=await p.evaluate(d=>{const st=fromCaDos(d);st.cadosLokaal=d;S=st;render();const b=S.borden[0];
+ return b.groepen.map(g=>(g.sub?g.letter+'<-'+(g.voeding||'-'):'direct')+':'+g.kringen.map(k=>k.code).join(','))},dos);
+console.log(info.join('\n'));
+await p.click('#tabs [data-tab=schema]');await p.waitForTimeout(400);
+await p.screenshot({path:'/home/claude/edstest/rem.png'});
+console.log(errs.join('\n')||'no errors');await b.close();
