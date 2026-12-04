@@ -1,0 +1,11 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import fs from 'fs';
+const dos=JSON.parse(fs.readFileSync('/home/claude/edstest/dieltjens.json','utf8'));
+const b = await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const p = await b.newPage();const errs=[];p.on('pageerror',e=>errs.push('PAGEERR '+e.message));
+await p.route('**/jspdf.umd.min.js',r=>r.fulfill({path:'/home/claude/edstest/node_modules/jspdf/dist/jspdf.umd.min.js',contentType:'text/javascript'}));
+await p.goto('file:///home/claude/casuite/cadraw-bron.html');await p.waitForTimeout(500);
+fs.writeFileSync('/home/claude/edstest/sample.trik',await p.evaluate(()=>trikExport(S)));
+fs.writeFileSync('/home/claude/edstest/dieltjens.trik',await p.evaluate(d=>{const st=fromCaDos(d);st.project.adres='Heidebergen 31, 9830 Sint-Martens-Latem';st.print.formaat='A3';return trikExport(st)},dos));
+await p.click('#tabs [data-tab=print]').catch(()=>{});
+console.log(errs.join('\n')||'no errors');await b.close();

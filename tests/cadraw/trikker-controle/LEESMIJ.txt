@@ -1,0 +1,5 @@
+Controle van de Trikker-export (.trik) met Trikker zelf (4/12/2026).
+Laadt Bluebits.Trikker.dll uit de uitgepakte Trikker-installatie (MSI, hier /home/claude/msi_x/files) en opent elk
+opgegeven .trik-bestand met Trikkers eigen Document.Load(...) en met de XmlSerializer (meldt onbekende attributen).
+  dotnet build -c Release && dotnet bin/Release/net10.0/trikval.dll bestand1.trik bestand2.trik
+Getest: eigen Trikker-bestand (Deblauwe) en exports uit CaDraw (voorbeelddossier + Dieltjens met remautomaat): LOAD OK, 0 onbekend.

@@ -256,6 +256,8 @@ function cadosVoedingen(kast,flat,groupOf){
     else if(m.categorie==='Automaat'&&groupOf[m.id]!==d){best=m.id;break}}}});
   if(best)res[d.id]=best});
  return res}
+/* standaardkabel als CaDos er geen opgeeft: aantal aders volgens polen, sectie volgens de automaat */
+const stdKabel=(pol,A)=>({'4P':5,'3P':4}[pol]||3)+'G'+(A<=16?'1,5':A<=20?'2,5':A<=25?'4':A<=32?'6':A<=40?'10':A<=63?'16':'25');
 function fromCaDos(src){
  const d=(src&&src.data&&src.data.zekeringen)?src.data:src;
  if(!d||!d.zekeringen||!Array.isArray(d.zekeringen.kasten))throw new Error('Geen CaDos-dossier herkend (zekeringen.kasten ontbreekt).');
@@ -278,7 +280,7 @@ function fromCaDos(src){
    }else if(it.categorie==='Automaat'){
     const A=num(it.A)||20,kab=kabFmt(it.kabelType)||kabFmt(x.kabel),gd=groupOf[it.id],g=(gd&&gmap[gd.id])||direct;
     g.kringen.push(newKring({naam:it.naam||'',polen:it.polen||'2P',A,curve:it.curve||x.curve||'C',kA:(it.kA!==undefined&&it.kA!=='')?parseFloat(String(it.kA).replace(',','.')):(x.kA??3),kabelType:x.mantel||'XVB',lengte:x.lengte??'',
-     kabel:kab||(A<=16?'3G1,5':'3G2,5'),kabelBron:kab?undefined:'standaard',bron:it.id,code:codes[it.id],rem:!!it.isRem,
+     kabel:kab||stdKabel(it.polen,A),kabelBron:kab?undefined:'standaard',bron:it.id,code:codes[it.id],rem:!!it.isRem,
      punten:(x.punten||[]).map(p=>newPunt(p.type,{id:p.id||uid(),aantal:p.aantal||1,tekst:p.tekst||'',hw:!!p.hw}))}));
    }else if(it.categorie!=='Leeg')over++;});
   b.geenHoofd=!hoofd;st.borden.push(b)});
@@ -510,9 +512,9 @@ const sect=s=>{const m=/[Gx]\s*(\d+(?:[.,]\d+)?)/i.exec(String(s||''));return m?
 const gLabel=(b,g)=>g.sub?`Δ${g.mA}mA ${g.polen} ${g.A}A`:`hoofddifferentieel Δ${b.hoofd.mA}mA`;
 
 /* ================= tekenen: display list (mm) ================= */
-let PW=297,PH=210,R0=164,R1=134;const M=7,TOP=13,CW=26,TBH=24;
+let PW=297,PH=210,R0=164,R1=134,R2=104;const M=7,TOP=13,CW=26,TBH=24;
 const FORMATEN={A4:[297,210],A3:[420,297],A2:[594,420]};
-function setFormaat(st){const f=FORMATEN[(st&&st.print&&st.print.formaat)||'A4']||FORMATEN.A4;PW=f[0];PH=f[1];R0=PH-M-TBH-15;R1=R0-30}
+function setFormaat(st){const f=FORMATEN[(st&&st.print&&st.print.formaat)||'A4']||FORMATEN.A4;PW=f[0];PH=f[1];R0=PH-M-TBH-15;R1=R0-30;R2=R1-30}
 function mk(){const o=[];return{o,
  L:(x1,y1,x2,y2,w=.25,d=0)=>o.push(['L',x1,y1,x2,y2,w,d]),
  C:(x,y,r,f='w',w=.25)=>o.push(['C',x,y,r,f,w]),
@@ -609,14 +611,20 @@ function column(d,x,yb,k,code){
  d.H(x-8,yb-27,CW,33,'k:'+k.id);
  d.A(x,Math.max(TOP-2.5,n?ytop-RH*.5-3:yb-27),'p:'+k.id);
 }
-/* automaat in serie op de hoofdlijn (bv. remautomaat die de 30mA-differentielen voedt) */
-function inlineAutomaat(d,x,k,code){const y=R0,xa=x-4;
- d.C(xa,y,.6,'b');d.L(xa,y,xa+7.6,y-3,.4);d.L(xa+6.2,y-2.45,xa+7.6,y-3,1.05);d.C(x+4,y,.6,'b');
+/* automaat die differentielen voedt (bv. remautomaat): verticaal van de hoofdlijn (R0) naar een eigen lijn (R1);
+   de differentielen die hij voedt hangen daarboven (R1 -> R2), met hun kringen op R2 */
+function voedingAutomaat(d,x,k,code){const y=R0;
+ d.C(x,y,.7,'b');d.L(x,y,x,y-5,.3);breakerV(d,x,y-2);d.L(x,y-13.2,x,R1,.3);d.C(x,R1,.7,'b');
  if(code)d.T(x,y+4.6,code,{z:code.length>2?2.8:3.3,b:1,a:'m'});
- d.T(xa-1,y-7.2,`${k.polen||''} - ${k.curve||''} ${k.A||'?'}A`,{z:2.3});
- const nm=wrap(k.naam,16,2);nm.forEach((l,i)=>d.T(xa-1,y-10.5-(nm.length-1-i)*2.7,l,{z:2.1,i:1}));
- if(k.kA){const kt=String(Math.round(k.kA*1000));d.R(xa+9,y-6.2,kt.length*1.2+1.1,2.7,'n',.15);d.T(xa+9.55,y-4.2,kt,{z:2})}
- d.H(x-8,y-17,CW,22,'k:'+k.id)}
+ d.T(x+3.3,y-9.3,`${k.polen||''} - ${k.curve||''} ${k.A||'?'}A`,{z:2.3});
+ const nm=wrap(k.naam,16,2);nm.forEach((l,i)=>d.T(x+3.3,y-12.5-(nm.length-1-i)*2.7,l,{z:2.1,i:1}));
+ if(k.kA){const kt=String(Math.round(k.kA*1000));d.R(x+3.1,y-8.1,kt.length*1.2+1.1,2.7,'n',.15);d.T(x+3.65,y-6.1,kt,{z:2})}
+ d.T(x+3.3,y-2.6,`${k.kabelType||''} ${k.kabel||''}`.trim(),{z:2});
+ d.H(x-8,y-21,CW,27,'k:'+k.id)}
+function diffV(d,x,yb,yt,g,code,cados){
+ d.C(x,yb,.7,'b');d.L(x,yb,x,yb-5,.3);breakerV(d,x,yb-2);d.L(x,yb-13.2,x,yt,.3);d.C(x,yt,.7,'b');
+ d.T(x+3.3,yb-12.5,'Δ'+g.mA+'mA - type '+g.type,{z:2.3,b:1});d.T(x+3.3,yb-9.3,`${g.polen} - ${g.A}A`,{z:2.3});
+ if(cados&&code)d.T(yb===R0?x:x-1.6,yb+4.6,code,{z:3.3,b:1,a:yb===R0?'m':'e'});d.H(x-8,yb-21,CW,27,'g:'+g.id)}
 function feed(d,st,b,gl){const y=R0,a=M,h=b.hoofd,hx=a+27;
  d.T(a+5,y-34,st.project.net,{z:2.8,b:1});d.T(a+5,y-30,'Voeding: '+(st.project.voeding||''),{z:2.2});
  d.L(a+5,y,hx,y,.5);d.L(hx+9,y,a+52,y,.5);
@@ -639,39 +647,45 @@ function titleBlock(d,st,pi,n,soort,sub){const ty=PH-M-TBH,p=st.project;
  d.T(M+215,ty+4.6,soort,{z:2.6,b:1});d.T(M+215,ty+9.2,sub||'',{z:2.5});d.T(M+215,ty+13.6,p.net,{z:2.3});d.T(M+215,ty+17.6,p.datum?'Datum: '+p.datum:'',{z:2.3});
  d.T(M+215,ty+21.6,'CaDraw testversie - symbolen nog te valideren',{z:1.8,i:1});
 }
-/* Een automaat op de hoofdgroep die differentielen voedt (remautomaat, volgens de bedrading in CaDos) staat in
-   serie op de hoofdlijn: eerst de rechtstreekse kringen, dan die automaat, dan de differentielen erachter. */
-function voedingVan(b){const out={};const d=b.groepen[0];b.groepen.forEach(g=>{if(!g.sub||!g.voeding)return;
+/* Een automaat op de hoofdgroep die differentielen voedt (remautomaat, volgens de bedrading in CaDos) blijft op
+   zijn plaats op de hoofdlijn; de differentielen die hij voedt worden erboven getekend (zoals in Trikker). */
+function voedingVan(b){/* kring-id -> differentielen die hij voedt */const out={};const d=b.groepen[0];b.groepen.forEach(g=>{if(!g.sub||!g.voeding)return;
  const k=d&&d.kringen.find(k=>k.bron===g.voeding);if(k)(out[k.id]=out[k.id]||[]).push(g)});return out}
 function bordPages(st,b){
- const cd=codes(st),slots=[],fv=voedingVan(b),gepland=new Set();
- const zet=(g,gi,ks)=>{if(!ks.length){if(g.sub)slots.push({g,gi,k:null,first:true})}else ks.forEach((k,ki)=>slots.push({g,gi,k,first:ki===0}))};
- Object.values(fv).forEach(l=>l.forEach(g=>gepland.add(g.id)));
- b.groepen.forEach((g,gi)=>{if(gepland.has(g.id))return;zet(g,gi,gi===0&&!g.sub?g.kringen.filter(k=>!fv[k.id]):g.kringen)});
- (b.groepen[0]?b.groepen[0].kringen:[]).forEach(k=>{if(!fv[k.id])return;slots.push({g:b.groepen[0],gi:-1-slots.length,k,inline:true});
-  fv[k.id].forEach(g=>zet(g,b.groepen.indexOf(g),g.kringen))});
+ const cd=codes(st),slots=[],fv=voedingVan(b),fed=new Set(),dg=b.groepen[0];
+ Object.values(fv).forEach(l=>l.forEach(g=>fed.add(g.id)));
+ /* lvl 0 = kring op de hoofdlijn, 1 = differentieel op de hoofdlijn, 2 = differentieel achter een voedingsautomaat */
+ const zet=(g,lvl,fk)=>{const gi=b.groepen.indexOf(g),ks=g.kringen;
+  if(!ks.length){if(g.sub)slots.push({g,gi,k:null,first:true,lvl,fk})}else ks.forEach((k,ki)=>slots.push({g,gi,k,first:ki===0,lvl,fk}))};
+ if(dg&&!dg.sub)dg.kringen.forEach((k,ki)=>{
+  if(fv[k.id]){const st0=slots.length;fv[k.id].forEach(g=>zet(g,2,k.id));if(slots.length>st0)slots[st0].feeder=k}
+  else slots.push({g:dg,gi:0,k,first:ki===0,lvl:0})});
+ b.groepen.forEach(g=>{if(g!==dg&&!fed.has(g.id))zet(g,1)});
+ slots.forEach((s,i)=>{s.i=i;s.bus=[];if(s.lvl)s.bus.push('g:'+s.g.id);if(s.fk&&s.first)s.bus.push('f:'+s.fk)});
+ const busY=k=>k.startsWith('f:')?R1:(fed.has(k.slice(2))?R2:R1);
  const capF=x0=>Math.max(1,Math.floor((PW-M-20-x0-8)/CW)+1),pages=[];let i=0;do{const cap=pages.length?capF(M+10):capF(M+52);pages.push(slots.slice(i,i+cap));i+=cap}while(i<slots.length);
+ const opR0=s=>!s.lvl||(s.lvl===1&&s.first)||s.feeder;
  return pages.map((sl,pi)=>draw=>{const d=draw.d,n=pages.length;
   const x0=pi?M+10:M+52,xs=j=>x0+j*CW+8,more=pi<n-1;
-  const prev=pi?pages[pi-1][pages[pi-1].length-1]:null,next=more?pages[pi+1][0]:null;
-  if(pi===0)feed(d,st,b,st.codering==='cados'?cd.g[b.groepen[0].id]:'');
-  let le=-1;sl.forEach((s,j)=>{if(!s.g.sub||s.first)le=j});
-  {const xa=pi?M+3:M+52,xe=more?PW-M-3:(le>=0?xs(le):x0);if(more||le>=0||!pi){let x1=xa;
-   sl.forEach((s,j)=>{if(!s.inline)return;const x=xs(j);if(x-4>x1)d.L(x1,R0,x-4,R0,.5);x1=x+4});if(xe>x1)d.L(x1,R0,xe,R0,.5)}}
+  const prevP=pi?pages[pi-1]:[],nextP=more?pages[pi+1]:[];
+  if(pi===0)feed(d,st,b,st.codering==='cados'?cd.g[dg.id]:'');
+  let le=-1;sl.forEach((s,j)=>{if(opR0(s))le=j});
+  if(more||le>=0||!pi)d.L(pi?M+3:M+52,R0,more?PW-M-3:(le>=0?xs(le):x0),R0,.5);
   if(pi&&(more||le>=0))d.T(M+4,R0-1.6,'vervolg',{z:1.9,i:1});
   if(more)d.T(PW-M-4,R0-1.6,'vervolg op volgende pagina',{z:1.9,i:1,a:'e'});
-  for(let a=0;a<sl.length;){let e=a;while(e+1<sl.length&&sl[e+1].gi===sl[a].gi)e++;const g=sl[a].g;if(sl[a].inline){a=e+1;continue}
-   if(g.sub){const cf=a===0&&prev&&prev.gi===sl[a].gi,ct=e===sl.length-1&&next&&next.gi===sl[a].gi;
-    d.L(cf?M+3:xs(a),R1,ct?PW-M-3:xs(e),R1,.5);
-    if(cf)d.T(M+4,R1+8.5,'vervolg '+gLabel(b,g),{z:1.9,i:1});}
-   if(!(e===sl.length-1&&next&&next.gi===sl[a].gi))d.A(xs(e)+13,(g.sub?R1:R0)+3.4,'k:'+g.id);
-   a=e+1}
+  /* lijnen boven de hoofdlijn: per differentieel (kringen) en per voedingsautomaat (differentielen) */
+  const keys=[];sl.forEach(s=>s.bus.forEach(k=>{if(!keys.includes(k))keys.push(k)}));
+  keys.forEach(k=>{const js=sl.map((s,j)=>s.bus.includes(k)?j:-1).filter(j=>j>=0),y=busY(k);
+   const cf=prevP.some(s=>s.bus.includes(k)),ct=nextP.some(s=>s.bus.includes(k));
+   d.L(cf?M+3:xs(js[0]),y,ct?PW-M-3:xs(js[js.length-1]),y,.5);
+   if(cf&&k.startsWith('g:')){const g=b.groepen.find(x=>x.id===k.slice(2));if(g)d.T(M+4,y+8.5,'vervolg '+gLabel(b,g),{z:1.9,i:1})}
+   if(k.startsWith('g:')&&!ct)d.A(xs(js[js.length-1])+13,y+3.4,'k:'+k.slice(2))});
+  {const ld=sl.map((s,j)=>s.lvl===0?j:-1).filter(j=>j>=0).pop();const lastAll=slots.map(s=>s.lvl===0?s.i:-1).filter(j=>j>=0).pop();
+   if(ld!=null&&sl[ld].i===lastAll)d.A(xs(ld)+13,R0+3.4,'k:'+dg.id)}
   sl.forEach((s,j)=>{const x=xs(j),g=s.g;
-   if(s.first&&g.sub){d.C(x,R0,.7,'b');d.L(x,R0,x,R0-5,.3);breakerV(d,x,R0-2);d.L(x,R0-13.2,x,R1,.3);d.C(x,R1,.7,'b');
-    d.T(x+3.3,R0-12.5,'Δ'+g.mA+'mA - type '+g.type,{z:2.3,b:1});d.T(x+3.3,R0-9.3,`${g.polen} - ${g.A}A`,{z:2.3});
-    if(st.codering==='cados')d.T(x,R0+4.6,cd.g[g.id],{z:3.3,b:1,a:'m'});d.H(x-8,R0-21,CW,27,'g:'+g.id);}
-   if(s.inline){inlineAutomaat(d,x,s.k,cd.k[s.k.id]);return}
-   if(s.k){const yb=g.sub?R1:R0;column(d,x,yb,s.k,cd.k[s.k.id]);if(s.first)d.A(x-6,yb-4,'i:'+s.k.id);else d.A(x-13,yb+3.4,'i:'+s.k.id)}});});
+   if(s.feeder)voedingAutomaat(d,x,s.feeder,cd.k[s.feeder.id]);
+   if(s.first&&g.sub)diffV(d,x,s.lvl===2?R1:R0,s.lvl===2?R2:R1,g,cd.g[g.id],st.codering==='cados');
+   if(s.k){const yb=s.lvl===2?R2:s.lvl===1?R1:R0;column(d,x,yb,s.k,cd.k[s.k.id]);if(s.first)d.A(x-6,yb-4,'i:'+s.k.id);else d.A(x-13,yb+3.4,'i:'+s.k.id)}});});
 }
 /* ---- situatieplan ---- */
 function pindex(st){const cd=codes(st),m={};st.borden.forEach(b=>b.groepen.forEach(g=>g.kringen.forEach(k=>k.punten.forEach((p,i)=>{m[p.id]={p,k,nr:i+1,code:cd.k[k.id],laag:'elektro'}}))));
@@ -887,7 +901,7 @@ function vMat(){if(EMB&&EMB.naarCaMat){const n=materials(S).length;return`<div c
  return`<div class="card"><h2>Materiaallijst <small>afgeleid uit het schema; kabellengtes uit het veld Lengte per kring</small><span style="flex:1"></span><button class="sm" data-a="csv">Exporteren naar Excel (CSV)</button></h2><div class="tw"><table><tr><th>Omschrijving</th><th class="n">Aantal</th></tr>${materials(S).map(m=>`<tr><td>${esc(m[0])}</td><td class="n">${m[1]}</td></tr>`).join('')}</table></div></div>`}
 function vPrint(){const pr=S.print||(S.print={schema:true,plan:true,kringen:true,mat:false}),pg=allPages(S,pr);if(!pr.formaat)pr.formaat='A4';
  return`<div class="card"><h2>Dossier samenstellen</h2>${[['schema','Eendraadschema'],['plan','Situatieplan elektro'],['planMuziek','Situatieplan muziek'],['planAlarm','Situatieplan alarm'],['planNetwerk','Situatieplan netwerk'],['kringen','Lijst met kringen'],['mat','Materiaallijst']].filter(x=>!(x[0]==='mat'&&EMB&&EMB.naarCaMat)).map(x=>`<label class="chkl"><input type="checkbox" data-c="print.${x[0]}" data-r${pr[x[0]]?' checked':''}>${x[1]}</label>`).join('')}
- <div class="row"><button class="pri" data-a="pdf">PDF maken (${pg.length} blad${pg.length===1?'':'en'})</button><button class="sm" data-a="zo">−</button><button class="sm" data-a="zi">+</button><label class="pck" style="margin-left:6px">Papier <select data-b="print.formaat" data-r style="width:auto">${Object.keys(FORMATEN).map(f=>`<option${pr.formaat===f?' selected':''}>${f}</option>`).join('')}</select> liggend</label><span class="note">Elke laag van het situatieplan komt op een eigen blad. Titelblok: zie tabblad Document.</span></div></div>
+ <div class="row"><button class="pri" data-a="pdf">PDF maken (${pg.length} blad${pg.length===1?'':'en'})</button><button class="sm" data-a="zo">−</button><button class="sm" data-a="zi">+</button><button class="sm" data-a="trik" title="Eendraadschema en situatieplan als .trik-bestand om in Trikker te openen">Exporteer naar Trikker (.trik)</button><label class="pck" style="margin-left:6px">Papier <select data-b="print.formaat" data-r style="width:auto">${Object.keys(FORMATEN).map(f=>`<option${pr.formaat===f?' selected':''}>${f}</option>`).join('')}</select> liggend</label><span class="note">Elke laag van het situatieplan komt op een eigen blad. Titelblok: zie tabblad Document.</span></div></div>
  <div class="pages">${pg.map(p=>pageSVG(p,false)).join('')||'<p style="color:#fff;padding:20px">Niets geselecteerd.</p>'}</div>`}
 function vPlan(){P.pi=clamp(P.pi,0,S.plannen.length-1);const pl=S.plannen[P.pi],H=pl.h||707,ix=pindex(S),gs=laagGroepen(P.laag),cd=codes(S);if(!pl.teksten)pl.teksten=[];
  if(!gs.some(g=>g.id===P.kring))P.kring=gs[0]?gs[0].id:'';
@@ -949,6 +963,73 @@ function render(){gc();const nw=checks(S).filter(x=>x.lvl==='w').length;
  const s2=document.querySelector('.pages');if(s2&&sc){s2.scrollLeft=sx;s2.scrollTop=sy}const l2=$('.lib');if(l2)l2.scrollTop=ls}
 let tt;function toast(msg,undo){$('#tmsg').textContent=msg;$('#tundo').style.display=undo?'':'none';$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',undo?7000:3800)}
 function goKring(id){if(!id)return;const x=allKringen().find(x=>x.k.id===id);if(x)bi=x.bx;open.add(id);tab='kring';render();const el=document.querySelector(`details[data-id="${id}"]`);if(el)el.scrollIntoView({block:'center'})}
+/* ---- export naar Trikker (.trik = XML van Trikker 1.5/2.x) ----
+   Opbouw zoals Trikker zelf bewaart: StartNode > Leiding (voeding) > Verdeelbord > hoofddifferentieel > Verdeelbord >
+   kringen (AutomatischeSchakelaar > Leiding > punten) en differentielen (AutomatischeSchakelaar > Verdeelbord > kringen).
+   Een automaat die differentielen voedt (remautomaat) krijgt zelf een Verdeelbord met die differentielen.
+   Letters gaan mee als VasteLetter, zodat Trikker dezelfde letters toont als CaDos/CaDraw.
+   Situatieplan: muren en de geplaatste elektro-symbolen (positie + draaiing); de achtergrond niet. */
+function trikExport(st){
+ const G=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>(Math.random()*16|0).toString(16)));
+ const X=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const at=o=>Object.entries(o).filter(([,v])=>v!==undefined&&v!==null&&v!=='').map(([k,v])=>` ${k}="${X(v)}"`).join('');
+ const POLEN={'1P':'Enkelpolig','2P':'Dubbelpolig','3P':'Driepolig','4P':'Vierpolig'};
+ const AANT=['','Een','Twee','Drie','Vier','Vijf','Zes','Zeven','Acht','Negen','Tien'],aant=n=>{n=Math.round(+n||1);return n>1?AANT[Math.min(n,10)]:undefined},/* enum enkel bij Contactdoos, elders een getal */
+  num1=n=>{n=Math.round(+n||1);return n>1?n:undefined};
+ const cd=codes(st),pidNode={},cados=st.codering==='cados';
+ const el=(tag,a,kids,ind)=>{const sp='  '.repeat(ind);return kids&&kids.length?`${sp}<${tag}${at(a)}>\r\n${kids.join('')}${sp}</${tag}>\r\n`:`${sp}<${tag}${at(a)} />\r\n`};
+ const ch=(kids,ind)=>kids.length?['  '.repeat(ind)+'<Children>\r\n'+kids.join('')+'  '.repeat(ind)+'</Children>\r\n']:[];
+ const kabel=(type,k)=>{const m=String(k||'').match(/(\d+)\s*[GgXx]\s*([\d.,]+)/);return{GeleiderType:type||undefined,GeleiderDoorsnede:m?m[2].replace('.',','):undefined,AantalGeleiders:m?m[1]:undefined}};
+ const punt=(p,ind,kids)=>{const id=G();pidNode[p.id]=id;const hw=p.hw?'Ja':undefined,n=p.aantal||1,t=p.type,tx=p.tekst||undefined;let tag,a={Id:id};
+  if(TYPES[t]&&TYPES[t].c==='sc'){tag='Contactdoos';Object.assign(a,{Aantal:aant(n),Width:6+3*(Math.min(n,10)-1),Beschermingsgeleider:t==='sc'?'Nee':'Ja',Kinderbescherming:t==='sc_ak'?'Ja':'Nee',HalfWaterdicht:hw,Tekst:tx})}
+  else if(t.startsWith('li')){tag='Lichtpunt';Object.assign(a,{Aantal:num1(n),Type:t==='li_spot'?'Spot':t==='li_tl'?'TL':undefined,Wandverlichting:t==='li_w'?'Ja':undefined,NoodverlivhtingType:t==='li_n'?'Decentraal':t==='li_nc'?'Centraal':undefined,HalfWaterdicht:hw})}
+  else if(['sw1','sw2','sww','swd','swk','dim'].includes(t)){tag='Schakelaar';Object.assign(a,{Type:{sww:'Wissel',swd:'DubbeleAansteking',swk:'Kruis'}[t],AantalPolen:t==='sw2'?'Dubbelpolig':undefined,Dimmer:t==='dim'?'Ja':undefined,HalfWaterdicht:hw})}
+  else if(t==='dk'){tag='Drukknop';Object.assign(a,{Aantal:num1(n),HalfWaterdicht:hw})}
+  else if(t==='bm'){tag='Bewegingsdetector';Object.assign(a,{Aantal:num1(n)})}
+  else if({t_was:1,t_droog:1,t_vaat:1,t_kook:1,t_oven:1,t_micro:1,t_koel:1,t_vries:1,t_vent:1,t_ev:1}[t]){tag='Toestel';a.Type={t_was:'Wasmachine',t_droog:'Droogkast',t_vaat:'Vaatwasmachine',t_kook:'Kookfornuis',t_oven:'ElektrischeOven',t_micro:'Microgolfoven',t_koel:'Koelkast',t_vries:'Diepvriezer',t_vent:'Ventilator',t_ev:'LaadpuntAuto'}[t]}
+  else if(t==='t_boiler')tag='Boiler';else if(t==='t_verw')tag='Verwarmingstoestel';
+  else if(t==='t_motor'){tag='Motor';a.Tekst=tx}else if(t==='t_trafo'){tag='Transformator';a.Tekst=tx}
+  else if(t==='t_bel'){tag='Geluidsbron';a.Type='Bel'}else if(t==='t_pv')tag='Omvormer';
+  else if(t==='af')tag='Aftakkast';else if(t==='ap'){tag='Aansluitpunt';a.Tekst=tx}
+  else{tag='ToestelKlein';Object.assign(a,{Tekst:tx||(TYPES[t]||{}).l||t,Aantal:num1(n)})}
+  return el(tag,a,ch(kids||[],ind+1),ind)};
+ /* punten van een kring: lichtpunten na een schakelaar hangen onder die schakelaar (zoals in Trikker) */
+ const punten=(ps,ind)=>{const out=[];for(let i=0;i<ps.length;i++){const p=ps[i],c=(TYPES[p.type]||{}).c;
+   if(c==='sw'&&p.type!=='bm'){const li=[];while(i+1<ps.length&&String(ps[i+1].type).startsWith('li'))li.push(ps[++i]);out.push(punt(p,ind,li.map(q=>punt(q,ind+2))))}
+   else out.push(punt(p,ind))}return out};
+ const fv=b=>voedingVan(b);
+ const kring=(b,k,ind,feeds)=>{const a={Id:G(),NaamKring:k.naam||undefined,VasteLetter:cados?cd.k[k.id]:undefined,StartSubkring:'Automatisch',AantalPolen:POLEN[k.polen]||'Dubbelpolig',
+   Kortsluitstroom:Math.round((+k.kA||3)*1000),NominaleStroomsterkte:k.A,Uitschakelcurve:k.curve||'C'};
+  const kids=feeds?[el('Verdeelbord',{Id:G()},ch(feeds.map(g=>diff(b,g,ind+4,true)),ind+2),ind+1)]
+   :[el('Leiding',Object.assign({Id:G()},kabel(k.kabelType,k.kabel),{InBuis:/VOB|VTMB/i.test(k.kabelType||'')?'Ja':undefined}),ch(punten(k.punten||[],ind+3),ind+2),ind+1)];
+  return el('AutomatischeSchakelaar',a,ch(kids,ind).concat(['  '.repeat(ind+1)+'<Width>14</Width>\r\n']),ind)};
+ const diff=(b,g,ind,nieuw)=>{const a={Id:G(),VasteLetter:cados&&cd.g[g.id]?'Diff '+cd.g[g.id]:undefined,StartNieuwePagina:nieuw?'Ja':undefined,VerliesstroomschakelaarNummeren:'Ja',StartSubkring:'Automatisch',
+   VerliesStroomsterkte:g.mA,AantalPolen:POLEN[g.polen]||'Dubbelpolig',Kortsluitstroom:3000,VerliesstroomschakelaarType:'Type '+(g.type||'A'),NominaleStroomsterkte:g.A};
+  return el('AutomatischeSchakelaar',a,ch([el('Verdeelbord',{Id:G()},ch(g.kringen.map(k=>kring(b,k,ind+4)),ind+2),ind+1)],ind).concat(['  '.repeat(ind+1)+'<Width>14</Width>\r\n']),ind)};
+ const bord=(b,ind)=>{const f=fv(b),fed=new Set(Object.values(f).flat().map(g=>g.id)),dg=b.groepen[0],h=b.hoofd;
+  const binnen=[...(dg&&!dg.sub?dg.kringen.map(k=>kring(b,k,ind+4,f[k.id])):[]),...b.groepen.filter(g=>g!==dg&&g.sub&&!fed.has(g.id)).map(g=>diff(b,g,ind+4,true))];
+  const hoofd=b.geenHoofd?binnen:[el('AutomatischeSchakelaar',{Id:G(),VasteLetter:cados&&cd.g[dg.id]?'Diff '+cd.g[dg.id]:undefined,VerliesstroomschakelaarNummeren:'Ja',StartSubkring:'Automatisch',VerliesStroomsterkte:h.mA,AantalPolen:POLEN[h.polen]||'Vierpolig',Kortsluitstroom:3000,VerliesstroomschakelaarType:'Type '+(h.type||'A'),NominaleStroomsterkte:h.A},
+   ch([el('Verdeelbord',{Id:G()},ch(binnen,ind+4),ind+3)],ind+2).concat(['  '.repeat(ind+3)+'<Width>14</Width>\r\n']),ind+2)];
+  const aarding=el('Aardingsstrip',{Id:G()},ch([el('Aarding',{Id:G(),Tekst:st.project.aarding||undefined},[],ind+4)],ind+3),ind+2);
+  return el('Verdeelbord',{Id:G()},ch([aarding,...hoofd],ind+1),ind)};
+ const pr=st.project,vm=String(pr.voeding||'').match(/([A-Za-z]+)\s*(\d+)\s*[xXgG]\s*([\d.,]+)/);
+ const starts=st.borden.map(b=>el('StartNode',{Id:G()},ch([el('Leiding',{Id:G(),GeleiderType:vm?vm[1].toUpperCase():'EXVB',GeleiderDoorsnede:vm?vm[3].replace('.',','):undefined,AantalGeleiders:vm?vm[2]:undefined,Beschermingsgeleider:'Nee'},ch([bord(b,4)],3),2)],2),1));
+ /* situatieplan: 1000 CaDraw-eenheden = 15 m */
+ const MM=15,notas=[],pages=st.plannen.map((pl,pi)=>{const ox=1000,oy=1500,nid=G();
+  notas.push(el('Nota',{Id:nid,Width:Math.max(20,(pl.naam||'').length*6),Height:10,Tekst:pl.naam||('Plan '+(pi+1)),TekstGrootte:8},[],3));
+  const muren=(pl.muren||[]).map(m=>el('Muur',{},[`          <P1 X="${Math.round(ox+m[0]*MM)}" Y="${Math.round(oy+m[1]*MM)}" />\r\n`,`          <P2 X="${Math.round(ox+m[2]*MM)}" Y="${Math.round(oy+m[3]*MM)}" />\r\n`],5));
+  const node=(id,x,y,r)=>`        <GrondplanNode>\r\n          <NodeId>${id}</NodeId>\r\n          <Position X="${Math.round(x)}" Y="${Math.round(y)}" />\r\n          <Rotation>${(((r||0)%4)*Math.PI/2).toFixed(8).replace(/\.?0+$/,'')||0}</Rotation>\r\n        </GrondplanNode>\r\n`;
+  const nodes=[node(nid,ox,oy-700,0),...(pl.items||[]).filter(it=>!it.laag&&pidNode[it.pid]).map(it=>node(pidNode[it.pid],ox+it.x*MM,oy+it.y*MM,it.rot))];
+  return `    <GrondplanPage Id="${G()}">\r\n      <Muren />\r\n${muren.length?'      <GrondplanElementen>\r\n'+muren.join('')+'      </GrondplanElementen>\r\n':'      <GrondplanElementen />\r\n'}      <GrondplanNodes>\r\n${nodes.join('')}      </GrondplanNodes>\r\n    </GrondplanPage>\r\n`});
+ const adr=s=>{const m=String(s||'').match(/^(.*?)\s+(\d+\S*)\s*,?\s*(\d{4})\s+(.+)$/);
+  return m?`      <Land>België</Land>\r\n      <Gemeente>${X(m[4])}</Gemeente>\r\n      <Postcode>${m[3]}</Postcode>\r\n      <Nummer>${X(m[2])}</Nummer>\r\n      <Straat>${X(m[1])}</Straat>\r\n`:`      <Land>België</Land>\r\n${s?`      <Straat>${X(s)}</Straat>\r\n`:''}`};
+ const nu=new Date(),dt=nu.toISOString().slice(0,19);
+ return `<?xml version="1.0"?>\r\n<Document xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Version="1.5.95.0" Datum="${dt}"${st.print&&st.print.formaat&&st.print.formaat!=='A4'?` Papierformaat="${st.print.formaat}"`:''} PrintDatum="true" Stroomtype="${X(pr.net||NETTEN[0])}">\r\n  <RootNodes>\r\n${starts.join('')}${el('StartNode',{Id:G()},ch(notas,2),1)}  </RootNodes>\r\n`
+  +`  <Installateur>\r\n    <Adres>\r\n      <Land>België</Land>\r\n    </Adres>\r\n    <Naam>${X(pr.installateur||'Casentis')}</Naam>\r\n  </Installateur>\r\n`
+  +`  <Controleorganisme>\r\n    <Adres>\r\n      <Land>België</Land>\r\n    </Adres>${pr.organisme?`\r\n    <Naam>${X(pr.organisme)}</Naam>`:''}\r\n  </Controleorganisme>\r\n`
+  +`  <Klant>\r\n    <Adres>\r\n${adr(pr.adres)}    </Adres>\r\n    <Naam>${X(pr.klant||pr.naam||'')}</Naam>\r\n    <Werfadres>\r\n${adr(pr.adres)}    </Werfadres>\r\n  </Klant>\r\n`
+  +(pr.tekenaar?`  <Gebruiker Naam="${X(pr.tekenaar)}" />\r\n`:'')
+  +`  <Grondplan>\r\n    <Breedte>22000</Breedte>\r\n    <Hoogte>15000</Hoogte>\r\n    <Pages>\r\n${pages.join('')}    </Pages>\r\n  </Grondplan>\r\n</Document>\r\n`}
 async function saveFile(filename,data){
  let dl=null;try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}
  if(dl){try{await dl.save({filename,data});toast('Bewaard: '+filename)}catch(e){if(!e||e.code!=='declined')toast('Bewaren lukt hier niet ('+((e&&e.code)||'fout')+')')}return}
@@ -1161,6 +1242,7 @@ document.addEventListener('click',async e=>{
    else if(j.borden||j.groepen)j=migrate(j);else{j=fromCaDos(jd);j.cadosLokaal=JSON.parse(JSON.stringify(jd));msg=`CaDos geïmporteerd${j._over?', '+j._over+' andere modules overgeslagen':''}`;delete j._over}
    mut('',()=>{S=j;bi=0});toast(msg||'Geïmporteerd',true)}catch(err){toast('Import mislukt: '+err.message)}}
  else if(a==='json')saveFile(fname('json'),JSON.stringify(S,null,1));
+ else if(a==='trik'){try{saveFile(fname('trik').replace(/^cadraw-/,''),trikExport(S));toast('Trikker-bestand gemaakt: openen in Trikker via Bestand > Openen')}catch(e){melding('Export naar Trikker mislukt',e.message)}}
  else if(a==='csv')saveFile(fname('csv'),'﻿Omschrijving;Aantal\r\n'+materials(S).map(m=>`"${m[0].replace(/"/g,'""')}";${m[1]}`).join('\r\n'));
  else if(a==='pdf'){try{const pr=S.print||{schema:true,plan:true};if(!allPages(S,pr).length){toast('Kies onder Afdrukken minstens één onderdeel met inhoud.');return}saveFile(fname('pdf'),buildPdf(S,pr).output('blob'))}catch(err){toast(err.message)}}
  else if(a==='zi'||a==='zo'){zoom=clamp(zoom*(a==='zi'?1.25:.8),.35,3);render()}
