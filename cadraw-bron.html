@@ -93,7 +93,7 @@ details.k .in{padding:2px 10px 10px}
 .ws .side{position:sticky;top:0;max-height:100%;overflow:auto}
 /* bibliotheek (modules invoegen): categorieën als knoppenrij, daaronder één lange, vaste lijst over de hele hoogte */
 .libw{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;margin-top:0}
-.cats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;flex:none}
+.cats{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;flex:none}
 .ct{padding:3px 0;height:36px;display:flex;align-items:center;justify-content:center;background:var(--sunken);border:1.5px solid var(--line);border-radius:var(--rs)}
 .ct svg{width:30px;height:24px}
 .ct.on{background:var(--accs);border-color:var(--acc)}
@@ -293,8 +293,14 @@ const TYPES={
  touch:{l:'Touchscreen',c:'com',g:'Communicatie'},
  luid:{l:'Luidspreker',c:'com',g:'Communicatie'},
  micro:{l:'Microfoon',c:'com',g:'Communicatie'},
- dom_mod:{l:'Domoticamodule',c:'com',g:'Communicatie'},
- dom_st:{l:'Domotica-sturing',c:'com',g:'Communicatie'},
+ dom_mod:{l:'Domoticamodule',c:'com',g:'Domotica'},
+ dom_st:{l:'Domotica-sturing',c:'com',g:'Domotica'},
+ knx_v:{l:'KNX-voeding 640mA',c:'din',g:'Domotica'},
+ knx_sa:{l:'KNX-schakelactor',c:'din',g:'Domotica'},
+ knx_dim:{l:'KNX-dimactor',c:'din',g:'Domotica'},
+ dali:{l:'DALI-interface / voeding',c:'din',g:'Domotica'},
+ dom_cen:{l:'Domotica-centrale',c:'din',g:'Domotica'},
+ hvac:{l:'HVAC-sturing',c:'din',g:'Domotica'},
  klem:{l:'Aansluitklem',c:'div',g:'Overige'},
  aard:{l:'Aarding',c:'div',g:'Overige'},
  smelt:{l:'Smeltveiligheid',c:'div',g:'Overige'},
@@ -477,8 +483,26 @@ function syncVelden(d){const gw=(bron,k,v)=>{const b=BASIS&&BASIS[bron];return!b
    if(g('naam',k.naam||''))set(it,'naam',k.naam||'');if(AO.includes(k.A+'A')&&g('A',k.A))set(it,'A',k.A+'A');if(g('polen',k.polen))polen(it,k.polen,k);
    if(g('curve',k.curve||''))set(it,'curve',k.curve||'');if(g('kA',kA))set(it,'kA',kA);
    if((it.kabelOpKlemmen||it.kabelType)&&k.kabel&&g('kabel',k.kabel)&&kabFmt(it.kabelType)!==kabFmt(k.kabel))set(it,'kabelType',k.kabel);
+   kastModules(kastOf[it.id],k,it,()=>n++);
    set(it,'cadraw',{mantel:k.kabelType,kabel:k.kabel,lengte:k.lengte,punten:k.punten.map(p=>Object.assign({id:p.id,type:p.type,aantal:p.aantal,tekst:p.tekst,hw:!!p.hw},p.plaats?{plaats:p.plaats}:{},p.buis?{buis:true}:{}))})})})});
  return{n,terug}}
+/* aangevinkte symbolen (Extra › Symbolen in de zekeringkast) krijgen een module in de kast van hun kring:
+   in een vrije plaats (reserve) of achteraan in de rij van de automaat, anders in een andere rij met plaats, anders een nieuwe rij.
+   Modules die CaDraw zelf maakte en waarvan het symbool weg (of uitgevinkt) is, worden weer weggenomen. */
+function kastModules(kast,k,auto,tel){if(!kast)return;const alle=()=>kast.rijen.flatMap(r=>r.items||[]);
+ const willen=k.punten.filter(p=>!isKb(p)&&kastCfg(p.type).aan);
+ alle().filter(m=>m.vanCadraw&&m.cadrawKring===auto.id&&!willen.some(p=>p.id===m.cadrawPid)).forEach(m=>{const q=posVan(kast,m.id);if(!q)return;q.r.items.splice(q.i,1);pruneLeeg(q.r);
+  kast.bedrading=(kast.bedrading||[]).filter(w=>!(w.a&&w.a.m===m.id)&&!(w.b&&w.b.m===m.id));kast.kamgeleiders=(kast.kamgeleiders||[]).map(x=>Object.assign(x,{moduleIds:(x.moduleIds||[]).filter(y=>y!==m.id)})).filter(x=>x.moduleIds.length);tel()});
+ willen.forEach(p=>{const c=kastCfg(p.type),naam=((TYPES[p.type]||{}).l||p.type)+(p.tekst?' - '+p.tekst:'')+((+p.aantal||1)>1?' x'+p.aantal:''),b=Math.max(1,+c.b||1);
+  const ex=alle().find(m=>m.cadrawPid===p.id);
+  if(ex){if(ex.vanCadraw){if(ex.naam!==naam){ex.naam=naam;tel()}if(ex.cadrawKring!==auto.id){ex.cadrawKring=auto.id;(ex.uitgangen||[]).forEach(u=>{if(u.type==='kring')u.targetId=auto.id});tel()}}return}
+  const m={id:uid(),categorie:c.cat in KAST_CATS?c.cat:'Overig',type:'',polen:'',A:'',mA:'',breedte:b,naam,cadrawPid:p.id,cadrawKring:auto.id,vanCadraw:true,kabelOpKlemmen:false,kabelType:'',kabelAantal:1};
+  if(m.categorie==='Relais'||m.categorie==='HVAC')m.uitgangen=[{id:uid(),type:'kring',targetId:auto.id}];
+  const thuis=posVan(kast,auto.id),rijen=thuis?[thuis.r,...kast.rijen.filter(r=>r!==thuis.r)]:kast.rijen.slice();let ok=false;
+  for(const r of rijen){r.items=r.items||[];const gi=r.items.findIndex(x=>x.categorie==='Leeg'&&modW(x)>=b);
+   if(gi>=0){const g=r.items[gi],rest=modW(g)-b;r.items.splice(gi,1,m);if(rest>0)r.items.splice(gi+1,0,Object.assign({},g,{id:uid(),breedte:rest}));ok=true;break}
+   if(vrijIn(kast,r)>=b){r.items.push(m);ok=true;break}}
+  if(!ok)kast.rijen.push({id:uid(),items:[m]});tel()})}
 /* letters van CaDraw gelijkzetten met CaDos */
 function syncCodes(d){S.borden.forEach(b=>{const kast=kastVan(d,b.kastId);if(!kast)return;const{codes}=cadosCodes(kast.rijen);
  if(b.hoofd.bron&&codes[b.hoofd.bron])b.groepen.filter(g=>!g.sub).forEach(g=>g.letter=codes[b.hoofd.bron]);
@@ -578,8 +602,16 @@ const DEF_PRESETS=()=>[
 const normPreset=q=>{if(!Array.isArray(q.punten))q.punten=(q.s||[]).filter(t=>TYPES[t]).map(t=>({type:t,aantal:1,tekst:'',hw:false}));delete q.s;q.punten=q.punten.filter(p=>TYPES[p.type]);return q};
 let CFG=(()=>{try{const j=JSON.parse(localStorage.getItem('cadraw-instellingen'));if(j&&Array.isArray(j.presets)){j.presets.forEach(normPreset);return j}}catch(e){}return{presets:DEF_PRESETS().map(normPreset)}})();
 const CFG_KEY='cadraw_voorgevormde_kringen';let cfgT=null;
+/* 2026-12-04: symbolen die ook een module in de CaDos-zekeringkast krijgen (aanvinken bij Extra) */
+const KAST_CATS={Relais:'Relais',Voeding:'Domotica voeding',DALI:'DALI-interface',Centrale:'Domotica centrale',HVAC:'HVAC-sturing',Overig:'Overig'};
+const KAST_DEF=()=>({knx_v:{aan:1,cat:'Voeding',b:2},knx_sa:{aan:1,cat:'Relais',b:4},knx_dim:{aan:1,cat:'Relais',b:4},dali:{aan:1,cat:'DALI',b:2},dom_cen:{aan:1,cat:'Centrale',b:4},hvac:{aan:1,cat:'HVAC',b:2},
+ rl_rel:{aan:1,cat:'Relais',b:1},rl_imp:{aan:1,cat:'Relais',b:1},rl_min:{aan:1,cat:'Relais',b:1},rl_tijd:{aan:1,cat:'Relais',b:1},rl_dim:{aan:1,cat:'Relais',b:1},rl_sch:{aan:1,cat:'Relais',b:1},
+ smelt:{aan:1,cat:'Overig',b:1},ovsp:{aan:1,cat:'Overig',b:2},teller:{aan:1,cat:'Overig',b:4},li_vsa:{aan:0,cat:'Overig',b:1},dom_mod:{aan:0,cat:'Relais',b:2},batt:{aan:0,cat:'Voeding',b:2}});
+const kastDefVan=t=>{const d=KAST_DEF()[t];if(d)return d;const c=(TYPES[t]||{}).c;return{aan:0,cat:c==='rel'||c==='din'?'Relais':'Overig',b:1}};
+const kastCfg=t=>{const k=(CFG.kast||{})[t];return Object.assign({},kastDefVan(t),k||{})};
+if(!CFG.kast)CFG.kast={};
 const saveCfg=()=>{try{localStorage.setItem('cadraw-instellingen',JSON.stringify(CFG))}catch(e){}
- if(CLOUD&&cloud.sb){clearTimeout(cfgT);cfgT=setTimeout(async()=>{const r=await cloud.sb.from('elektro_cados_instellingen').upsert({sleutel:CFG_KEY,waarde:{presets:CFG.presets},updated_at:new Date().toISOString()},{onConflict:'sleutel'});if(r.error)toast('Voorgevormde kringen niet gedeeld: '+r.error.message)},800)}};
+ if(CLOUD&&cloud.sb){clearTimeout(cfgT);cfgT=setTimeout(async()=>{const r=await cloud.sb.from('elektro_cados_instellingen').upsert({sleutel:CFG_KEY,waarde:{presets:CFG.presets,kast:CFG.kast||{}},updated_at:new Date().toISOString()},{onConflict:'sleutel'});if(r.error)toast('Voorgevormde kringen niet gedeeld: '+r.error.message)},800)}};
 const presetKring=i=>{const q=CFG.presets[i];if(!q)return newKring();return newKring({naam:q.naam==='Automaat + kabel'?'':q.naam,polen:q.polen,curve:q.curve,A:q.A,kA:q.kA,kabelType:q.kabelType,kabel:q.kabel,punten:(q.punten||[]).map(p=>newPunt(p.type,{aantal:p.aantal||1,tekst:p.tekst||'',hw:!!p.hw}))})};
 const presetUitKring=(k,naam)=>({naam,polen:k.polen,curve:k.curve,A:k.A,kA:k.kA,kabelType:k.kabelType,kabel:k.kabel,punten:k.punten.map(p=>({type:p.type,aantal:p.aantal||1,tekst:p.tekst||'',hw:!!p.hw}))});
 
@@ -683,6 +715,7 @@ function sym(d,t,x,y,s,txt,aantal){
  else if(t==='ls'||t==='sub'){L(0,0,3,0);d.R(X(3),Y(-1.7),2.4*s,3.4*s,'w',.3*Math.max(.7,s));L(5.4,-1.7,8.6,-3.6,.3);L(8.6,-3.6,8.6,3.6,.3);L(8.6,3.6,5.4,1.7,.3);if(t==='sub')tx(7,-4.6,'SUB',1.7,1)}
  else if(t==='ls_p'){L(0,0,2.4,0);C(6,0,3.6);d.R(X(4.2),Y(-1),1.4*s,2*s,'w',.25);L(5.6,-1,7.4,-2.2,.25);L(7.4,-2.2,7.4,2.2,.25);L(7.4,2.2,5.6,1,.25)}
  else if(t==='mz_kp'||t==='mz_bron'||t==='al_cen'||t==='al_bus'||t==='al_gen'||t==='nw_tst'){box();tx(cx,.8,{mz_kp:'BED',mz_bron:'BRON',al_cen:'CEN',al_bus:'BUS',al_gen:'AL',nw_tst:'NW'}[t],1.9,1)}
+ else if(c==='din'){L(0,0,BX,0);d.R(X(BX),Y(-2.4),7.6*s,4.8*s,'w',.3*Math.max(.7,s));L(BX,1.3,BX+7.6,1.3,.2);tx(BX+3.8,.4,{knx_v:'KNX',knx_sa:'SA',knx_dim:'DIM',dali:'DALI',dom_cen:'CEN',hvac:'HVAC'}[t],1.8,1);if(t==='knx_v')tx(BX+3.8,2.3+.1,'640mA',1);else tx(BX+3.8,2.4,'DIN',1)}
  else if(t==='al_pir'||t==='al_rook'||t==='al_sens'){L(0,0,3.3,0);C(6.3,0,3);tx(6.3,.8,{al_pir:'PIR',al_rook:'BR',al_sens:'S'}[t],t==='al_pir'?1.9:2.3,1)}
  else if(t==='al_mc'){L(0,0,3,0);d.R(X(3),Y(-2),2.6*s,4*s,'w',.3);d.R(X(6.4),Y(-2),2.6*s,4*s,'w',.3);tx(7.8,-3,'MC',1.7,1)}
  else if(t==='al_sir'){L(0,0,3,0);d.R(X(3),Y(-1.6),2.2*s,3.2*s,'w',.3);L(5.2,-1.6,8.8,-3.6,.3);L(8.8,-3.6,8.8,3.6,.3);L(8.8,3.6,5.2,1.6,.3);L(9.8,-2.4,10.8,-3.2,.25);L(9.8,0,11,0,.25);L(9.8,2.4,10.8,3.2,.25)}
@@ -1086,7 +1119,7 @@ function symIcon(t){const d=mk();
   ss.forEach((x,i)=>sym(d,x,13+i*9.5,0,.8,'',1));if(ss.length>1)d.L(13,0,13+9.5*(ss.length-1),0,.3);
   return`<svg viewBox="-1 -5.5 ${ss.length>2?43:34} 11" style="width:${ss.length>2?82:64}px">${opsSVG(d.o)}</svg>`}
  if(TYPES[t]||LTYPES[t])sym(d,t,0,0,1,'',1);else breakerV(d,6,5.5);return`<svg viewBox="-1 -6.2 16 12.4">${opsSVG(d.o)}</svg>`}
-const CATS=[['Voorgevormde kringen','pre:0'],['Bord','kring'],['Leiding','kb'],['Stopcontacten','sc_ak'],['Schakelaars','sw1'],['Verlichting','li'],['Toestellen','t_kook'],['Verwarming','t_verw'],['Beveiliging','bd_rook'],['Communicatie','luid'],['Overige','af'],['Laatst gebruikt','★']];
+const CATS=[['Voorgevormde kringen','pre:0'],['Bord','kring'],['Leiding','kb'],['Stopcontacten','sc_ak'],['Schakelaars','sw1'],['Verlichting','li'],['Toestellen','t_kook'],['Verwarming','t_verw'],['Beveiliging','bd_rook'],['Communicatie','luid'],['Domotica','knx_v'],['Overige','af'],['Laatst gebruikt','★']];
 function libAll(){return[...CFG.presets.map((x,i)=>['pre:'+i,`${x.naam} · ${x.polen} ${x.curve}${x.A}A · ${x.kabelType} ${x.kabel}${(x.punten||[]).length>2?` · ${x.punten.length} symbolen`:''}`,'Voorgevormde kringen']),['kring','Lege kring (automaat + leiding)','Bord'],['diff','Differentieel','Bord'],...Object.entries(TYPES).map(([k,t])=>[k,t.l,t.g])]}
 function libHtml(){const q=norm(E.q),all=libAll(),btn=e=>{const[n,...r]=String(e[1]).split(' · ');return`<button class="sy${E.sym===e[0]?' on':''}" data-sym="${e[0]}" title="${esc(e[1])}">${symIcon(e[0])}<span>${esc(n)}${r.length?`<small>${esc(r.join(' · '))}</small>`:''}</span></button>`};
  if(q)return all.filter(e=>norm(e[1]).includes(q)).map(btn).join('')||'<p class="note" style="padding:8px">Geen symbool gevonden.</p>';
@@ -1142,7 +1175,17 @@ function vExtra(){const sel=(i,f,v,opts)=>`<select data-cfg="${i}.${f}">${opts.m
   <td><div style="display:flex;flex-wrap:wrap;gap:3px;align-items:center;min-width:220px">${(q.punten||[]).map((p,j)=>`<button class="sm" data-a="preDelSym" data-i="${i}" data-j="${j}" title="${esc((TYPES[p.type]||{}).l)}${p.tekst?' - '+esc(p.tekst):''} (tik om te verwijderen)" style="padding:1px 3px;display:inline-flex;align-items:center;gap:2px">${ico(p.type)}${p.aantal>1?`<small>x${p.aantal}</small>`:''}</button>`).join('')}
   <select data-cfgadd="${i}" style="width:auto;max-width:120px"><option value="">+ symbool</option>${typeOpts('')}</select></div></td>
   <td><button class="sm danger" data-a="delPre" data-i="${i}" title="Verwijderen">✕</button></td></tr>`).join('')}</table></div>
- <div class="row"><button class="sm pri" data-a="addPre">+ lege voorgevormde kring</button><button class="sm" data-a="resetPre">Standaardlijst herstellen</button><span class="note">${CLOUD?'Gedeeld met iedereen in CaSuite.':'Bewaard in deze browser.'}</span></div></div>`}
+ <div class="row"><button class="sm pri" data-a="addPre">+ lege voorgevormde kring</button><button class="sm" data-a="resetPre">Standaardlijst herstellen</button><span class="note">${CLOUD?'Gedeeld met iedereen in CaSuite.':'Bewaard in deze browser.'}</span></div></div>`+kastKaart()}
+function kastKaart(){const ico=t=>{const d=mk();sym(d,t,0,0,1,'',1);return`<svg viewBox="-1 -6.2 16 12.4" style="width:30px;height:22px">${opsSVG(d.o)}</svg>`},gs={};
+ Object.keys(TYPES).filter(t=>t!=='kb').forEach(t=>(gs[TYPES[t].g]=gs[TYPES[t].g]||[]).push(t));
+ const rij=t=>{const c=kastCfg(t);return`<tr><td><input type="checkbox" data-kast="${t}.aan"${c.aan?' checked':''}></td><td>${ico(t)}</td><td>${esc(TYPES[t].l)}</td>
+  <td><select data-kast="${t}.cat"${c.aan?'':' disabled'}>${Object.entries(KAST_CATS).map(([k,l])=>`<option value="${k}"${k===c.cat?' selected':''}>${l}</option>`).join('')}</select></td>
+  <td><input type="number" min="1" max="12" data-kast="${t}.b" value="${c.b}" style="width:60px"${c.aan?'':' disabled'}></td></tr>`};
+ return`<div class="card"><h2>Symbolen in de zekeringkast <small>aangevinkt = krijgt automatisch een module in de kast</small></h2>
+ <p class="note" style="margin-top:0">Teken je zo'n symbool in een kring die gekoppeld is aan CaDos (bv. een KNX-voeding 640mA achter de KNX-zekering), dan zet CaDraw er een module voor in dezelfde zekeringkast: in een reserveplaats of achteraan in de rij van die automaat, anders in een andere rij met plaats, anders in een nieuwe rij. Haal je het symbool weg of vink je het hier uit, dan verdwijnt die module weer. Relais en HVAC-sturing krijgen een uitgang naar hun kring.</p>
+ ${Object.entries(gs).map(([g,ts])=>`<details${ts.some(t=>kastCfg(t).aan)?' open':''}><summary style="cursor:pointer;font-weight:600;padding:6px 0">${esc(g)} <small class="note">${ts.filter(t=>kastCfg(t).aan).length} aangevinkt</small></summary>
+  <div class="tw"><table><tr><th>In kast</th><th></th><th>Symbool</th><th>Soort module in CaDos</th><th>Breedte (modules)</th></tr>${ts.map(rij).join('')}</table></div></details>`).join('')}
+ <div class="row"><button class="sm" data-a="resetKast">Standaard herstellen</button><span class="note">${CLOUD?'Gedeeld met iedereen in CaSuite.':'Bewaard in deze browser.'}</span></div></div>`}
 function kringTabel(){const cd=codes(S);
  const rows=S.borden.flatMap(b=>b.groepen.flatMap(g=>g.kringen.map(k=>`<tr data-a="goK" data-kid="${k.id}" style="cursor:pointer"><td><b>${cd.k[k.id]}</b></td><td>${S.borden.length>1?esc(b.naam)+' - ':''}${esc(k.naam)}</td><td>${esc(k.polen)} ${esc(k.curve)}${esc(k.A)}A</td><td>${esc(k.kabelType)} ${esc(k.kabel)}</td><td>Δ${g.sub?g.mA:b.hoofd.mA}mA</td><td class="n">${k.punten.length}</td></tr>`))).join('');
  return`<div class="card"><h2>Lijst met kringen</h2><div class="tw"><table><tr><th>Kring</th><th>Benaming</th><th>Beveiliging</th><th>Kabel</th><th>Differentieel</th><th class="n">Punten</th></tr>${rows}</table></div></div>`}
@@ -1283,7 +1326,9 @@ function trikExport(st){
   else if(t==='cam')T('Camera',{Aantal:num1(n)});else if(t==='slot')T('Deurslot',{Aantal:num1(n)});else if(t==='codeslot')T('Slot',{Type:'Codeslot'});
   else if(t==='intercom')T('Intercom',{Aantal:num1(n)});else if(t==='monitor')T('Monitor',{Aantal:num1(n)});else if(t==='touch')T('Touchscreen',{Aantal:num1(n)});
   else if(t==='luid')T('Luidspreker',{Aantal:num1(n)});else if(t==='micro')T('Microfoon',{Aantal:num1(n)});
-  else if(t==='dom_mod')T('DomoticaModule',{NaamModule:tx});else if(t==='dom_st')T('DomoticaSturing',{Aantal:num1(n)});
+  else if(t==='dom_mod')T('DomoticaModule',{NaamModule:tx});
+  else if(t==='knx_v')T('ToestelKlein',{Tekst:'KNX 640mA'});else if(t==='knx_dim')T('Relais',{Type:'Dimmer'});
+  else if(['knx_sa','dali','dom_cen','hvac'].includes(t))T('DomoticaModule',{NaamModule:{knx_sa:'KNX schakelactor',dali:'DALI',dom_cen:'Centrale',hvac:'HVAC'}[t]+(tx?' '+tx:'')});else if(t==='dom_st')T('DomoticaSturing',{Aantal:num1(n)});
   else if(t==='klem')T('Aansluitklem',{Tekst:tx});else if(t==='aard')T('Aarding',{Tekst:tx});
   else if(t==='smelt')T('Smeltveiligheid');else if(t==='ovsp')T('Overspanningsbeveiliging',{Tekst:tx});else if(t==='teller')T('Teller',{Tekst:tx||'kWh'});
   else if(t==='batt')T('Batterij',{Aantal:num1(n)});else if(t==='zon')T('Zonnepaneel',{Aantal:num1(n)});else if(t==='stekker')T('Stekker');
@@ -1483,6 +1528,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='pzoek'){cloud.picker(t.value);return}
  if(t.id==='libq'){E.q=t.value;$('#libl').innerHTML=libHtml();$('#libc').innerHTML=catsHtml();return}
  if(t.dataset.cfg){const[i,f]=t.dataset.cfg.split('.'),q=CFG.presets[+i];q[f]=(f==='A'||f==='kA')?+t.value:t.value;saveCfg();return}
+ if(t.dataset.kast){const[ty,f]=t.dataset.kast.split('.'),c=Object.assign(kastCfg(ty),(CFG.kast||{})[ty]||{});c[f]=f==='aan'?(t.checked?1:0):f==='b'?Math.max(1,+t.value||1):t.value;CFG.kast[ty]=c;saveCfg();if(f==='aan'){persist();render()}return}
  if(t.dataset.cfgadd!==undefined){if(!t.value)return;CFG.presets[+t.dataset.cfgadd].punten.push({type:t.value,aantal:1,tekst:'',hw:false});saveCfg();render();return}
  if(t.dataset.b){let v=t.value;if(t.dataset.n!==undefined)v=v===''?'':+v;if(t.dataset.bool!==undefined)v=!!v;setPath(t.dataset.b,v);if(/\.kabel$/.test(t.dataset.b))delete get(t.dataset.b.replace(/\.kabel$/,'')).kabelBron;
   if(/\.vast$/.test(t.dataset.b)&&!String(v).trim())delete get(t.dataset.b.replace(/\.vast$/,'')).vast;persist();if(t.closest('#side'))redrawSchema()}
@@ -1548,6 +1594,7 @@ document.addEventListener('click',async e=>{
   E.cat='Voorgevormde kringen';E.q='';E.sym='pre:'+(j>=0?j:CFG.presets.length-1);E.mode='teken';render();
   toast(`"${naam}" bewaard als voorgevormde kring (${q.punten.length} symbolen)${CLOUD?' - voor iedereen':''}`)}
  else if(a==='delPre'){const q=CFG.presets[+b.dataset.i];if(!await bevestig('Voorgevormde kring verwijderen',`"${q.naam}" verwijderen${CLOUD?' (voor iedereen)':''}?`,'Verwijderen'))return;CFG.presets.splice(+b.dataset.i,1);saveCfg();if(E.sym.startsWith('pre:'))E.sym='kring';render()}
+ else if(a==='resetKast'){if(!await bevestig('Standaard herstellen','De keuze welke symbolen in de zekeringkast komen, gaat terug naar de standaard'+(CLOUD?', voor iedereen':'')+'.','Herstellen'))return;CFG.kast={};saveCfg();persist();render()}
  else if(a==='resetPre'){if(!await bevestig('Standaardlijst herstellen','Alle eigen voorgevormde kringen worden vervangen door de standaardlijst'+(CLOUD?', voor iedereen':'')+'.','Herstellen'))return;CFG.presets=DEF_PRESETS().map(normPreset);saveCfg();if(E.sym.startsWith('pre:'))E.sym='kring';render();toast('Standaardlijst hersteld')}
  else if(a==='addG')await voegDiffToe(B());
  else if(a==='delG')mut('Differentieel verwijderd',()=>B().groepen.splice(gi,1));
@@ -1669,7 +1716,7 @@ const cloud={sb:null,pid:null,proj:null,projecten:[],plannen:[],planMeta:{},vds:
    if(!data.session){this.status('Niet aangemeld');$('#v').innerHTML=`<div class="card"><h2>Aanmelden</h2><p>CaDraw gebruikt je aanmelding van CaSuite. Open eerst <a href="./index.html">CaSuite</a>, meld je daar aan en kom dan terug naar deze pagina.</p><button onclick="location.reload()">Opnieuw proberen</button></div>`;$('#tabs').innerHTML='';return}
    const u=data.session.user;this.who=((u.user_metadata&&(u.user_metadata.full_name||u.user_metadata.name||u.user_metadata.email))||u.email||'onbekend')+' (CaDraw)';
    try{const c=await this.sb.from('elektro_cados_instellingen').select('waarde').eq('sleutel',CFG_KEY).maybeSingle();
-    if(c.data&&c.data.waarde&&Array.isArray(c.data.waarde.presets)){CFG.presets=c.data.waarde.presets.map(normPreset);try{localStorage.setItem('cadraw-instellingen',JSON.stringify(CFG))}catch(e){}}else if(!c.error)saveCfg()}catch(e){}
+    if(c.data&&c.data.waarde&&Array.isArray(c.data.waarde.presets)){CFG.presets=c.data.waarde.presets.map(normPreset);CFG.kast=c.data.waarde.kast||CFG.kast||{};try{localStorage.setItem('cadraw-instellingen',JSON.stringify(CFG))}catch(e){}}else if(!c.error)saveCfg()}catch(e){}
    const r=await this.sb.from('projecten').select('id,naam,projectnummer,klant,locatie,actief').order('naam');if(r.error)throw r.error;this.projecten=r.data||[];
    if(EMB){const id=EMB.projectId();if(id&&this.projecten.some(p=>p.id===id))await this.open(id);else this.geenProject();return}
    const want=new URLSearchParams(location.search).get('project')||(()=>{try{return localStorage.getItem('cadraw-project')}catch(e){return null}})();
