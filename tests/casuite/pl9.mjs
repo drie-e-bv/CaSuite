@@ -1,0 +1,46 @@
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const p=await b.newPage({viewport:{width:1400,height:950}});
+const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',d=>d.accept());
+await p.route(/^https?:\/\/(?!localhost)/,r=>{const u=r.request().url();
+ if(/supabase/.test(u))return r.fulfill({path:'stub3.js',contentType:'text/javascript'});
+ if(/pdf\.worker/.test(u))return r.fulfill({path:'pdf.worker.min.js',contentType:'text/javascript'});
+ if(/pdf\.min\.js/.test(u))return r.fulfill({path:'pdf.min.js',contentType:'text/javascript'});
+ return r.fulfill({body:'',contentType:'text/javascript'})});
+const E=(code,arg)=> p.evaluate(([c,a])=> window.__cdEval('(function(A){ return ('+c+'); })')(a), [code, arg===undefined?null:arg]);
+const ok=(c,m)=>console.log((c?'OK  ':'FOUT')+' '+m);
+await p.goto('http://localhost:8771/index.html');await p.waitForTimeout(2500);
+await p.click('#main-nav-btn-cados');await p.waitForTimeout(600);
+const [fc]=await Promise.all([p.waitForEvent('filechooser'), p.selectOption('#global-project-select','__uit_offerte__')]);
+await fc.setFiles('a508e6fe-Offerte_2600124_v7_0006.pdf');
+await p.waitForSelector('#of-modal summary input',{timeout:30000});
+await p.click('#of-modal #of-ok');await p.waitForTimeout(800);
+if(await p.$('.dq-ok')) await p.click('.dq-ok');
+await p.waitForSelector('#of-modal #of-verder',{timeout:20000});
+await p.click('#of-modal #of-verder'); await p.click('#of-modal #of-plan-over');
+await p.waitForSelector('#zkw-modal .zkw-stap');
+for(let i=0;i<5;i++){ await p.click('#zkw-verder'); await p.waitForTimeout(300); }
+if(await p.$eval('#zkw-verder',x=>x.disabled)) await p.check('#zkw-negeer');
+await p.click('#zkw-verder'); await p.waitForTimeout(1500); await p.click('#zkw-sluit');
+await p.waitForSelector('#kv-modal'); await p.evaluate(()=>document.querySelector('#kv-modal .kv-annul')?.click()); await p.waitForTimeout(800);
+// 1. volgorde stappenbalk + geen ⇄/↻
+const st = await p.evaluate(()=> [...document.querySelectorAll('.dv-stap, [data-stap]')].map(x=>x.dataset.stap||x.textContent.trim().slice(0,20)));
+await p.setViewportSize({width:1400,height:900});
+await p.evaluate(()=>{ window.uploadNieuwPlan = async (o)=> ({id:'np1', naam:o.naam}); window.dbUploadFile = async ()=> location.origin + '/deja-plan.pdf'; });
+await E(`plOpen()`); await p.waitForTimeout(1200);
+ok(!(await p.$('#plw-naar-plannen')), 'link naar tabblad weg');
+ok(await p.$('#plw-pdf-op'), 'knop PDF opladen in de wizard');
+const [pdfKiezer] = await Promise.all([p.waitForEvent('filechooser'), p.click('#plw-pdf-op')]);
+await pdfKiezer.setFiles('/home/claude/test/deja-plan.pdf'); await p.waitForTimeout(2500);
+const modal = await p.evaluate(()=>{ const m=document.querySelector('#plan-pdf-pagina-modal'); if(!m) return 'geen'; const st=getComputedStyle(m); return st.display+' z'+st.zIndex+' w'+getComputedStyle(document.querySelector('#plw-modal')||document.body).zIndex; });
+console.log('paginakiezer:', modal);
+await p.screenshot({path:'/tmp/pl9a.png'});
+// pagina kiezen: eerste knop in de paginakiezer
+await p.waitForSelector('.plan-pdf-pagina-grid > *', {timeout:15000});
+await p.evaluate(()=>{ const m=document.querySelector('#plan-pdf-pagina-modal'); const b=m && m.querySelector('.plan-pdf-pagina-grid > *'); b && b.click(); });
+await p.waitForTimeout(4000); console.log('na kiezen:', JSON.stringify(await p.evaluate(()=>[document.querySelector('#plan-pdf-pagina-modal').style.display, document.querySelector('#plw-pdf-op')?.textContent, document.querySelector('.plan-pdf-pagina-grid')?.children.length, document.querySelector('.plan-pdf-pagina-grid > *')?.outerHTML.slice(0,150)])), JSON.stringify(await E('state.plannenMeta||null')));
+await p.waitForFunction(()=> !/Bezig/.test(document.querySelector('#plw-pdf-op')?.textContent||''), null, {timeout:30000}).catch(()=>{}); await p.screenshot({path:'/tmp/pl9b.png'});
+ok(await p.$('#plw-pdf-op'), 'wizard nog open');
+ok(await E(`!!(state.plannenMeta||{})['np1'] && !!state.plannenMeta['np1'].pdfUrl`), 'plan + PDF bewaard');
+ok(await p.evaluate(()=> document.querySelector('#plw-modal, .plw-bladen') && /deja-plan|Blad|blad/.test(document.querySelector('.plw-bladen')?.innerText||'')), 'blad staat meteen in stap 1');
+await b.close(); console.log('klaar');

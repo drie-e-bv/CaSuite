@@ -7271,6 +7271,9 @@ body.print-patchkast #printExport{display:block !important;}
 /* 27/11: 5G1,5-aansluiting */
 #cados-app .vl-5g-cel select{min-width:150px;display:block;margin:1px 0;}
 .dk-5g-noot{font-size:7px;text-anchor:middle;fill:#8a3f12;}
+
+/* 04/12: paginakiezer boven de wizard Plannen inlezen */
+#plan-pdf-pagina-modal{z-index:400 !important;}
 </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script>
@@ -26601,7 +26604,9 @@ async function plOpen(){
     }).join(" ");
     return `<div class="plw-uit-tabblad" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
       <b style="font-size:13px">Plannen van dit project:</b> ${knoppen || `<span class="hint">nog geen</span>`}
-      <button type="button" class="btn btn-ghost btn-sm" id="plw-naar-plannen" title="Plannen opladen of een verdieping kiezen gebeurt in het tabblad Plannen">📁 Plannen opladen of beheren →</button></div>`;
+      <button type="button" class="btn btn-secondary btn-sm" id="plw-pdf-op" title="PDF van de architect opladen: het komt bij de plannen van dit project én meteen in deze stap">📄 PDF opladen</button>
+      <select id="plw-pdf-vd" title="Verdieping van dit plan" style="max-width:170px;"><option value="">— verdieping —</option>${(state.verdiepingen||[]).filter(v=>v&&v.code).map(v=>`<option value="${escapeHtml(v.code)}">${escapeHtml(v.code+(v.label?" — "+v.label:""))}</option>`).join("")}</select>
+      <input type="file" id="plw-pdf-file" accept="application/pdf,.pdf" hidden></div>`;
   }
   async function plLeesPdf(buf, naam, url, o){
     o = o || {};
@@ -26658,8 +26663,30 @@ async function plOpen(){
       }catch(err){ console.error(err); toast("⚠️ "+(plan.naam||"Plan")+" kon niet gelezen worden: "+(err.message||err)); }
       teken();
     }));
-    const naarPl = body.querySelector("#plw-naar-plannen");
-    if(naarPl) naarPl.addEventListener("click", ()=>{ ov.remove(); selectTab("plannen"); });
+    // 04/12/2026 (Peter): opladen gebeurt hier zelf, de wizard blijft open (vroeger sprong je naar het tabblad Plannen)
+    const pdfOp = body.querySelector("#plw-pdf-op"), pdfIn = body.querySelector("#plw-pdf-file");
+    if(pdfOp && pdfIn){
+      pdfOp.addEventListener("click", ()=> pdfIn.click());
+      pdfIn.addEventListener("change", async ()=>{
+        const file = pdfIn.files[0]; pdfIn.value = ""; if(!file) return;
+        const vd = body.querySelector("#plw-pdf-vd").value;
+        await window.kiesPdfPaginaAlsPlan(file, async (dataUrl, pagina)=>{
+          pdfOp.disabled = true; pdfOp.textContent = "Bezig met opladen…";
+          try{
+            const naam = file.name.replace(/\.pdf$/i, "");
+            const plaatje = window.dataUrlNaarFile(dataUrl, naam + "-p" + pagina + ".png");
+            const nieuw = await window.uploadNieuwPlan({projectId: currentProjectId, naam, file: plaatje, pdfBron: file.name, pdfPagina: pagina});
+            plannenLijst.push(nieuw);
+            if(vd) zetPlanVerdieping(nieuw.id, vd);
+            const m = planMeta(nieuw.id);
+            m.pdfUrl = await window.dbUploadFile("project-plannen", file); m.pdfPagina = pagina || 1; m.pdfNaam = file.name; save();
+            await plLeesPdf(await file.arrayBuffer(), naam, m.pdfUrl, {planId: nieuw.id, niveau: vd || "", pagina: m.pdfPagina});
+            toast("Plan opgeladen en toegevoegd");
+          }catch(err){ console.error(err); toast("⚠️ Opladen mislukt: " + (err.message || err)); }
+          teken();
+        });
+      });
+    }
     body.querySelectorAll(".plw-niv").forEach(sel=> sel.addEventListener("change", e=>{
       const bId = sel.dataset.b, p = parseInt(sel.dataset.p);
       const b = A.bestanden.find(b=> b.id===bId);
