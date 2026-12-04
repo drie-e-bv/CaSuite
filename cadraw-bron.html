@@ -24,6 +24,18 @@ nav button{flex:1 0 auto;min-width:84px;border:0;border-radius:0;background:none
 nav button.on{color:var(--ink);border-bottom-color:var(--acc)}
 nav .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--warn);color:#fff;font-size:11px;line-height:18px}
 main{padding:12px;max-width:1280px;margin:0 auto}
+main.breed{max-width:none}
+.tbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 8px;margin:0 0 10px;position:sticky;top:48px;z-index:5}
+.tbar .tb{padding:6px 10px;border:1px solid var(--line);background:#fff;border-radius:7px;font-size:13px;cursor:pointer;white-space:nowrap}
+.tbar .tb.on{background:#0b6bcb;color:#fff;border-color:#0b6bcb}.tbar .tb:disabled{opacity:.4;cursor:default}
+.tbar .tsep{width:1px;height:24px;background:var(--line);margin:0 4px}.tbar .tz{min-width:42px;text-align:center;font-size:12px;color:#555}
+.tbar .tl{font-size:12px;color:#555;margin-left:2px}.tbar .seg.sm button{padding:5px 9px;font-size:12px}.tbar .seg.sm{margin:0}
+.tbar .tnote{flex:1 1 220px;font-size:12px;color:#666;margin-left:6px}
+.ws.wsd{grid-template-columns:260px minmax(0,1fr)}
+.pages.strip{height:calc(100vh - 190px);max-height:none;min-height:420px}
+@media(max-width:860px){.ws.wsd{grid-template-columns:minmax(0,1fr)}.pages.strip{height:70vh}.tbar{position:static}.tbar .tnote{flex-basis:100%;margin:4px 0 0}}
+.pages.strip svg{margin:0 0 12px}
+.pages svg .einde{fill:rgba(212,53,28,.06);cursor:pointer}.pages svg .einde:hover{fill:rgba(212,53,28,.22)}.pages svg .einde.on{fill:rgba(212,53,28,.14)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
 .card>h2{font-size:14px;margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .card>h2 small{font-weight:400;color:var(--mut)}
@@ -659,7 +671,9 @@ function titleBlock(d,st,pi,n,soort,sub){const ty=PH-M-TBH,p=st.project;
    zijn plaats op de hoofdlijn; de differentielen die hij voedt worden erboven getekend (zoals in Trikker). */
 function voedingVan(b){/* kring-id -> differentielen die hij voedt */const out={};const d=b.groepen[0];b.groepen.forEach(g=>{if(!g.sub||!g.voeding)return;
  const k=d&&d.kringen.find(k=>k.bron===g.voeding);if(k)(out[k.id]=out[k.id]||[]).push(g)});return out}
-function bordPages(st,b){
+const slotKey=s=>s.k?s.k.id:'g:'+s.g.id;
+const zelfEinden=st=>!!(st.print&&st.print.paginering==='zelf');
+function bordPages(st,b,opt){
  const cd=codes(st),slots=[],fv=voedingVan(b),fed=new Set(),dg=b.groepen[0];
  Object.values(fv).forEach(l=>l.forEach(g=>fed.add(g.id)));
  /* lvl 0 = kring op de hoofdlijn, 1 = differentieel op de hoofdlijn, 2 = differentieel achter een voedingsautomaat */
@@ -671,7 +685,13 @@ function bordPages(st,b){
  b.groepen.forEach(g=>{if(g!==dg&&!fed.has(g.id))zet(g,1)});
  slots.forEach((s,i)=>{s.i=i;s.bus=[];if(s.lvl)s.bus.push('g:'+s.g.id);if(s.fk&&s.first)s.bus.push('f:'+s.fk)});
  const busY=k=>k.startsWith('f:')?R1:(fed.has(k.slice(2))?R2:R1);
- const capF=x0=>Math.max(1,Math.floor((PW-M-20-x0-8)/CW)+1),pages=[];let i=0;do{const cap=pages.length?capF(M+10):capF(M+52);pages.push(slots.slice(i,i+cap));i+=cap}while(i<slots.length);
+ /* bladverdeling: automatisch (zoveel kringen als er op een blad passen) of zelf aangeduide pagina-einden
+    (b.einden = sleutels van de kring/het differentieel waar een nieuw blad begint), met automatisch als vangnet */
+ const capF=x0=>Math.max(1,Math.floor((PW-M-20-x0-8)/CW)+1),pages=[];
+ if(opt&&opt.strip)pages.push(slots);
+ else{const br=new Set(zelfEinden(st)?(b.einden||[]):[]);let cur=[];
+  slots.forEach(s=>{const cap=pages.length?capF(M+10):capF(M+52);if(cur.length&&(br.has(slotKey(s))||cur.length>=cap)){pages.push(cur);cur=[]}cur.push(s)});pages.push(cur)}
+ if(opt&&opt.info)return{slots,pages};
  const opR0=s=>!s.lvl||(s.lvl===1&&s.first)||s.feeder;
  return pages.map((sl,pi)=>draw=>{const d=draw.d,n=pages.length;
   const x0=pi?M+10:M+52,xs=j=>x0+j*CW+8,more=pi<n-1;
@@ -872,7 +892,7 @@ function libHtml(){const q=norm(E.q),all=libAll(),btn=e=>`<button class="sy${E.s
  return`<h4>${E.cat}</h4>`+(list.map(btn).join('')||'<p class="note" style="padding:8px">Nog niets gebruikt.</p>')}
 const catsHtml=()=>CATS.map(c=>`<button class="ct${E.cat===c[0]&&!E.q?' on':''}" data-cat="${c[0]}" title="${c[0]}">${c[1]==='★'?'<span style="font-size:20px;line-height:1">★</span>':symIcon(c[1])}</button>`).join('');
 function vSide(){const cd=codes(S),L=locate(E.sel);if(E.sel&&!L)E.sel=null;
- let h=`<div class="seg"><button data-a="mode" data-m="teken" class="${E.mode==='teken'?'on':''}">Tekenen</button><button data-a="mode" data-m="sel" class="${E.mode==='sel'?'on':''}">Selecteren</button></div><datalist id="kamers">${S.kamers.map(k=>`<option value="${esc(k)}">`).join('')}</datalist>`;
+ let h=`<datalist id="kamers">${S.kamers.map(k=>`<option value="${esc(k)}">`).join('')}</datalist>`;
  if(L){const bp=`borden.${L.bx}`,gp=`${bp}.groepen.${L.gi}`,kp=`${gp}.kringen.${L.ki}`,dd=`data-g="${L.gi}" data-k="${L.ki}"`;
   if(L.t==='p'){const pp=`${kp}.punten.${L.pi}`;
    h+=`<h2 style="font-size:14px;margin:12px 0 8px"><span class="lb">${cd.k[L.k.id]}${L.pi+1}</span> Eigenschappen symbool</h2><div class="grid">
@@ -884,12 +904,31 @@ function vSide(){const cd=codes(S),L=locate(E.sel);if(E.sel&&!L)E.sel=null;
   else if(L.t==='g'){h+=`<h2 style="font-size:14px;margin:12px 0 8px"><span class="lb">${cd.g[L.g.id]||'Δ'}</span> Eigenschappen differentieel</h2><div class="grid">${fld('Gevoeligheid (mA)',gp+'.mA',{n:1,opts:[10,30,100,300]})}${fld('Stroom (A)',gp+'.A',{n:1,opts:[25,40,63,80]})}${fld('Polen',gp+'.polen',{opts:POL})}${fld('Type',gp+'.type',{opts:['A','A-SI','B','F','AC']})}</div>${L.g.bron?'':`<div class="row"><button class="sm danger" data-a="delG" data-g="${L.gi}">Wissen</button></div>`}`}
   else{h+=`<h2 style="font-size:14px;margin:12px 0 8px">Hoofddifferentieel</h2><div class="grid">${fld('Gevoeligheid (mA)',bp+'.hoofd.mA',{n:1,opts:[30,100,300]})}${fld('Stroom (A)',bp+'.hoofd.A',{n:1,opts:[25,40,63,80,100]})}${fld('Polen',bp+'.hoofd.polen',{opts:POL})}${fld('Type',bp+'.hoofd.type',{opts:['A','A-SI','B','F','AC']})}${fld('Voedingskabel','project.voeding')}${fld('Aarding','project.aarding')}</div>`}}
  if(!E.cat)E.cat=CATS[0][0];
- if(E.mode==='teken')h+=`<input id="libq" placeholder="Zoek symbool" value="${esc(E.q)}" style="margin-top:10px"><div class="libw"><div class="cats" id="libc">${catsHtml()}</div><div class="lib" id="libl">${libHtml()}</div></div>`;
- else if(!L)h+=`<p class="note" style="margin-top:10px">Tik in het schema op een symbool, een automaat of een differentieel.</p>`;
+ if(E.mode==='teken')h+=`<input id="libq" placeholder="Zoek symbool" value="${esc(E.q)}" style="margin-top:${L?10:0}px"><div class="libw"><div class="cats" id="libc">${catsHtml()}</div><div class="lib" id="libl">${libHtml()}</div></div>`;
+ else if(!L)h+=`<p class="note" style="margin-top:0">${E.mode==='einde'?'Rode stippellijn = zelf aangeduid pagina-einde, grijs = automatisch.':E.mode==='mv'?'Verplaatsen: eerst de kring, dan de plaats.':'Tik in het schema op een symbool, een automaat of een differentieel.'}</p>`;
  return h}
-const schemaHtml=()=>allPages(S,{schema:true}).map(p=>pageSVG(p,true)).join('');
+/* tekenscherm: elk bord als één doorlopende rij; pagina-einden als stippellijnen (rood = zelf aangeduid,
+   grijs = automatisch). In de modus Pagina-einde klik je tussen twee kringen om een einde te zetten of weg te halen. */
+function stripSVG(b){setFormaat(S);const info=bordPages(S,b,{info:true}),sl=info.slots,f=bordPages(S,b,{strip:true})[0],d=mk(),draw={d,bg:null};f(draw);
+ const W=Math.max(PW,M+52+sl.length*CW+24),y0=TOP-9,H=R0+12-y0,xs=j=>M+52+j*CW+8,zelf=zelfEinden(S),man=new Set(b.einden||[]);
+ const auto=new Set(info.pages.slice(1).map(pg=>slotKey(pg[0])));
+ let ov=`<text x="${M}" y="${y0+5}" font-size="3.4" font-weight="700">${esc(b.naam||'Zekeringkast')}</text>`;
+ sl.forEach((s,j)=>{if(!j)return;const k=slotKey(s),x=xs(j)-CW/2+1.5,rood=zelf&&man.has(k),isB=rood||auto.has(k);
+  if(isB)ov+=`<line x1="${x}" y1="${y0+7}" x2="${x}" y2="${R0+10}" stroke="${rood?'#d4351c':'#8a8f98'}" stroke-width=".6" stroke-dasharray="2.2 1.6"/><text x="${x+1}" y="${y0+10}" font-size="2.4" fill="${rood?'#d4351c':'#6b7280'}">${rood?'nieuw blad':'nieuw blad (automatisch)'}</text>`;
+  if(E.mode==='einde')ov+=`<rect class="einde${man.has(k)?' on':''}" data-einde="${b.id}|${k}" x="${x-2.5}" y="${y0+7}" width="5" height="${R0+3-y0}"/>`});
+ return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${y0} ${W} ${H}" style="width:${Math.round(W*1000/297*zoom)}px">${opsSVG(d.o,true)}${ov}</svg>`}
+const schemaHtml=()=>S.borden.map(stripSVG).join('');
 function redrawSchema(){const el=$('#sch');if(el)el.innerHTML=schemaHtml()}
-function vSchema(){return`<div class="ws"><div class="side card" id="side">${vSide()}</div><div><div class="row" style="margin:0 0 8px"><button class="sm" data-a="zo">−</button><button class="sm" data-a="zi">+</button><span class="note">${E.mode==='teken'?(!TYPES[E.sym]?'Tik op een blauw toevoegpunt (+) onder een rail om de kring daar toe te voegen.':'Kies een symbool en tik op het blauwe toevoegpunt (+) boven een kring.'):'Tik op een onderdeel om het te selecteren.'}</span></div><div class="pages" id="sch">${schemaHtml()}</div></div></div>`}
+function vSchema(){const zelf=zelfEinden(S),m=E.mode,
+ tip={teken:!TYPES[E.sym]?'Tik op een blauw toevoegpunt (+) onder een rail om de kring daar toe te voegen.':'Kies links een symbool en tik op het blauwe toevoegpunt (+) boven een kring.',sel:'Tik op een symbool, kring of differentieel om het te selecteren en aan te passen.',
+  mv:E.mv?'Tik nu op de kring waar hij moet komen (binnen hetzelfde differentieel).':'Tik op de kring die je wil verplaatsen.',einde:zelf?'Tik tussen twee kringen om daar een nieuw blad te laten beginnen (nog eens tikken = weg).':'Pagina-einden staan op automatisch: zet ze op "Zelf" om ze aan te duiden.'}[m];
+ const bt=(mm,l,t)=>`<button class="tb${m===mm?' on':''}" data-a="mode" data-m="${mm}" title="${t}">${l}</button>`;
+ return`<div class="tbar">${bt('teken','✎ Tekenen','Symbolen en kringen toevoegen')}${bt('sel','➤ Selecteren','Onderdeel kiezen en eigenschappen aanpassen')}${bt('mv','⇄ Verplaatsen','Kring naar een andere plaats verplaatsen')}${bt('einde','⤓ Pagina-einde','Zelf aanduiden waar een nieuw blad begint')}
+ <span class="tsep"></span><button class="tb" data-a="undo" title="Ongedaan maken">↶</button><button class="tb" data-a="tbDel" title="Geselecteerd onderdeel wissen"${E.sel?'':' disabled'}>🗑</button>
+ <span class="tsep"></span><button class="tb" data-a="zo" title="Kleiner">−</button><span class="tz">${Math.round(zoom*100)}%</span><button class="tb" data-a="zi" title="Groter">+</button><button class="tb" data-a="zfit" title="Passend in de hoogte">Passend</button>
+ <span class="tsep"></span><span class="tl">Bladen</span><div class="seg sm"><button data-a="pagMode" data-v="auto" class="${zelf?'':'on'}">Automatisch</button><button data-a="pagMode" data-v="zelf" class="${zelf?'on':''}">Zelf</button></div>
+ <span class="tnote">${tip}</span></div>
+ <div class="ws wsd"><div class="side card" id="side">${vSide()}</div><div class="pages strip" id="sch">${schemaHtml()}</div></div>`}
 function vExtra(){const sel=(i,f,v,opts)=>`<select data-cfg="${i}.${f}">${opts.map(o=>{const[a,b]=Array.isArray(o)?o:[o,o];return`<option value="${esc(a)}"${String(a)===String(v)?' selected':''}>${esc(b)}</option>`}).join('')}</select>`,
  ico=t=>{const d=mk();sym(d,t,0,0,1,'',1);return`<svg viewBox="-1 -6.2 16 12.4" style="width:30px;height:22px">${opsSVG(d.o)}</svg>`};
  return`<div class="card"><h2>Voorgevormde kringen <small>automaat + kabel + symbolen in één klik, bovenaan in de symbolenbibliotheek</small></h2>
@@ -908,7 +947,7 @@ function vMat(){if(EMB&&EMB.naarCaMat){const n=materials(S).length;return`<div c
  return`<div class="card"><h2>Materiaallijst <small>afgeleid uit het schema; kabellengtes uit het veld Lengte per kring</small><span style="flex:1"></span><button class="sm" data-a="csv">Exporteren naar Excel (CSV)</button></h2><div class="tw"><table><tr><th>Omschrijving</th><th class="n">Aantal</th></tr>${materials(S).map(m=>`<tr><td>${esc(m[0])}</td><td class="n">${m[1]}</td></tr>`).join('')}</table></div></div>`}
 function vPrint(){const pr=S.print||(S.print={schema:true,plan:true,kringen:true,mat:false}),pg=allPages(S,pr);if(!pr.formaat)pr.formaat='A4';
  return`<div class="card"><h2>Dossier samenstellen</h2>${[['schema','Eendraadschema'],['plan','Situatieplan elektro'],['planMuziek','Situatieplan muziek'],['planAlarm','Situatieplan alarm'],['planNetwerk','Situatieplan netwerk'],['kringen','Lijst met kringen'],['mat','Materiaallijst']].filter(x=>!(x[0]==='mat'&&EMB&&EMB.naarCaMat)).map(x=>`<label class="chkl"><input type="checkbox" data-c="print.${x[0]}" data-r${pr[x[0]]?' checked':''}>${x[1]}</label>`).join('')}
- <div class="row"><button class="pri" data-a="pdf">PDF maken (${pg.length} blad${pg.length===1?'':'en'})</button><button class="sm" data-a="zo">−</button><button class="sm" data-a="zi">+</button><button class="sm" data-a="trik" title="Eendraadschema en situatieplan als .trik-bestand om in Trikker te openen">Exporteer naar Trikker (.trik)</button><label class="pck" style="margin-left:6px">Papier <select data-b="print.formaat" data-r style="width:auto">${Object.keys(FORMATEN).map(f=>`<option${pr.formaat===f?' selected':''}>${f}</option>`).join('')}</select> liggend</label><span class="note">Elke laag van het situatieplan komt op een eigen blad. Titelblok: zie tabblad Document.</span></div></div>
+ <div class="row"><button class="pri" data-a="pdf">PDF maken (${pg.length} blad${pg.length===1?'':'en'})</button><button class="sm" data-a="zo">−</button><button class="sm" data-a="zi">+</button><button class="sm" data-a="trik" title="Eendraadschema en situatieplan als .trik-bestand om in Trikker te openen">Exporteer naar Trikker (.trik)</button><label class="pck" style="margin-left:6px">Bladen <select data-b="print.paginering" data-r style="width:auto"><option value="auto">automatisch</option><option value="zelf"${zelfEinden(S)?' selected':''}>zelf aangeduid</option></select></label><label class="pck" style="margin-left:6px">Papier <select data-b="print.formaat" data-r style="width:auto">${Object.keys(FORMATEN).map(f=>`<option${pr.formaat===f?' selected':''}>${f}</option>`).join('')}</select> liggend</label><span class="note">Elke laag van het situatieplan komt op een eigen blad. Titelblok: zie tabblad Document.</span></div></div>
  <div class="pages">${pg.map(p=>pageSVG(p,false)).join('')||'<p style="color:#fff;padding:20px">Niets geselecteerd.</p>'}</div>`}
 function vPlan(){P.pi=clamp(P.pi,0,S.plannen.length-1);const pl=S.plannen[P.pi],H=pl.h||707,ix=pindex(S),gs=laagGroepen(P.laag),cd=codes(S);if(!pl.teksten)pl.teksten=[];
  if(!gs.some(g=>g.id===P.kring))P.kring=gs[0]?gs[0].id:'';
@@ -966,6 +1005,7 @@ function vPlan(){P.pi=clamp(P.pi,0,S.plannen.length-1);const pl=S.plannen[P.pi],
 function render(){gc();const nw=checks(S).filter(x=>x.lvl==='w').length;
  $('#tabs').innerHTML=[['doc','Document'],['schema','Eendraadschema'],['plan','Situatieplan'],['kring','Kringen'+(nw?`<span class="badge">${nw}</span>`:'')],['mat',EMB&&EMB.naarCaMat?'Materiaal':'Materiaallijst'],['print','Afdrukken'],['extra','Extra']].map(t=>`<button data-tab="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('');
  const sc=document.querySelector('.pages'),sx=sc?sc.scrollLeft:0,sy=sc?sc.scrollTop:0,sd=$('.lib'),ls=sd?sd.scrollTop:0;
+ $('#v').classList.toggle('breed',tab==='schema');
  $('#v').innerHTML=tab==='doc'?vDoc():tab==='kring'?vKring():tab==='mat'?vMat():tab==='print'?vPrint():tab==='extra'?vExtra():tab==='plan'?vPlan():vSchema();
  const s2=document.querySelector('.pages');if(s2&&sc){s2.scrollLeft=sx;s2.scrollTop=sy}const l2=$('.lib');if(l2)l2.scrollTop=ls}
 let tt;function toast(msg,undo){$('#tmsg').textContent=msg;$('#tundo').style.display=undo?'':'none';$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',undo?7000:3800)}
@@ -1198,6 +1238,16 @@ document.addEventListener('change',async e=>{const t=e.target;
  const cd=codes(S);allKringen().forEach(({k})=>{const s=document.querySelector(`details[data-id="${k.id}"]>summary`);if(s)s.innerHTML=kSum(k,cd.k[k.id])})});
 document.addEventListener('toggle',e=>{const t=e.target;if(t.matches&&t.matches('details.k')){t.open?open.add(t.dataset.id):open.delete(t.dataset.id)}},true);
 document.addEventListener('click',async e=>{
+ const ein=e.target.closest('[data-einde]');if(ein){const[bid,k]=ein.dataset.einde.split('|'),b=S.borden.find(x=>x.id===bid);if(b)mut('',()=>{const l=b.einden||(b.einden=[]),i=l.indexOf(k);if(i>=0)l.splice(i,1);else l.push(k)});return}
+ if(E.mode==='einde'&&e.target.closest('#sch .hit'))return;
+ if(E.mode==='mv'){const h=e.target.closest('#sch .hit');if(h){const id=h.dataset.h;if(!id.startsWith('k:')&&!id.startsWith('p:')){toast('Tik op een kring');return}
+   const kid=id.startsWith('k:')?id.slice(2):(locate(id)||{}).k?.id;if(!kid)return;
+   if(!E.mv){E.mv=kid;E.sel='k:'+kid;render();return}
+   const A_=locate('k:'+E.mv),B_=locate('k:'+kid);E.mv=null;
+   if(!A_||!B_||A_.k===B_.k){render();return}
+   if(A_.g!==B_.g){toast('Verplaatsen kan binnen hetzelfde differentieel');render();return}
+   const dir=B_.ki>A_.ki?1:-1;for(let n=Math.abs(B_.ki-A_.ki);n>0;n--){const L=locate('k:'+A_.k.id);if(!L)break;await verplaatsKring(L,dir)}
+   E.sel='k:'+A_.k.id;render();return}}
  const hit=e.target.closest('.hit');if(hit){E.sel=hit.dataset.h;const L=locate(E.sel);if(L)bi=L.bx;render();return}
  const ad=e.target.closest('[data-add]');if(ad){const id=ad.dataset.add;
   if(id[0]==='i'){const L=locate('k:'+id.slice(2));if(L)await voegKringIn(L.b,L.g,L.ki,nieuweKring());return}
@@ -1223,7 +1273,10 @@ document.addEventListener('click',async e=>{
  else if(a==='upP'&&pi>0)mut('',()=>K.punten.splice(pi-1,0,K.punten.splice(pi,1)[0]));
  else if(a==='dnP'&&pi<K.punten.length-1)mut('',()=>K.punten.splice(pi+1,0,K.punten.splice(pi,1)[0]));
  else if(a==='dupP')mut('',()=>{const c=Object.assign({},K.punten[pi],{id:uid()});K.punten.splice(pi+1,0,c);E.sel='p:'+c.id});
- else if(a==='mode'){E.mode=b.dataset.m;render()}
+ else if(a==='mode'){E.mode=b.dataset.m;E.mv=null;render()}
+ else if(a==='pagMode'){mut('',()=>{(S.print||(S.print={})).paginering=b.dataset.v})}
+ else if(a==='tbDel'){const d=document.querySelector('#side button.danger');if(d)d.click();else toast('Selecteer eerst een symbool of kring')}
+ else if(a==='zfit'){const el=$('#sch');if(el){setFormaat(S);const h=R0+12-(TOP-9);zoom=clamp((el.clientHeight-30)*297/(1000*h),.35,3);render()}}
  else if(a==='addPre'){CFG.presets.push({naam:'Nieuwe kring',polen:'2P',curve:'C',A:20,kA:3,kabelType:'XVB',kabel:'3G2,5',punten:[]});saveCfg();render()}
  else if(a==='upPre'){const i=+b.dataset.i;if(i>0){CFG.presets.splice(i-1,0,CFG.presets.splice(i,1)[0]);saveCfg();if(E.sym.startsWith('pre:'))E.sym='kring';render()}}
  else if(a==='preDelSym'){CFG.presets[+b.dataset.i].punten.splice(+b.dataset.j,1);saveCfg();render()}
