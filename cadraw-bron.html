@@ -212,7 +212,7 @@ const ALARM_TYPE={PIR:['al_pir','PIR'],Magneet:['al_mc','MC'],Sirene:['al_sir','
 const AMP=[2,4,6,10,13,16,20,25,32,40,50,63,80,100,125],POL=['1P','2P','3P','4P'];
 
 /* ================= model ================= */
-const newKring=(o={})=>Object.assign({id:uid(),naam:'',polen:'2P',curve:'C',A:20,kA:3,kabelType:'XVB',kabel:'3G2,5',lengte:'',punten:[]},o);
+const newKring=(o={})=>Object.assign({id:uid(),naam:'',polen:'2P',curve:'C',A:20,kA:3,kabelType:'XVB',kabel:'3G2,5',kabelBron:'standaard',lengte:'',punten:[]},o);
 const newPunt=(type='sc_ak',o={})=>Object.assign({id:uid(),type,aantal:1,tekst:'',hw:false},o);
 const newGroep=(o={})=>Object.assign({id:uid(),sub:true,mA:30,A:40,polen:'2P',type:'A',kringen:[]},o);
 const newBord=(o={})=>Object.assign({id:uid(),naam:'Zekeringkast 1',hoofd:{mA:300,A:40,polen:'4P',type:'A'},groepen:[{id:uid(),sub:false,kringen:[]}]},o);
@@ -256,8 +256,14 @@ function cadosVoedingen(kast,flat,groupOf){
     else if(m.categorie==='Automaat'&&groupOf[m.id]!==d){best=m.id;break}}}});
   if(best)res[d.id]=best});
  return res}
-/* standaardkabel als CaDos er geen opgeeft: aantal aders volgens polen, sectie volgens de automaat */
-const stdKabel=(pol,A)=>({'4P':5,'3P':4}[pol]||3)+'G'+(A<=16?'1,5':A<=20?'2,5':A<=25?'4':A<=32?'6':A<=40?'10':A<=63?'16':'25');
+/* Kabel volgens het AREI (MB 27/7/1981, huishoudelijke installaties): grootste automaat per doorsnede
+   1,5 mm² 16A - 2,5 mm² 20A - 4 mm² 25A - 6 mm² 40A - 10 mm² 63A - 16 mm² 80A - 25 mm² 100A - 35 mm² 125A.
+   Kringen met stopcontacten minstens 2,5 mm². Aders: 2P = 3G, 3P = 4G, 4P = 5G. */
+const AREI_TAB=[[1.5,16],[2.5,20],[4,25],[6,40],[10,63],[16,80],[25,100],[35,125]];
+const areiMin=A=>{const r=AREI_TAB.find(x=>+A<=x[1]);return r?r[0]:50};
+const mmTxt=v=>String(v).replace('.',',');
+const areiKabel=(pol,A,metSc)=>({'4P':5,'3P':4}[pol]||3)+'G'+mmTxt(Math.max(areiMin(A),metSc?2.5:0));
+const stdKabel=(pol,A)=>areiKabel(pol,A,false);
 function fromCaDos(src){
  const d=(src&&src.data&&src.data.zekeringen)?src.data:src;
  if(!d||!d.zekeringen||!Array.isArray(d.zekeringen.kasten))throw new Error('Geen CaDos-dossier herkend (zekeringen.kasten ontbreekt).');
@@ -495,7 +501,9 @@ function persist(){gc();
 function snap(){undoStack.push(JSON.stringify(S));if(undoStack.length>25)undoStack.shift()}
 const B=()=>S.borden[bi=clamp(bi,0,S.borden.length-1)];
 const allKringen=()=>S.borden.flatMap((b,bx)=>b.groepen.flatMap((g,gi)=>g.kringen.map((k,ki)=>({b,bx,g,gi,k,ki}))));
-function gc(){const ids=new Set(),heeftDos=!!dosData();S.borden.forEach(b=>b.groepen.forEach(g=>g.kringen.forEach(k=>k.punten.forEach(p=>ids.add(p.id)))));
+function gc(){const ids=new Set(),heeftDos=!!dosData();S.borden.forEach(b=>b.groepen.forEach(g=>g.kringen.forEach(k=>{k.punten.forEach(p=>ids.add(p.id));
+  /* kabel die niet uit CaDos/CaCalc komt en niet met de hand gekozen werd: altijd volgens AREI bij de automaat */
+  if(k.kabelBron==='standaard'||!k.kabel)k.kabel=areiKabel(k.polen,k.A,k.punten.some(p=>(TYPES[p.type]||{}).c==='sc')),k.kabelBron='standaard'})));
  if(heeftDos)['muziek','alarm','netwerk'].forEach(l=>laagGroepen(l).forEach(g=>g.comps.forEach(c=>ids.add(c.id))));
  S.plannen.forEach(p=>{p.items=p.items.filter(i=>laagVan(i)!=='elektro'&&!heeftDos?true:ids.has(i.pid))})}
 
@@ -797,13 +805,12 @@ function checks(st){const w=[],cd=codes(st),add=(lvl,msg,kid)=>w.push({lvl,msg,k
   g.kringen.forEach(k=>{const c=`${bn}${cd.k[k.id]} ${k.naam||''}`.trim(),cat=p=>(TYPES[p.type]||{}).c,sc=k.punten.filter(p=>cat(p)==='sc').length,li=k.punten.filter(p=>cat(p)==='li').length,mm=sect(k.kabel),res=/reserve/i.test(k.naam);
    if(b.kastId&&!k.bron)add('w',`${c}: bestaat niet in de zekeringkast van CaDos (letters kunnen afwijken). Open de kring en kies "In CaDos aanmaken".`,k.id);
    if(!res&&!k.kabel)add('i',`${c}: kabel niet ingevuld.`,k.id);
-   if(!res&&k.kabelBron==='standaard')add('i',`${c}: kabel ${k.kabel} is een standaardwaarde (niet ingevuld in CaDos of CaCalc) - nakijken.`,k.id);
+   if(!res&&k.kabelBron==='standaard')add('i',`${c}: kabel ${k.kabel} automatisch gekozen volgens AREI bij ${k.A}A (niet ingevuld in CaDos of CaCalc).`,k.id);
    if(!res&&!k.punten.length)add('i',`${c}: nog geen aftakpunten.`,k.id);
    const np=k.punten.filter(p=>!geplaatst.has(p.id)).length;if(np&&geplaatst.size)add('i',`${c}: ${np} punt(en) nog niet op een situatieplan geplaatst.`,k.id);
    if(sc>8)add('w',`${c}: ${sc} contactdozen op één kring (maximaal 8 enkelvoudige of meervoudige).`,k.id);
    else if(sc&&li&&sc+li>8)add('w',`${c}: gemengde kring met ${sc+li} punten (stopcontacten + lichtpunten, maximaal 8).`,k.id);
-   if(mm===1.5&&+k.A>16)add('w',`${c}: 1,5 mm² beveiligd met ${k.A}A (automaat maximaal 16A).`,k.id);
-   if(mm===2.5&&+k.A>20)add('w',`${c}: 2,5 mm² beveiligd met ${k.A}A (automaat maximaal 20A).`,k.id);
+   if(mm&&mm<areiMin(k.A))add('w',`${c}: ${mmTxt(mm)} mm² te dun voor een automaat van ${k.A}A (AREI: minstens ${mmTxt(areiMin(k.A))} mm²).`,k.id);
    if(sc&&mm&&mm<2.5)add('w',`${c}: stopcontacten op ${String(mm).replace('.',',')} mm² (minimaal 2,5 mm²).`,k.id);
    const nat=k.punten.some(p=>['t_was','t_droog','t_vaat'].includes(p.type))||/badkamer|douche|wasmachine|droogkast|vaatwas/i.test(k.naam);
    if(nat&&prot>30)add('w',`${c}: badkamer/wasmachine/droogkast/vaatwas hoort achter een differentieel van max. 30 mA (nu ${prot} mA).`,k.id);
@@ -1024,11 +1031,11 @@ function trikExport(st){
  const adr=s=>{const m=String(s||'').match(/^(.*?)\s+(\d+\S*)\s*,?\s*(\d{4})\s+(.+)$/);
   return m?`      <Land>België</Land>\r\n      <Gemeente>${X(m[4])}</Gemeente>\r\n      <Postcode>${m[3]}</Postcode>\r\n      <Nummer>${X(m[2])}</Nummer>\r\n      <Straat>${X(m[1])}</Straat>\r\n`:`      <Land>België</Land>\r\n${s?`      <Straat>${X(s)}</Straat>\r\n`:''}`};
  const nu=new Date(),dt=nu.toISOString().slice(0,19);
- return `<?xml version="1.0"?>\r\n<Document xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Version="1.5.95.0" Datum="${dt}"${st.print&&st.print.formaat&&st.print.formaat!=='A4'?` Papierformaat="${st.print.formaat}"`:''} PrintDatum="true" Stroomtype="${X(pr.net||NETTEN[0])}">\r\n  <RootNodes>\r\n${starts.join('')}${el('StartNode',{Id:G()},ch(notas,2),1)}  </RootNodes>\r\n`
+ return `<?xml version="1.0"?>\r\n<Document xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Version="1.5.95.0" Datum="${dt}" VersieAutomatisch="V.${dt.replace('T',' ')}"${st.print&&st.print.formaat&&st.print.formaat!=='A4'?` Papierformaat="${st.print.formaat}"`:''} PrintDatum="true" Stroomtype="${X(pr.net||NETTEN[0])}">\r\n  <RootNodes>\r\n${starts.join('')}${el('StartNode',{Id:G()},ch(notas,2),1)}  </RootNodes>\r\n`
   +`  <Installateur>\r\n    <Adres>\r\n      <Land>België</Land>\r\n    </Adres>\r\n    <Naam>${X(pr.installateur||'Casentis')}</Naam>\r\n  </Installateur>\r\n`
   +`  <Controleorganisme>\r\n    <Adres>\r\n      <Land>België</Land>\r\n    </Adres>${pr.organisme?`\r\n    <Naam>${X(pr.organisme)}</Naam>`:''}\r\n  </Controleorganisme>\r\n`
   +`  <Klant>\r\n    <Adres>\r\n${adr(pr.adres)}    </Adres>\r\n    <Naam>${X(pr.klant||pr.naam||'')}</Naam>\r\n    <Werfadres>\r\n${adr(pr.adres)}    </Werfadres>\r\n  </Klant>\r\n`
-  +(pr.tekenaar?`  <Gebruiker Naam="${X(pr.tekenaar)}" />\r\n`:'')
+  +`  <Gebruiker Naam="${X(pr.tekenaar||pr.installateur||'Casentis')}" />\r\n  <HandtekeningEigenaar ColorInt="-16777216" LuminanceMid="231" LuminanceDev="25" Scale="1" SelectionSourceRight="250" SelectionSourceBottom="177" />\r\n  <HandtekeningInstallateur ColorInt="-16777216" LuminanceMid="231" LuminanceDev="25" Scale="1" SelectionSourceRight="250" SelectionSourceBottom="177" />\r\n`
   +`  <Grondplan>\r\n    <Breedte>22000</Breedte>\r\n    <Hoogte>15000</Hoogte>\r\n    <Pages>\r\n${pages.join('')}    </Pages>\r\n  </Grondplan>\r\n</Document>\r\n`}
 async function saveFile(filename,data){
  let dl=null;try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}
