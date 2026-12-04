@@ -93,7 +93,7 @@ details.k .in{padding:2px 10px 10px}
 .ws .side{position:sticky;top:0;max-height:100%;overflow:auto}
 /* bibliotheek (modules invoegen): categorieën als knoppenrij, daaronder één lange, vaste lijst over de hele hoogte */
 .libw{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;margin-top:0}
-.cats{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;flex:none}
+.cats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;flex:none}
 .ct{padding:3px 0;height:36px;display:flex;align-items:center;justify-content:center;background:var(--sunken);border:1.5px solid var(--line);border-radius:var(--rs)}
 .ct svg{width:30px;height:24px}
 .ct.on{background:var(--accs);border-color:var(--acc)}
@@ -228,8 +228,8 @@ const TYPES={
  t_micro:{l:'Microgolfoven',c:'toe',g:'Toestellen'},
  t_koel:{l:'Koelkast',c:'toe',g:'Toestellen'},
  t_vries:{l:'Diepvriezer',c:'toe',g:'Toestellen'},
- t_boiler:{l:'Boiler',c:'toe',g:'Toestellen'},
- t_verw:{l:'Verwarmingstoestel',c:'toe',g:'Toestellen'},
+ t_boiler:{l:'Boiler',c:'toe',g:'Verwarming'},
+ t_verw:{l:'Verwarmingstoestel',c:'toe',g:'Verwarming'},
  t_motor:{l:'Motor',c:'toe',g:'Toestellen'},
  t_vent:{l:'Ventilator',c:'toe',g:'Toestellen'},
  t_ev:{l:'Laadstation auto',c:'toe',g:'Toestellen'},
@@ -239,7 +239,70 @@ const TYPES={
  t_gen:{l:'Toestel (vrije tekst)',c:'toe',g:'Toestellen'},
  af:{l:'Aftakkast',c:'div',g:'Overige'},
  ap:{l:'Aansluitpunt',c:'div',g:'Overige'},
- dom:{l:'Module / klein toestel (tekst)',c:'div',g:'Overige'}
+ dom:{l:'Module / klein toestel (tekst)',c:'div',g:'Overige'},
+ /* 2026-12-04: aangevuld met alle symbolen die Trikker kan tekenen (zie Symbolen_Trikker.pdf) */
+ kb:{l:'Kabel / leiding (vanaf hier)',c:'kb',g:'Leiding'},
+ sc_3f:{l:'Stopcontact driefasig (3P+N+PE)',c:'sc',g:'Stopcontacten'},
+ sc_sch:{l:'Stopcontact met ingebouwde schakelaar',c:'sc',g:'Stopcontacten'},
+ sc_tr:{l:'Stopcontact met transformator (scheer)',c:'sc',g:'Stopcontacten'},
+ sc_bord:{l:'Stopcontact in verdeelbord',c:'sc',g:'Stopcontacten'},
+ sc_com:{l:'Contactdoos communicatie (data / TV)',c:'com',g:'Stopcontacten'},
+ sww2:{l:'Dubbele wisselschakelaar',c:'sw',g:'Schakelaars'},
+ sw_4p:{l:'Schakelaar vierpolig',c:'sw',g:'Schakelaars'},
+ sw_vk:{l:'Schakelaar met verklikkerlamp',c:'sw',g:'Schakelaars'},
+ sw_trek:{l:'Trekschakelaar',c:'sw',g:'Schakelaars'},
+ sw_rol:{l:'Rolluikschakelaar',c:'sw',g:'Schakelaars'},
+ sw_t:{l:'Schakelaar met vertraagde opening',c:'sw',g:'Schakelaars'},
+ dk_vk:{l:'Drukknop met verklikkerlamp',c:'sw',g:'Schakelaars'},
+ dk_rol:{l:'Rolluikdrukknop',c:'sw',g:'Schakelaars'},
+ dk_dim:{l:'Drukknop dimmer',c:'sw',g:'Schakelaars'},
+ rl_rel:{l:'Relais',c:'rel',g:'Schakelaars'},
+ rl_imp:{l:'Impulsschakelaar (teleruptor)',c:'rel',g:'Schakelaars'},
+ rl_min:{l:'Minuterie (trappenautomaat)',c:'rel',g:'Schakelaars'},
+ rl_tijd:{l:'Tijdschakelaar',c:'rel',g:'Schakelaars'},
+ rl_th:{l:'Thermostaat',c:'rel',g:'Schakelaars'},
+ rl_dim:{l:'Dimmer (module)',c:'rel',g:'Schakelaars'},
+ rl_sch:{l:'Schemerschakelaar',c:'rel',g:'Schakelaars'},
+ kiezer:{l:'Kiezer',c:'rel',g:'Schakelaars'},
+ li_led:{l:'LED',c:'li',g:'Verlichting'},
+ li_strip:{l:'LED-strip',c:'li',g:'Verlichting'},
+ li_sig:{l:'Signalisatielamp',c:'li',g:'Verlichting'},
+ li_ir:{l:'Lichtpunt met sensor (IR)',c:'li',g:'Verlichting'},
+ li_sch:{l:'Lichtpunt met ingebouwde schakelaar',c:'li',g:'Verlichting'},
+ li_vsa:{l:'Voorschakelapparaat / driver',c:'div',g:'Verlichting'},
+ t_stoom:{l:'Stoomoven',c:'toe',g:'Toestellen'},
+ t_pomp:{l:'Pomp',c:'toe',g:'Toestellen'},
+ t_ventiel:{l:'Ventiel (motorventiel)',c:'toe',g:'Toestellen'},
+ t_acc:{l:'Accumulatiekachel',c:'toe',g:'Verwarming'},
+ t_ketel:{l:'Ketel',c:'toe',g:'Verwarming'},
+ t_wp:{l:'Warmtepomp',c:'toe',g:'Verwarming'},
+ t_airco:{l:'Airco / koeling',c:'toe',g:'Verwarming'},
+ bd_rook:{l:'Rookdetector',c:'bev',g:'Beveiliging'},
+ bd_warm:{l:'Warmtedetector',c:'bev',g:'Beveiliging'},
+ bd_gas:{l:'Gasdetector',c:'bev',g:'Beveiliging'},
+ bd_man:{l:'Handmelder (brand)',c:'bev',g:'Beveiliging'},
+ bc_mag:{l:'Magneetcontact',c:'bev',g:'Beveiliging'},
+ bc_tril:{l:'Glasbreukdetector',c:'bev',g:'Beveiliging'},
+ g_sir:{l:'Sirene',c:'bev',g:'Beveiliging'},
+ g_zoem:{l:'Zoemer',c:'bev',g:'Beveiliging'},
+ cam:{l:'Camera',c:'bev',g:'Beveiliging'},
+ slot:{l:'Deurslot / deuropener',c:'bev',g:'Beveiliging'},
+ codeslot:{l:'Codeslot / klavier',c:'bev',g:'Beveiliging'},
+ intercom:{l:'Intercom / parlofoon',c:'com',g:'Communicatie'},
+ monitor:{l:'Monitor (videofoon)',c:'com',g:'Communicatie'},
+ touch:{l:'Touchscreen',c:'com',g:'Communicatie'},
+ luid:{l:'Luidspreker',c:'com',g:'Communicatie'},
+ micro:{l:'Microfoon',c:'com',g:'Communicatie'},
+ dom_mod:{l:'Domoticamodule',c:'com',g:'Communicatie'},
+ dom_st:{l:'Domotica-sturing',c:'com',g:'Communicatie'},
+ klem:{l:'Aansluitklem',c:'div',g:'Overige'},
+ aard:{l:'Aarding',c:'div',g:'Overige'},
+ smelt:{l:'Smeltveiligheid',c:'div',g:'Overige'},
+ ovsp:{l:'Overspanningsbeveiliging',c:'div',g:'Overige'},
+ teller:{l:'Teller (kWh)',c:'div',g:'Overige'},
+ batt:{l:'Batterij',c:'div',g:'Overige'},
+ zon:{l:'Zonnepanelen',c:'div',g:'Overige'},
+ stekker:{l:'Stekker',c:'div',g:'Overige'}
 };
 const NETTEN=['3 x 400V + N ~ 50Hz','3 x 230V ~ 50Hz','1 x 230V + N ~ 50Hz'];
 /* symbolen van de extra lagen op het situatieplan (niet in het eendraadschema) */
@@ -253,7 +316,10 @@ const AMP=[2,4,6,10,13,16,20,25,32,40,50,63,80,100,125],POL=['1P','2P','3P','4P'
 
 /* ================= model ================= */
 const newKring=(o={})=>Object.assign({id:uid(),naam:'',polen:'2P',curve:'C',A:20,kA:3,kabelType:'XVB',kabel:'3G2,5',kabelBron:'standaard',lengte:'',punten:[]},o);
-const newPunt=(type='sc_ak',o={})=>Object.assign({id:uid(),type,aantal:1,tekst:'',hw:false},o);
+const newPunt=(type='sc_ak',o={})=>{const p=Object.assign({id:uid(),type,aantal:1,tekst:'',hw:false},o);if(type==='kb'&&!/\d\s*[GgXx]\s*\d/.test(p.tekst||''))p.tekst='XVB 3G2,5';return p};
+/* kabel/leiding als punt in de kring: vanaf dit punt loopt een andere kabel (tekst = 'XVB 3G1,5') */
+const isKb=p=>p&&p.type==='kb';
+const laatsteTekst=k=>{const q=[...k.punten].reverse().find(p=>!isKb(p));return q?q.tekst:''};
 const newGroep=(o={})=>Object.assign({id:uid(),sub:true,mA:30,A:40,polen:'2P',type:'A',kringen:[]},o);
 const newBord=(o={})=>Object.assign({id:uid(),naam:'Zekeringkast 1',hoofd:{mA:300,A:40,polen:'4P',type:'A'},groepen:[{id:uid(),sub:false,kringen:[]}]},o);
 const newPlan=(naam='Gelijkvloers')=>({id:uid(),naam,h:707,sym:3,mw:3.2,muren:[],items:[],teksten:[],bg:null});
@@ -327,7 +393,7 @@ function fromCaDos(src){
     const A=num(it.A)||20,kab=kabFmt(it.kabelType)||kabFmt(x.kabel),gd=groupOf[it.id],g=(gd&&gmap[gd.id])||direct;
     g.kringen.push(newKring({naam:it.naam||'',polen:it.polen||'2P',A,curve:it.curve||x.curve||'C',kA:(it.kA!==undefined&&it.kA!=='')?parseFloat(String(it.kA).replace(',','.')):(x.kA??3),kabelType:x.mantel||'XVB',lengte:x.lengte??'',
      kabel:kab||stdKabel(it.polen,A),kabelBron:kab?undefined:'standaard',bron:it.id,code:codes[it.id],rem:!!it.isRem,
-     punten:(x.punten||[]).map(p=>newPunt(p.type,{id:p.id||uid(),aantal:p.aantal||1,tekst:p.tekst||'',hw:!!p.hw}))}));
+     punten:(x.punten||[]).map(p=>newPunt(p.type,Object.assign({id:p.id||uid(),aantal:p.aantal||1,tekst:p.tekst||'',hw:!!p.hw},p.plaats?{plaats:p.plaats}:{},p.buis?{buis:true}:{})))}));
    }else if(it.categorie!=='Leeg')over++;});
   b.geenHoofd=!hoofd;st.borden.push(b)});
  if(!st.borden.length)st.borden=[newBord()];
@@ -411,7 +477,7 @@ function syncVelden(d){const gw=(bron,k,v)=>{const b=BASIS&&BASIS[bron];return!b
    if(g('naam',k.naam||''))set(it,'naam',k.naam||'');if(AO.includes(k.A+'A')&&g('A',k.A))set(it,'A',k.A+'A');if(g('polen',k.polen))polen(it,k.polen,k);
    if(g('curve',k.curve||''))set(it,'curve',k.curve||'');if(g('kA',kA))set(it,'kA',kA);
    if((it.kabelOpKlemmen||it.kabelType)&&k.kabel&&g('kabel',k.kabel)&&kabFmt(it.kabelType)!==kabFmt(k.kabel))set(it,'kabelType',k.kabel);
-   set(it,'cadraw',{mantel:k.kabelType,kabel:k.kabel,lengte:k.lengte,punten:k.punten.map(p=>({id:p.id,type:p.type,aantal:p.aantal,tekst:p.tekst,hw:!!p.hw}))})})})});
+   set(it,'cadraw',{mantel:k.kabelType,kabel:k.kabel,lengte:k.lengte,punten:k.punten.map(p=>Object.assign({id:p.id,type:p.type,aantal:p.aantal,tekst:p.tekst,hw:!!p.hw},p.plaats?{plaats:p.plaats}:{},p.buis?{buis:true}:{}))})})})});
  return{n,terug}}
 /* letters van CaDraw gelijkzetten met CaDos */
 function syncCodes(d){S.borden.forEach(b=>{const kast=kastVan(d,b.kastId);if(!kast)return;const{codes}=cadosCodes(kast.rijen);
@@ -590,7 +656,11 @@ function sym(d,t,x,y,s,txt,aantal){
  if(c==='sc'){const n=clamp(+aantal||1,1,5),st=3.5;L(0,0,2.2+st*(n-1),0);
   for(let i=0;i<n;i++){const o=i*st;A(5.2+o,0,3,90,270,.32);
    if(t!=='sc')L(2.2+o,-3,2.2+o,3,.34);
-   if(t==='sc_ak'){L(5.2+o,-3,5.2+o,-4.1,.32);L(5.2+o,3,5.2+o,4.1,.32)}}}
+   if(t==='sc_ak'){L(5.2+o,-3,5.2+o,-4.1,.32);L(5.2+o,3,5.2+o,4.1,.32)}}
+  if(t==='sc_3f')for(const q of[.3,1,1.7])L(q-.4,1.1,q+.4,-1.1,.22);
+  if(t==='sc_sch')L(5.6,-3,7.4,-5,.3);
+  if(t==='sc_tr'){C(1.2,0,1,'n');C(2.4,0,1,'n')}
+  if(t==='sc_bord')d.R(X(1.4),Y(-4.6),8*s,9.2*s,'n',.25)}
  else if(t==='li'||t==='li_w'||t==='li_nc'){L(0,0,5,0);L(2.8,-2.2,7.2,2.2,.3);L(2.8,2.2,7.2,-2.2,.3);
   if(t==='li_w')L(2.8,3.5,7.2,3.5,.45);if(t==='li_nc')C(5,0,1.5,'b')}
  else if(t==='li_n'){L(0,0,2.6,0);d.R(X(2.6),Y(-2.9),5.8*s,5.8*s,'w',.4*Math.max(.7,s));L(3.3,-2.2,7.7,2.2,.3);L(3.3,2.2,7.7,-2.2,.3);C(5.5,0,1.5,'b')}
@@ -598,12 +668,17 @@ function sym(d,t,x,y,s,txt,aantal){
  else if(t==='li_tl'){L(0,0,2,0);L(2,-1.3,2,1.3,.35);L(2,0,10,0,.4);L(10,-1.3,10,1.3,.35)}
  else if(t==='dk'){L(0,0,2,0);C(4.6,0,2.6);C(4.6,0,1,'n')}
  else if(t==='bm'){box();A(4.6,-1.1,1.3,-55,55,.25);A(5.9,-1.1,1.3,-55,55,.25);L(BX,.9,BX+BW,.9,.22);tx(cx,2.7,'IR',1.7)}
- else if(c==='sw'){L(0,0,2.9,0);C(4,0,1.1);
+ else if(c==='sw'&&!t.startsWith('dk_')&&t!=='sww2'){L(0,0,2.9,0);C(4,0,1.1);
   if(t==='sw1')lev(60,1);else if(t==='sw2')lev(60,2);
   else if(t==='sww'){lev(60,1);lev(240,1)}
   else if(t==='swd'){lev(60,1);lev(120,1,-1)}
   else if(t==='swk'){lev(60,1);lev(120,1,-1);lev(240,1);lev(300,1,-1)}
-  else if(t==='dim'){lev(60,1);L(4.7,-3.9,4.7,-2.2,.22);L(4.7,-2.2,7.6,-2.2,.22);L(7.6,-2.2,4.7,-3.9,.22)}}
+  else if(t==='dim'){lev(60,1);L(4.7,-3.9,4.7,-2.2,.22);L(4.7,-2.2,7.6,-2.2,.22);L(7.6,-2.2,4.7,-3.9,.22)}
+  else if(t==='sw_4p')lev(60,4);
+  else if(t==='sw_vk'){lev(60,1);L(3.3,-.7,4.7,.7,.2);L(3.3,.7,4.7,-.7,.2)}
+  else if(t==='sw_trek'){lev(60,1);L(6.8,-4.8,6.8,-2.6,.2);d.F(X(6.8),Y(-2.2),X(6.3),Y(-3.1),X(7.3),Y(-3.1))}
+  else if(t==='sw_rol'){lev(60,1);d.F(X(7.6),Y(-6.4),X(8.2),Y(-5.6),X(7),Y(-5.6));d.F(X(7.6),Y(-4.6),X(8.2),Y(-5.4),X(7),Y(-5.4))}
+  else if(t==='sw_t'){lev(60,1);tx(3.2,-3.6,'t',1.8)}}
  else if(t==='af'){L(0,0,2.5,0);C(5.1,0,2.6);C(5.1,0,1.3,'b')}
  else if(t==='ls'||t==='sub'){L(0,0,3,0);d.R(X(3),Y(-1.7),2.4*s,3.4*s,'w',.3*Math.max(.7,s));L(5.4,-1.7,8.6,-3.6,.3);L(8.6,-3.6,8.6,3.6,.3);L(8.6,3.6,5.4,1.7,.3);if(t==='sub')tx(7,-4.6,'SUB',1.7,1)}
  else if(t==='ls_p'){L(0,0,2.4,0);C(6,0,3.6);d.R(X(4.2),Y(-1),1.4*s,2*s,'w',.25);L(5.6,-1,7.4,-2.2,.25);L(7.4,-2.2,7.4,2.2,.25);L(7.4,2.2,5.6,1,.25)}
@@ -622,6 +697,63 @@ function sym(d,t,x,y,s,txt,aantal){
  else if(t==='t_bel'){L(0,0,3,0);L(3,-2.6,3,2.6,.32);A(3,0,2.6,-90,90,.32)}
  else if(t==='t_verw'){L(0,0,BX,0);d.R(X(BX),Y(-3),8.4*s,6*s,'w',.3*Math.max(.7,s));for(let q=BX+.9;q<BX+8.2;q+=.9)L(q,-3,q,3,.18)}
  else if(t==='t_pv'){L(0,0,BX,0);d.R(X(BX),Y(-3),8.4*s,6*s,'w',.3*Math.max(.7,s));L(BX,3,BX+8.4,-3,.22);wave(BX+1,BX+3.6,-1.3,.6);L(BX+5,1.2,BX+7.6,1.2,.22);L(BX+5,2,BX+7.6,2,.22)}
+ /* ---- 2026-12-04: Trikker-symbolen ---- */
+ else if(t==='kb'){L(0,0,12,0,.35);tx(6,-1.1,String(txt||'kabel').slice(0,14),1.9)}
+ else if(t==='sc_com'){L(0,0,3,0);L(3,-2.6,3,2.6,.35);L(3,-2.6,4.6,-2.6,.35);L(3,2.6,4.6,2.6,.35);if(txt)tx(6.6,3.9,String(txt).slice(0,8),1.6)}
+ else if(t==='sww2'){L(0,0,2.9,0);C(4,0,1.1);lev(60,1);lev(240,1);A(2.6,0,1.3,90,270,.25);A(5.4,0,1.3,-90,90,.25);L(2.6,-1.3,5.4,-1.3,.25);L(2.6,1.3,5.4,1.3,.25)}
+ else if(t==='dk_vk'||t==='dk_rol'||t==='dk_dim'){L(0,0,2,0);C(4.6,0,2.6);
+  if(t==='dk_vk'){C(4.6,0,1,'n');L(3.9,-.7,5.3,.7,.2);L(3.9,.7,5.3,-.7,.2)}else C(4.6,0,1,'n');
+  if(t==='dk_rol'){d.F(X(6.6),Y(-4.4),X(7.4),Y(-3.4),X(5.8),Y(-3.4));d.F(X(6.6),Y(-2.4),X(7.4),Y(-3.2),X(5.8),Y(-3.2))}
+  if(t==='dk_dim'){L(2.6,-3.6,5,-2.7,.22);L(5,-2.7,5,-4.4,.22);L(5,-4.4,2.6,-3.6,.22)}}
+ else if(c==='rel'){L(0,0,3,0);d.R(X(3),Y(-2.2),8*s,4.4*s,'w',.3*Math.max(.7,s));
+  if(t==='rl_rel')L(3,2.2,11,-2.2,.25);
+  else if(t==='rl_imp'){L(4.4,1.2,4.4,-1.2,.25);L(4.4,-1.2,6.2,-1.2,.25);L(6.2,-1.2,6.2,1.2,.25);L(7.8,1.2,7.8,-1.2,.25);L(7.8,-1.2,9.6,-1.2,.25);L(9.6,-1.2,9.6,1.2,.25)}
+  else if(t==='rl_min')tx(7,.8,'t',2.4,1);
+  else if(t==='rl_tijd'){C(5.4,0,1.4,'n');L(5.4,0,5.4,-1,.2);L(5.4,0,6.1,0,.2);wave(7.4,10.2,0,.6)}
+  else if(t==='rl_th'){C(7,0,1.5,'n');L(5.5,0,8.5,0,.25)}
+  else if(t==='rl_dim'){L(5,1.2,9,1.2,.25);L(9,1.2,9,-1.2,.25);L(9,-1.2,5,1.2,.25)}
+  else if(t==='rl_sch'){C(7,0,.9,'n');for(let a=0;a<360;a+=45){const q=a*Math.PI/180;L(7+1.3*Math.cos(q),-1.3*Math.sin(q),7+1.9*Math.cos(q),-1.9*Math.sin(q),.2)}}
+  else if(t==='kiezer'){C(5.6,.4,.8,'n');C(8.4,.4,.8,'n');L(5,-.9,9,-.9,.25)}}
+ else if(t==='li_led'||t==='li_strip'){L(0,0,2,0);const n=t==='li_strip'?3:1;for(let i=0;i<n;i++){const o=2+i*3.4;d.F(X(o),Y(-1.4),X(o),Y(1.4),X(o+2.4),Y(0));L(o+2.4,-1.4,o+2.4,1.4,.3);if(i<n-1)L(o+2.4,0,o+3.4,0)}
+  const ax=2+3.4*(n-1)+1.2;L(ax,-1.8,ax+1.2,-3.2,.2);L(ax+.9,-1.8,ax+2.1,-3.2,.2)}
+ else if(t==='li_sig'){L(0,0,2.4,0);C(5,0,2.6);L(3.2,-1.8,6.8,1.8,.25);L(3.2,1.8,6.8,-1.8,.25)}
+ else if(t==='li_ir'||t==='li_sch'){L(0,0,5,0);L(2.8,-2.2,7.2,2.2,.3);L(2.8,2.2,7.2,-2.2,.3);
+  if(t==='li_ir'){L(7.6,2.6,9.6,1.6,.22);L(7.6,2.6,9.6,3.6,.22);L(9.6,1.6,9.6,3.6,.22);tx(9.4,5.6,'IR',1.4)}else{L(7.2,-2.2,8.4,-3.6,.3)}}
+ else if(t==='li_vsa'){L(0,0,3,0);d.R(X(3),Y(-1.8),7*s,3.6*s,'w',.3);d.R(X(4.6),Y(-.8),3.8*s,1.6*s,'w',.22)}
+ else if(t==='t_pomp'){L(0,0,3.6,0);C(6.2,0,2.6);d.F(X(5),Y(-1.8),X(5),Y(1.8),X(8.6),Y(0))}
+ else if(t==='t_ventiel'){L(0,0,3,0);L(3,-2,9,2,.3);L(3,2,9,-2,.3);L(3,-2,3,2,.3);L(9,-2,9,2,.3);L(6,0,6,-2.6,.25);C(6,-3.8,1.2);tx(6,-3.3,'M',1.4,1)}
+ else if(t==='t_acc'){L(0,0,BX,0);d.R(X(BX),Y(-3),8.4*s,6*s,'w',.3);for(let q=BX+.9;q<BX+8.2;q+=.9)L(q,-3,q,3,.18);L(BX,-1.6,BX+8.4,-1.6,.3)}
+ else if(t==='t_ketel'||t==='t_wp'||t==='t_airco'){L(0,0,BX,0);d.R(X(BX),Y(-3.3),6.6*s,6.6*s,'w',.3);
+  if(t==='t_ketel'){d.F(X(cx-1),Y(2.3),X(cx+1),Y(2.3),X(cx),Y(.6))}
+  else if(t==='t_wp'){L(BX+.8,-2.4,BX+2.2,1.4,.22);L(BX+2.2,1.4,cx,-1,.22);L(cx,-1,BX+4.4,1.4,.22);L(BX+4.4,1.4,BX+5.8,-2.4,.22);tx(cx+1.8,2.6,'+/-',1.3)}
+  else tx(cx,1.1,'−',3,1)}
+ else if(c==='bev'){
+  if(t==='g_sir'||t==='g_zoem'){L(0,0,3,0);if(t==='g_sir'){L(3,-2.2,3,2.2,.32);L(3,-2.2,7,0,.32);L(7,0,3,2.2,.32)}else{L(5.4,-2.4,5.4,2.4,.32);A(5.4,0,2.4,90,270,.32)}}
+  else if(t==='bc_mag'){L(0,0,3,0);d.R(X(3),Y(-1.6),3.2*s,3.2*s,'#000',0)}
+  else if(t==='bc_tril'){L(0,0,6,0);L(6,-1.5,6,1.5,.3);C(6,-2.4,.9)}
+  else if(t==='cam'){L(0,0,3,0);d.R(X(3),Y(-1.4),5.6*s,2.8*s,'w',.3);L(8.6,-.8,9.8,-1.6,.25);L(9.8,-1.6,9.8,1.6,.25);L(9.8,1.6,8.6,.8,.25)}
+  else if(t==='slot'){L(0,0,3,0);L(3,-2.2,9.4,-2.2,.3);L(9.4,-2.2,8,2.2,.3);L(8,2.2,3,2.2,.3);L(3,2.2,3,-2.2,.3);A(5.4,.6,1,0,180,.22);A(7.4,.6,1,0,180,.22)}
+  else if(t==='codeslot'){L(0,0,3,0);d.R(X(3),Y(-2.6),5.2*s,5.2*s,'w',.3);for(const q of[1.3,2.6,3.9]){L(3+q,-2.6,3+q,2.6,.18);L(3,-2.6+q,8.2,-2.6+q,.18)}}
+  else{L(0,0,3,0);d.R(X(3),Y(-2.6),5.2*s,5.2*s,'w',.3);const m=5.6;
+   if(t==='bd_rook'){L(m-.4,-1.8,m+.6,-.6,.25);L(m+.6,-.6,m-.6,.6,.25);L(m-.6,.6,m+.4,1.8,.25)}
+   else if(t==='bd_warm'){L(m-1,-1.8,m-1,1.8,.25);L(m+1.2,-1.8,m-1,0,.25);L(m-1,0,m+1.2,1.8,.25)}
+   else if(t==='bd_gas'){L(m,-1.8,m+1.8,1.5,.25);L(m+1.8,1.5,m-1.8,1.5,.25);L(m-1.8,1.5,m,-1.8,.25)}
+   else{d.R(X(m-1),Y(-1.6),2*s,2.2*s,'w',.22);L(m,-1.6,m,.6,.2);L(m,.6,m,1.8,.25)}}}
+ else if(c==='com'&&t!=='sc_com'){
+  if(t==='luid'){L(0,0,3,0);d.R(X(3),Y(-1.7),2.4*s,3.4*s,'w',.3);L(5.4,-1.7,8.6,-3.6,.3);L(8.6,-3.6,8.6,3.6,.3);L(8.6,3.6,5.4,1.7,.3)}
+  else if(t==='micro'){L(0,0,3.4,0);L(3.4,-2.2,3.4,2.2,.4);A(3.4,0,2.2,-90,90,.3)}
+  else if(t==='intercom'){L(0,0,3,0);d.R(X(3),Y(-2.2),5*s,4.4*s,'w',.3);d.R(X(4.2),Y(-1.2),1.6*s,2.4*s,'w',.2);L(6.4,0,9.4,0,.25);d.F(X(9.4),Y(-.8),X(9.4),Y(.8),X(10.4),Y(0))}
+  else if(t==='monitor'||t==='touch'){L(0,0,3,0);d.R(X(3),Y(-2.6),7.4*s,5.2*s,'w',.3);if(t==='monitor'){d.R(X(3.8),Y(-1.9),5.8*s,2.8*s,'w',.2);for(const q of[4.8,6.7,8.6])C(q,1.7,.35)}else tx(6.7,.8,'TS',1.9,1)}
+  else if(t==='dom_mod'){L(0,0,3,0);d.R(X(3),Y(-2.4),8*s,4.8*s,'w',.3);tx(7,.7,String(txt||'MOD').slice(0,5),1.8,1)}
+  else{L(0,0,3,0);d.R(X(3),Y(-3.4),5.4*s,6.8*s,'w',.3);L(3,-2.2,8.4,-2.2,.22);C(5.7,.6,1.6);C(5.7,.6,.5,'n')}}
+ else if(t==='klem'){L(0,0,3.4,0);C(4.4,0,1);L(3.6,.8,5.2,-.8,.25);if(txt)tx(4.4,3.4,String(txt).slice(0,8),1.6)}
+ else if(t==='aard'){L(0,0,4,0);L(4,-2.4,4,2.4,.35);L(5,-1.6,5,1.6,.3);L(6,-.8,6,.8,.3)}
+ else if(t==='smelt'){L(0,0,2.4,0);d.R(X(2.4),Y(-1.2),6.6*s,2.4*s,'w',.3);L(2.4,0,9,0,.25);if(txt)tx(5.7,3.4,String(txt).slice(0,8),1.6)}
+ else if(t==='ovsp'){L(0,0,4,0);d.R(X(4),Y(-2.8),2.2*s,5.6*s,'w',.3);L(5.1,1.8,5.1,-1.8,.22);d.F(X(5.1),Y(-2.2),X(4.6),Y(-1.2),X(5.6),Y(-1.2))}
+ else if(t==='teller'){L(0,0,3,0);d.R(X(3),Y(-2.4),7*s,4.8*s,'w',.3);L(3,-1,10,-1,.2);tx(6.5,1.6,String(txt||'kWh').slice(0,4),1.7)}
+ else if(t==='batt'){L(0,0,3.6,0);L(3.6,-2,3.6,2,.35);L(4.6,-1,4.6,1,.5);L(5.8,-2,5.8,2,.35);L(6.8,-1,6.8,1,.5)}
+ else if(t==='zon'){L(0,0,3,0);L(3,2,5,-2,.3);L(5,-2,11,-2,.3);L(11,-2,9,2,.3);L(9,2,3,2,.3);L(5,0,10,0,.18);L(7,-2,6,2,.18);L(9,-2,8,2,.18)}
+ else if(t==='stekker'){L(0,0,4,0);A(6.4,0,2.4,-90,90,.32);L(6.4,-1,8.8,-1,.25);L(6.4,1,8.8,1,.25)}
  else{box();
   if(t==='t_was'){C(cx,0,2.1,'n');C(cx,0,.7,'b')}
   else if(t==='t_droog'){C(cx-1.15,-1.1,1.15,'n');C(cx+1.15,-1.1,1.15,'n');C(cx,1.6,.75,'b')}
@@ -630,6 +762,7 @@ function sym(d,t,x,y,s,txt,aantal){
   else if(t==='t_oven'){L(BX,-1.8,BX+BW,-1.8);C(cx,1.1,.75,'b')}
   else if(t==='t_micro'){for(const q of[-1.9,0,1.9])wave(cx-1.9,cx+1.9,q)}
   else if(t==='t_koel')star(cx,0,1.4);
+  else if(t==='t_stoom'){for(const q of[-1.6,0,1.6])A(cx,2.6+q*.2,2.6-q*.15+q,30,150,.22)}
   else if(t==='t_vries'){star(cx-1.9,0,.85);star(cx,0,.85);star(cx+1.9,0,.85)}
   else if(t==='t_vent'){C(cx-1.3,0,1.3,'n');C(cx+1.3,0,1.3,'n')}
   else if(t==='t_ev')tx(cx,.9,'EV',2.4,1);
@@ -652,6 +785,7 @@ function column(d,x,yb,k,code){
  let ytop=yb-22;
  k.punten.forEach((p,i)=>{const yc=yp0-RH*(i+.5);ytop=yc;const isSc=(TYPES[p.type]||{}).c==='sc';
   d.T(x-1.5,yc+.9*s,i+1,{z:2.5*s,a:'e'});
+  if(isKb(p)){d.L(x-1.3,yc+.9,x+1.3,yc-.9,.35);d.L(x-1.3,yc+1.9,x+1.3,yc+.1,.35);d.T(x+1.6,yc+.8*s,String(p.tekst||'').slice(0,18),{z:2.2*s,b:1});d.H(x-7,yc-RH/2,CW-2,RH,'p:'+p.id);return}
   sym(d,p.type,x,yc,s,p.tekst,p.aantal);
   const t=[(p.aantal>1&&!(isSc&&p.aantal<=5))?'x'+p.aantal:'',p.hw?'h':'',p.tekst||''].filter(Boolean).join(' '),tt=t.length>19?t.slice(0,18)+'.':t;
   if(p.type==='swk')d.T(x+9.6*s,yc+.8*s,tt.slice(0,11),{z:2.1*s});else if(p.type==='sww')d.T(x+5.8*s,yc+RH*.47,tt.slice(0,15),{z:2.1*s});
@@ -754,7 +888,7 @@ const nrCodes=(items,pre)=>{const c={};let h=0;(items||[]).forEach(z=>{const o=p
 /* één lijst per laag: groepen (letters links) met componenten (te plaatsen symbolen) */
 function laagGroepen(laag,st){st=st||S;
  if(laag==='elektro'){const cd=codes(st),out=[];st.borden.forEach(b=>b.groepen.forEach(g=>g.kringen.forEach(k=>out.push({id:k.id,code:cd.k[k.id],naam:k.naam,kop:(st.borden.length>1?b.naam+' - ':'')+(g.sub?'Diff ':'Hoofd ')+(cd.g[g.id]||''),k,
-  comps:k.punten.map((p,i)=>({id:p.id,type:p.type,tekst:p.tekst,aantal:p.aantal,hw:p.hw,label:cd.k[k.id]+(i+1)}))}))));return out}
+  comps:k.punten.map((p,i)=>isKb(p)?null:({id:p.id,type:p.type,tekst:p.tekst,aantal:p.aantal,hw:p.hw,label:cd.k[k.id]+(i+1)})).filter(Boolean)}))));return out}
  const d=st===S?dosData():null;if(!d)return[];const out=[];
  if(laag==='muziek'){const items=((d.muziek&&d.muziek.items)||[]).filter(z=>!z.leeg),c=nrCodes((d.muziek&&d.muziek.items)||[],'M'),mp=st.muziekPunten||{};
   items.forEach(z=>out.push({id:'mz:'+z.id,ref:z.id,code:c[z.id],naam:[z.naam,z.kamer].filter(Boolean).join(' - '),kop:'Muziekzones',nieuw:'muziek',
@@ -880,7 +1014,7 @@ function materials(st){const m=new Map(),add=(k,n=1)=>m.set(k,(m.get(k)||0)+n);
   b.groepen.forEach(g=>{if(g.sub)add(`Differentieelschakelaar ${g.polen} ${g.A}A Δ${g.mA}mA type ${g.type}`);
    g.kringen.forEach(k=>{add(`Automaat ${k.polen} ${k.curve}${k.A}A ${k.kA||''}kA`);
     const kab=`Kabel ${k.kabelType} ${k.kabel}`;if(+k.lengte>0)add(kab+' (meter)',+k.lengte);else add(kab+' (kringen zonder lengte)');
-    k.punten.forEach(p=>add((TYPES[p.type]||TYPES.t_gen).l+(p.hw?' halfwaterdicht':''),Math.max(1,+p.aantal||1)))})})});
+    k.punten.forEach(p=>isKb(p)?add(`Kabel ${p.tekst} (aftakking)`):add((TYPES[p.type]||TYPES.t_gen).l+(p.hw?' halfwaterdicht':''),Math.max(1,+p.aantal||1)))})})});
  return[...m].sort((a,b)=>a[0].localeCompare(b[0],'nl'))}
 function checks(st){const w=[],cd=codes(st),add=(lvl,msg,kid)=>w.push({lvl,msg,kid}),geplaatst=new Set(st.plannen.flatMap(p=>p.items.map(i=>i.pid)));
  st.borden.forEach(b=>{const bn=st.borden.length>1?b.naam+' - ':'';
@@ -896,7 +1030,7 @@ function checks(st){const w=[],cd=codes(st),add=(lvl,msg,kid)=>w.push({lvl,msg,k
    if(!res&&!k.kabel)add('i',`${c}: kabel niet ingevuld.`,k.id);
    if(!res&&k.kabelBron==='standaard')add('i',`${c}: kabel ${k.kabel} automatisch gekozen volgens AREI bij ${k.A}A (niet ingevuld in CaDos of CaCalc).`,k.id);
    if(!res&&!k.punten.length)add('i',`${c}: nog geen aftakpunten.`,k.id);
-   const np=k.punten.filter(p=>!geplaatst.has(p.id)).length;if(np&&geplaatst.size)add('i',`${c}: ${np} punt(en) nog niet op een situatieplan geplaatst.`,k.id);
+   const np=k.punten.filter(p=>!isKb(p)&&!geplaatst.has(p.id)).length;if(np&&geplaatst.size)add('i',`${c}: ${np} punt(en) nog niet op een situatieplan geplaatst.`,k.id);
    if(sc>8)add('w',`${c}: ${sc} contactdozen op één kring (maximaal 8 enkelvoudige of meervoudige).`,k.id);
    else if(sc&&li&&sc+li>8)add('w',`${c}: gemengde kring met ${sc+li} punten (stopcontacten + lichtpunten, maximaal 8).`,k.id);
    if(mm&&mm<areiMin(k.A))add('w',`${c}: ${mmTxt(mm)} mm² te dun voor een automaat van ${k.A}A (AREI: minstens ${mmTxt(areiMin(k.A))} mm²).`,k.id);
@@ -914,7 +1048,7 @@ function fld(label,path,q={}){let v=get(path);if(v==null)v='';
  if(q.opts){const opts=q.opts.map(x=>Array.isArray(x)?x:[x,x]);if(v!==''&&!opts.some(o=>String(o[0])===String(v)))opts.push([v,v]);
   return`<label class="f ${q.c||''}"><span>${label}</span><select data-b="${path}"${q.n?' data-n':''}>${opts.map(o=>`<option value="${esc(o[0])}"${String(o[0])===String(v)?' selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`}
  return`<label class="f ${q.c||''}"><span>${label}</span><input ${q.n?'type="number" step="any" inputmode="decimal" data-n':''} data-b="${path}" value="${esc(v)}"${q.ph?` placeholder="${esc(q.ph)}"`:''}${q.list?` list="${q.list}"`:''}></label>`}
-const typeOpts=(v,pre='')=>{const gs={};Object.entries(TYPES).forEach(([k,t])=>(gs[t.g]=gs[t.g]||[]).push(`<option value="${pre}${k}"${pre+k===v?' selected':''}>${t.l}</option>`));return Object.entries(gs).map(([g,o])=>`<optgroup label="${g}">${o.join('')}</optgroup>`).join('')};
+const typeOpts=(v,pre='')=>{const gs={};Object.entries(TYPES).filter(([k])=>!(pre&&k==='kb')).forEach(([k,t])=>(gs[t.g]=gs[t.g]||[]).push(`<option value="${pre}${k}"${pre+k===v?' selected':''}>${t.l}</option>`));return Object.entries(gs).map(([g,o])=>`<optgroup label="${g}">${o.join('')}</optgroup>`).join('')};
 const kSum=(k,code)=>`<b class="lb">${code}</b><span class="kn">${esc(k.naam||'(naamloos)')}</span><small>${k.bron?'CaDos':'CaDraw'}${k.calc?' + CaCalc':''} &middot; ${esc(k.polen)} ${esc(k.curve)}${esc(k.A)}A &middot; ${esc(k.kabel||'kabel?')} &middot; ${k.punten.length} pt</small>`;
 const bordTabs=()=>S.borden.length>1?`<div class="row" style="margin:0 0 8px">${S.borden.map((b,i)=>`<button class="sm ${i===bi?'on2':''}" data-a="bord" data-i="${i}">${esc(b.naam)}</button>`).join('')}</div>`:'';
 
@@ -936,8 +1070,8 @@ function vKring(){const cd=codes(S),b=B(),bp=`borden.${bi}`,w=checks(S);
   g.kringen.forEach((k,ki)=>{const kp=`${p}.kringen.${ki}`,dd=`data-g="${gi}" data-k="${ki}"`;
    h+=`<details class="k" data-id="${k.id}"${open.has(k.id)?' open':''}><summary>${kSum(k,cd.k[k.id])}</summary><div class="in">
    <div class="grid">${fld('Naam',kp+'.naam',{c:'w2'})}${fld('Polen',kp+'.polen',{opts:POL})}${fld('Curve',kp+'.curve',{opts:['B','C','D']})}${fld('Stroom (A)',kp+'.A',{n:1,opts:AMP})}${fld('Kortsluit (kA)',kp+'.kA',{n:1,opts:[3,4.5,6,10]})}${fld('Kabeltype',kp+'.kabelType',{opts:['XVB','EXVB','XGB','VOB','VVB','EXAVB','SVV']})}${fld('Geleiders',kp+'.kabel',{ph:'3G2,5'})}${fld('Lengte (m)',kp+'.lengte',{n:1})}</div>
-   ${k.punten.map((pt,pi)=>{const pp=`${kp}.punten.${pi}`;return`<div class="pt"><span class="no">${pi+1}</span><select data-b="${pp}.type">${typeOpts(pt.type)}</select><input type="number" min="1" data-n data-b="${pp}.aantal" value="${esc(pt.aantal)}" title="Aantal in één punt"><input class="tx" data-b="${pp}.tekst" value="${esc(pt.tekst)}" placeholder="kamer / info" list="kamers"><label class="hw" title="halfwaterdicht"><input type="checkbox" data-c="${pp}.hw"${pt.hw?' checked':''}>h</label><button class="sm" data-a="upP" ${dd} data-p="${pi}" title="omhoog">↑</button><button class="sm danger" data-a="delP" ${dd} data-p="${pi}" title="verwijderen">✕</button></div>`}).join('')}
-   <div class="row"><button class="sm" data-a="addP" data-t="sc_ak" ${dd}>+ stopcontact</button><button class="sm" data-a="addP" data-t="li" ${dd}>+ lichtpunt</button><button class="sm" data-a="addP" data-t="sw1" ${dd}>+ schakelaar</button><button class="sm" data-a="addP" data-t="t_gen" ${dd}>+ toestel</button>
+   ${k.punten.map((pt,pi)=>{const pp=`${kp}.punten.${pi}`;return`<div class="pt"><span class="no">${pi+1}</span><select data-b="${pp}.type">${typeOpts(pt.type)}</select><input type="number" min="1" data-n data-b="${pp}.aantal" value="${esc(pt.aantal)}" title="Aantal in één punt"><input class="tx" data-b="${pp}.tekst" value="${esc(pt.tekst)}" placeholder="${pt.type==='kb'?'kabel, bv. XVB 3G1,5':'kamer / info'}"${pt.type==='kb'?'':' list="kamers"'}><label class="hw" title="halfwaterdicht"><input type="checkbox" data-c="${pp}.hw"${pt.hw?' checked':''}>h</label><button class="sm" data-a="upP" ${dd} data-p="${pi}" title="omhoog">↑</button><button class="sm danger" data-a="delP" ${dd} data-p="${pi}" title="verwijderen">✕</button></div>`}).join('')}
+   <div class="row"><button class="sm" data-a="addP" data-t="sc_ak" ${dd}>+ stopcontact</button><button class="sm" data-a="addP" data-t="li" ${dd}>+ lichtpunt</button><button class="sm" data-a="addP" data-t="sw1" ${dd}>+ schakelaar</button><button class="sm" data-a="addP" data-t="t_gen" ${dd}>+ toestel</button><button class="sm" data-a="addP" data-t="kb" ${dd} title="Vanaf hier loopt een andere kabel (bv. XVB 3G1,5 naar de lichtpunten)">+ kabel</button>
    <span style="flex:1"></span><button class="sm" data-a="upK" ${dd}>↑</button><button class="sm" data-a="dnK" ${dd}>↓</button><button class="sm" data-a="dupK" ${dd}>Dupliceer</button><button class="sm" data-a="saveAsPre" data-kid="${k.id}">★ Voorgevormd</button><button class="sm danger" data-a="delK" ${dd}>Verwijder kring</button></div></div></details>`});
   h+=`<div class="row"><button class="pri sm" data-a="addK" data-g="${gi}">+ kring</button>${g.sub&&!g.bron?`<span style="flex:1"></span><button class="sm danger" data-a="delG" data-g="${gi}">Verwijder differentieel</button>`:''}</div></div>`});
  return h+`<button data-a="addG">+ differentieel</button>`}
@@ -952,7 +1086,7 @@ function symIcon(t){const d=mk();
   ss.forEach((x,i)=>sym(d,x,13+i*9.5,0,.8,'',1));if(ss.length>1)d.L(13,0,13+9.5*(ss.length-1),0,.3);
   return`<svg viewBox="-1 -5.5 ${ss.length>2?43:34} 11" style="width:${ss.length>2?82:64}px">${opsSVG(d.o)}</svg>`}
  if(TYPES[t]||LTYPES[t])sym(d,t,0,0,1,'',1);else breakerV(d,6,5.5);return`<svg viewBox="-1 -6.2 16 12.4">${opsSVG(d.o)}</svg>`}
-const CATS=[['Voorgevormde kringen','pre:0'],['Bord','kring'],['Stopcontacten','sc_ak'],['Schakelaars','sw1'],['Verlichting','li'],['Toestellen','t_kook'],['Overige','af'],['Laatst gebruikt','★']];
+const CATS=[['Voorgevormde kringen','pre:0'],['Bord','kring'],['Leiding','kb'],['Stopcontacten','sc_ak'],['Schakelaars','sw1'],['Verlichting','li'],['Toestellen','t_kook'],['Verwarming','t_verw'],['Beveiliging','bd_rook'],['Communicatie','luid'],['Overige','af'],['Laatst gebruikt','★']];
 function libAll(){return[...CFG.presets.map((x,i)=>['pre:'+i,`${x.naam} · ${x.polen} ${x.curve}${x.A}A · ${x.kabelType} ${x.kabel}${(x.punten||[]).length>2?` · ${x.punten.length} symbolen`:''}`,'Voorgevormde kringen']),['kring','Lege kring (automaat + leiding)','Bord'],['diff','Differentieel','Bord'],...Object.entries(TYPES).map(([k,t])=>[k,t.l,t.g])]}
 function libHtml(){const q=norm(E.q),all=libAll(),btn=e=>{const[n,...r]=String(e[1]).split(' · ');return`<button class="sy${E.sym===e[0]?' on':''}" data-sym="${e[0]}" title="${esc(e[1])}">${symIcon(e[0])}<span>${esc(n)}${r.length?`<small>${esc(r.join(' · '))}</small>`:''}</span></button>`};
  if(q)return all.filter(e=>norm(e[1]).includes(q)).map(btn).join('')||'<p class="note" style="padding:8px">Geen symbool gevonden.</p>';
@@ -965,9 +1099,9 @@ function vSide(){const cd=codes(S),L=locate(E.sel);if(E.sel&&!L)E.sel=null;
  if(L){const bp=`borden.${L.bx}`,gp=`${bp}.groepen.${L.gi}`,kp=`${gp}.kringen.${L.ki}`,dd=`data-g="${L.gi}" data-k="${L.ki}"`;
   if(L.t==='p'){const pp=`${kp}.punten.${L.pi}`;
    h+=`<h2 style="font-size:14px;margin:12px 0 8px"><span class="lb">${cd.k[L.k.id]}${L.pi+1}</span> Eigenschappen symbool</h2><div class="grid">
-   <label class="f w2"><span>Symbool</span><select data-b="${pp}.type">${typeOpts(L.p.type)}</select></label>${fld('Aantal',pp+'.aantal',{n:1})}
-   <label class="f"><span>Halfwaterdicht</span><select data-b="${pp}.hw" data-bool><option value="">Nee</option><option value="1"${L.p.hw?' selected':''}>Ja</option></select></label>${fld('Tekst / kamer',pp+'.tekst',{c:'w2',list:'kamers'})}</div>
-   <div class="row"><button class="sm" data-a="upP" ${dd} data-p="${L.pi}" title="Vroeger in de kring">↓ lager</button><button class="sm" data-a="dnP" ${dd} data-p="${L.pi}" title="Verder in de kring">↑ hoger</button><button class="sm" data-a="dupP" ${dd} data-p="${L.pi}">Kopiëren</button><button class="sm danger" data-a="delP" ${dd} data-p="${L.pi}">Wissen</button></div>`}
+   <label class="f w2"><span>Symbool</span><select data-b="${pp}.type">${typeOpts(L.p.type)}</select></label>${isKb(L.p)?`${fld('Kabel (type + geleiders)',pp+'.tekst',{c:'w2',ph:'XVB 3G1,5'})}${fld('Plaatsing',pp+'.plaats',{opts:['','InWand','OpWand','Luchtleiding','Ondergronds']})}<label class="f"><span>In een buis</span><select data-b="${pp}.buis" data-bool><option value="">Nee</option><option value="1"${L.p.buis?' selected':''}>Ja</option></select></label></div><p class="note">Alle symbolen ná deze kabel hangen in het schema en in de Trikker-export aan deze kabel.</p>`:`${fld('Aantal',pp+'.aantal',{n:1})}
+   <label class="f"><span>Halfwaterdicht</span><select data-b="${pp}.hw" data-bool><option value="">Nee</option><option value="1"${L.p.hw?' selected':''}>Ja</option></select></label>${fld('Tekst / kamer',pp+'.tekst',{c:'w2',list:'kamers'})}</div>`}
+   <div class="row"><button class="sm" data-a="upP" ${dd} data-p="${L.pi}" title="Vroeger in de kring">↓ lager</button><button class="sm" data-a="dnP" ${dd} data-p="${L.pi}" title="Verder in de kring">↑ hoger</button><button class="sm" data-a="dupP" ${dd} data-p="${L.pi}">Kopiëren</button><button class="sm" data-a="kbNa" ${dd} data-p="${L.pi}" title="Vanaf hier loopt een andere kabel">+ kabel hierna</button><button class="sm danger" data-a="delP" ${dd} data-p="${L.pi}">Wissen</button></div>`}
   else if(L.t==='k'){h+=`<h2 style="font-size:14px;margin:12px 0 8px"><span class="lb">${cd.k[L.k.id]}</span> Eigenschappen kring</h2><div class="grid">${fld('Benaming',kp+'.naam',{c:'w2'})}${fld('Polen',kp+'.polen',{opts:POL})}${fld('Curve',kp+'.curve',{opts:['B','C','D']})}${fld('Stroom (A)',kp+'.A',{n:1,opts:AMP})}${fld('Kortsluit (kA)',kp+'.kA',{n:1,opts:[3,4.5,6,10]})}${fld('Kabeltype',kp+'.kabelType',{opts:['XVB','EXVB','XGB','VOB','VVB','EXAVB','SVV']})}${fld('Geleiders',kp+'.kabel',{ph:'3G2,5'})}${fld('Lengte (m)',kp+'.lengte',{n:1})}${L.b.kastId?'':fld('Vaste letter',kp+'.vast',{ph:'automatisch'})}</div>
    <div class="row"><button class="sm" data-a="upK" ${dd}>← links</button><button class="sm" data-a="dnK" ${dd}>rechts →</button><button class="sm" data-a="dupK" ${dd}>Kopiëren</button><button class="sm danger" data-a="delK" ${dd}>Wissen</button></div><div class="row"><button class="sm" data-a="saveAsPre" data-kid="${L.k.id}">★ Bewaar als voorgevormde kring</button></div><p class="note">${L.k.bron?'Gekoppeld aan CaDos: wijzigingen, tussenvoegen, verplaatsen en wissen gebeuren ook in de zekeringkast; de letter volgt CaDos.':L.b.kastId?`Deze kring bestaat nog niet in de zekeringkast van CaDos.</p><div class="row"><button class="sm pri" data-a="naarCados" ${dd}>In CaDos aanmaken</button></div><p class="note">`:'Alleen in CaDraw (bord niet gekoppeld aan CaDos).'}</p>`}
   else if(L.t==='g'){h+=`<h2 style="font-size:14px;margin:12px 0 8px"><span class="lb">${cd.g[L.g.id]||'Δ'}</span> Eigenschappen differentieel</h2><div class="grid">${fld('Gevoeligheid (mA)',gp+'.mA',{n:1,opts:[10,30,100,300]})}${fld('Stroom (A)',gp+'.A',{n:1,opts:[25,40,63,80]})}${fld('Polen',gp+'.polen',{opts:POL})}${fld('Type',gp+'.type',{opts:['A','A-SI','B','F','AC']})}</div>${L.g.bron?'':`<div class="row"><button class="sm danger" data-a="delG" data-g="${L.gi}">Wissen</button></div>`}`}
@@ -1123,20 +1257,44 @@ function trikExport(st){
  const ch=(kids,ind)=>kids.length?['  '.repeat(ind)+'<Children>\r\n'+kids.join('')+'  '.repeat(ind)+'</Children>\r\n']:[];
  const kabel=(type,k)=>{const m=String(k||'').match(/(\d+)\s*[GgXx]\s*([\d.,]+)/);return{GeleiderType:type||undefined,GeleiderDoorsnede:m?m[2].replace('.',','):undefined,AantalGeleiders:m?m[1]:undefined}};
  const punt=(p,ind,kids)=>{const id=G();pidNode[p.id]=id;const hw=p.hw?'Ja':undefined,n=p.aantal||1,t=p.type,tx=p.tekst||undefined;let tag,a={Id:id};
-  if(TYPES[t]&&TYPES[t].c==='sc'){tag='Contactdoos';Object.assign(a,{Aantal:aant(n),Width:6+3*(Math.min(n,10)-1),Beschermingsgeleider:t==='sc'?'Nee':'Ja',Kinderbescherming:t==='sc_ak'?'Ja':'Nee',HalfWaterdicht:hw,Tekst:tx})}
-  else if(t.startsWith('li')){tag='Lichtpunt';Object.assign(a,{Aantal:num1(n),Type:t==='li_spot'?'Spot':t==='li_tl'?'TL':undefined,Wandverlichting:t==='li_w'?'Ja':undefined,NoodverlivhtingType:t==='li_n'?'Decentraal':t==='li_nc'?'Centraal':undefined,HalfWaterdicht:hw})}
-  else if(['sw1','sw2','sww','swd','swk','dim'].includes(t)){tag='Schakelaar';Object.assign(a,{Type:{sww:'Wissel',swd:'DubbeleAansteking',swk:'Kruis'}[t],AantalPolen:t==='sw2'?'Dubbelpolig':undefined,Dimmer:t==='dim'?'Ja':undefined,HalfWaterdicht:hw})}
-  else if(t==='dk'){tag='Drukknop';Object.assign(a,{Aantal:num1(n),HalfWaterdicht:hw})}
-  else if(t==='bm'){tag='Bewegingsdetector';Object.assign(a,{Aantal:num1(n)})}
-  else if({t_was:1,t_droog:1,t_vaat:1,t_kook:1,t_oven:1,t_micro:1,t_koel:1,t_vries:1,t_vent:1,t_ev:1}[t]){tag='Toestel';a.Type={t_was:'Wasmachine',t_droog:'Droogkast',t_vaat:'Vaatwasmachine',t_kook:'Kookfornuis',t_oven:'ElektrischeOven',t_micro:'Microgolfoven',t_koel:'Koelkast',t_vries:'Diepvriezer',t_vent:'Ventilator',t_ev:'LaadpuntAuto'}[t]}
-  else if(t==='t_boiler')tag='Boiler';else if(t==='t_verw')tag='Verwarmingstoestel';
-  else if(t==='t_motor'){tag='Motor';a.Tekst=tx}else if(t==='t_trafo'){tag='Transformator';a.Tekst=tx}
-  else if(t==='t_bel'){tag='Geluidsbron';a.Type='Bel'}else if(t==='t_pv')tag='Omvormer';
-  else if(t==='af')tag='Aftakkast';else if(t==='ap'){tag='Aansluitpunt';a.Tekst=tx}
-  else{tag='ToestelKlein';Object.assign(a,{Tekst:tx||(TYPES[t]||{}).l||t,Aantal:num1(n)})}
+  const T=(g,o)=>{tag=g;Object.assign(a,o||{})};
+  if(TYPES[t]&&TYPES[t].c==='sc'){T('Contactdoos',{Aantal:aant(n),Width:6+3*(Math.min(n,10)-1),Beschermingsgeleider:t==='sc'?'Nee':'Ja',Kinderbescherming:t==='sc_ak'?'Ja':'Nee',HalfWaterdicht:hw,Tekst:tx,
+   AantalFasen:t==='sc_3f'?'Drie':undefined,Nulgeleider:t==='sc_3f'?'Ja':undefined,IngebouwdeSchakelaar:t==='sc_sch'?'Dubbelpolig':undefined,IngebouwdeTransformator:t==='sc_tr'?'Ja':undefined,InBord:t==='sc_bord'?'Ja':undefined})}
+  else if(t==='sc_com')T('ContactdoosCommunicatie',{Tekst:tx,Aantal:num1(n)});
+  else if(t==='li_vsa')T('Voorschakelapparaat',{Aantal:num1(n)});
+  else if(t.startsWith('li')){T('Lichtpunt',{Aantal:num1(n),Type:{li_spot:'Spot',li_tl:'TL',li_led:'LED',li_strip:'LEDStrip',li_sig:'Signalisatielamp'}[t],Wandverlichting:t==='li_w'?'Ja':undefined,NoodverlivhtingType:t==='li_n'?'Decentraal':t==='li_nc'?'Centraal':undefined,
+   IngebouwdeSchakelaar:t==='li_sch'?'Ja':undefined,IngebouwdeSensor:t==='li_ir'?'Infrarood':undefined,HalfWaterdicht:hw})}
+  else if(['sw1','sw2','sww','swd','swk','dim','sww2','sw_4p','sw_vk','sw_trek','sw_rol','sw_t'].includes(t)){T('Schakelaar',{Type:{sww:'Wissel',swd:'DubbeleAansteking',swk:'Kruis',sww2:'DubbeleWissel'}[t],AantalPolen:t==='sw2'?'Dubbelpolig':t==='sw_4p'?'Vierpolig':undefined,Dimmer:t==='dim'?'Ja':undefined,
+   Verklikkerlamp:t==='sw_vk'?'Ja':undefined,Trekschakelaar:t==='sw_trek'?'Ja':undefined,Rolluikschakelaar:t==='sw_rol'?'Ja':undefined,VertraagdeOpening:t==='sw_t'?'Ja':undefined,HalfWaterdicht:hw})}
+  else if(t==='dk'||t.startsWith('dk_'))T('Drukknop',{Aantal:num1(n),HalfWaterdicht:hw,Verklikkerlamp:t==='dk_vk'?'Ja':undefined,Rolluikdrukknop:t==='dk_rol'?'Ja':undefined,Dimmer:t==='dk_dim'?'Ja':undefined});
+  else if(t==='bm')T('Bewegingsdetector',{Aantal:num1(n)});
+  else if(t==='rl_sch')T('AutomatischeSchakelaar',{Type:'Schemerschakelaar'});
+  else if(t.startsWith('rl_'))T('Relais',{Type:{rl_rel:'Relais',rl_imp:'Impulsschakelaar',rl_min:'Minuterie',rl_tijd:'Tijdschakelaar',rl_th:'Thermostaat',rl_dim:'Dimmer'}[t]});
+  else if(t==='kiezer')T('Kiezer',{Aantal:num1(n)});
+  else if({t_was:1,t_droog:1,t_vaat:1,t_kook:1,t_oven:1,t_micro:1,t_koel:1,t_vries:1,t_vent:1,t_ev:1,t_stoom:1}[t])T('Toestel',{Type:{t_was:'Wasmachine',t_droog:'Droogkast',t_vaat:'Vaatwasmachine',t_kook:'Kookfornuis',t_oven:'ElektrischeOven',t_micro:'Microgolfoven',t_koel:'Koelkast',t_vries:'Diepvriezer',t_vent:'Ventilator',t_ev:'LaadpuntAuto',t_stoom:'Stoomoven'}[t]});
+  else if(t==='t_boiler')T('Boiler');else if(t==='t_verw')T('Verwarmingstoestel');else if(t==='t_acc')T('Verwarmingstoestel',{Accumulatie:'Ja'});
+  else if(t==='t_ketel')T('Ketel');else if(t==='t_wp')T('Ketel',{Type:'Warmtewisselaar'});else if(t==='t_airco')T('ToestelKlein',{Tekst:tx||'Airco'});
+  else if(t==='t_motor')T('Motor',{Tekst:tx});else if(t==='t_trafo')T('Transformator',{Tekst:tx});
+  else if(t==='t_bel')T('Geluidsbron',{Type:'Bel'});else if(t==='g_sir')T('Geluidsbron',{Type:'Sirene'});else if(t==='g_zoem')T('Geluidsbron',{Type:'Zoemer'});
+  else if(t==='t_pv')T('Omvormer');else if(t==='t_pomp')T('Pomp',{Aantal:num1(n)});else if(t==='t_ventiel')T('Ventiel',{Aantal:num1(n)});
+  else if(t.startsWith('bd_'))T('Branddetector',{Type:{bd_rook:'Rookdetector',bd_warm:'Warmtedetector',bd_gas:'Gasdetector',bd_man:'Manueel'}[t],Aantal:num1(n)});
+  else if(t==='bc_mag')T('Beveiligingscontact',{Type:'Magneetcontact',Aantal:num1(n)});
+  else if(t==='bc_tril')T('Trillingsdetector',{Type:'Glasbreuk',Aantal:num1(n)});
+  else if(t==='cam')T('Camera',{Aantal:num1(n)});else if(t==='slot')T('Deurslot',{Aantal:num1(n)});else if(t==='codeslot')T('Slot',{Type:'Codeslot'});
+  else if(t==='intercom')T('Intercom',{Aantal:num1(n)});else if(t==='monitor')T('Monitor',{Aantal:num1(n)});else if(t==='touch')T('Touchscreen',{Aantal:num1(n)});
+  else if(t==='luid')T('Luidspreker',{Aantal:num1(n)});else if(t==='micro')T('Microfoon',{Aantal:num1(n)});
+  else if(t==='dom_mod')T('DomoticaModule',{NaamModule:tx});else if(t==='dom_st')T('DomoticaSturing',{Aantal:num1(n)});
+  else if(t==='klem')T('Aansluitklem',{Tekst:tx});else if(t==='aard')T('Aarding',{Tekst:tx});
+  else if(t==='smelt')T('Smeltveiligheid');else if(t==='ovsp')T('Overspanningsbeveiliging',{Tekst:tx});else if(t==='teller')T('Teller',{Tekst:tx||'kWh'});
+  else if(t==='batt')T('Batterij',{Aantal:num1(n)});else if(t==='zon')T('Zonnepaneel',{Aantal:num1(n)});else if(t==='stekker')T('Stekker');
+  else if(t==='af')T('Aftakkast');else if(t==='ap')T('Aansluitpunt',{Tekst:tx});
+  else T('ToestelKlein',{Tekst:tx||(TYPES[t]||{}).l||t,Aantal:num1(n)});
   return el(tag,a,ch(kids||[],ind+1),ind)};
- /* punten van een kring: lichtpunten na een schakelaar hangen onder die schakelaar (zoals in Trikker) */
+ /* punten van een kring: lichtpunten na een schakelaar hangen onder die schakelaar (zoals in Trikker);
+    een kabel-punt start een nieuwe Leiding waaronder de rest van de kring hangt */
+ const kabelVan=p=>{const m=String(p.tekst||'').match(/^\s*([A-Za-z-]*)\s*(.*)$/)||[];return Object.assign(kabel(m[1]||undefined,m[2]),{Plaatsing:p.plaats||undefined,InBuis:p.buis?'Ja':undefined})};
  const punten=(ps,ind)=>{const out=[];for(let i=0;i<ps.length;i++){const p=ps[i],c=(TYPES[p.type]||{}).c;
+   if(isKb(p)){pidNode[p.id]=G();out.push(el('Leiding',Object.assign({Id:pidNode[p.id]},kabelVan(p)),ch(punten(ps.slice(i+1),ind+2),ind+1),ind));break}
    if(c==='sw'&&p.type!=='bm'){const li=[];while(i+1<ps.length&&String(ps[i+1].type).startsWith('li'))li.push(ps[++i]);out.push(punt(p,ind,li.map(q=>punt(q,ind+2))))}
    else out.push(punt(p,ind))}return out};
  const fv=b=>voedingVan(b);
@@ -1355,7 +1513,7 @@ document.addEventListener('click',async e=>{
   if(id[0]==='i'){const L=locate('k:'+id.slice(2));if(L)await voegKringIn(L.b,L.g,L.ki,nieuweKring());return}
   const L=locate((id[0]==='p'?'k:':'g:')+id.slice(2));if(!L&&id[0]==='k'){const b=S.borden.find(b=>b.groepen.some(g=>g.id===id.slice(2)));if(b){const g=b.groepen.find(g=>g.id===id.slice(2));await voegKringIn(b,g,g.kringen.length,nieuweKring())}return}
   if(!L)return;bi=L.bx;
-  if(id[0]==='p')mut('',()=>{const last=L.k.punten[L.k.punten.length-1],p=newPunt(E.sym,{tekst:last?last.tekst:''});L.k.punten.push(p);E.sel='p:'+p.id;E.recent=[E.sym,...E.recent.filter(x=>x!==E.sym)].slice(0,8)});
+  if(id[0]==='p')mut('',()=>{const p=newPunt(E.sym,{tekst:laatsteTekst(L.k)});L.k.punten.push(p);E.sel='p:'+p.id;E.recent=[E.sym,...E.recent.filter(x=>x!==E.sym)].slice(0,8)});
   else await voegKringIn(L.b,L.g,L.g.kringen.length,nieuweKring());return}
  const ct=e.target.closest('[data-cat]');if(ct){E.cat=ct.dataset.cat;E.q='';const q=$('#libq');if(q)q.value='';$('#libl').innerHTML=libHtml();$('#libl').scrollTop=0;$('#libc').innerHTML=catsHtml();return}
  const sy=e.target.closest('[data-sym]');if(sy){E.sym=sy.dataset.sym;E.mode='teken';
@@ -1370,10 +1528,11 @@ document.addEventListener('click',async e=>{
  else if(a==='upK'&&ki>0)await verplaatsKring(locate('k:'+K.id),-1);
  else if(a==='dnK'&&ki<G.kringen.length-1)await verplaatsKring(locate('k:'+K.id),1);
  else if(a==='naarCados'){const L=locate('k:'+K.id);if(L){const k=L.k;L.g.kringen.splice(L.ki,1);const ok=await voegKringIn(L.b,L.g,L.ki,k);if(!ok){L.g.kringen.splice(L.ki,0,k);render()}}}
- else if(a==='addP')mut('',()=>{const last=K.punten[K.punten.length-1];K.punten.push(newPunt(b.dataset.t,{tekst:last?last.tekst:''}))});
+ else if(a==='addP')mut('',()=>{K.punten.push(newPunt(b.dataset.t,{tekst:laatsteTekst(K)}))});
  else if(a==='delP')mut('Punt verwijderd',()=>K.punten.splice(pi,1));
  else if(a==='upP'&&pi>0)mut('',()=>K.punten.splice(pi-1,0,K.punten.splice(pi,1)[0]));
  else if(a==='dnP'&&pi<K.punten.length-1)mut('',()=>K.punten.splice(pi+1,0,K.punten.splice(pi,1)[0]));
+ else if(a==='kbNa')mut('',()=>{const c=newPunt('kb');K.punten.splice(pi+1,0,c);E.sel='p:'+c.id});
  else if(a==='dupP')mut('',()=>{const c=Object.assign({},K.punten[pi],{id:uid()});K.punten.splice(pi+1,0,c);E.sel='p:'+c.id});
  else if(a==='mode'){E.mode=b.dataset.m;E.mv=null;render()}
  else if(a==='pagMode'){mut('',()=>{(S.print||(S.print={})).paginering=b.dataset.v})}
