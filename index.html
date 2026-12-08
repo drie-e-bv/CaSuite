@@ -847,6 +847,13 @@
   .luister-knop.is-hervat{background:#1b6b3e;border-color:#1b6b3e;}
   .luister-knop:disabled{opacity:.45;}
   .luister-privacy{flex:none;font-size:12px;color:#8aa196;text-align:center;margin:0;}
+  /* Transcriptie inlezen (2026-12-08) -- het bestandsknopje volgt hetzelfde patroon als
+     .logo-pick-wrap bij Bedrijfsgegevens: een echte <label> met de file-input onzichtbaar erover. */
+  .tekst-kiesrij{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;}
+  .tekst-kies-wrap{position:relative;display:inline-flex;margin:0;}
+  .tekst-kies-wrap > input[type="file"]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;font-size:0;}
+  .tekst-kies-wrap:hover{background:var(--sunken);border-color:var(--ink-faint);}
+  .tekst-invoer{width:100%;box-sizing:border-box;font-family:var(--font-mono, monospace);font-size:13px;line-height:1.5;resize:vertical;min-height:180px;}
   .luister-samenvatting{background:#f6f8f7;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px;line-height:1.5;}
   .luister-afgewerkt{border:1px solid #b9dcc6;background:#f1f9f4;border-radius:10px;padding:10px 12px;margin-bottom:14px;}
   .luister-afgewerkt h3, .luister-kop3{font-size:15px;margin:0 0 4px;}
@@ -4343,6 +4350,13 @@
           <span class="vk-tile-ico" aria-hidden="true">🎙️</span>
           <span class="vk-tile-txt"><span class="vk-tile-lbl">Meeluisteren</span><span class="vk-tile-sub">Gsm luistert mee, AI maakt de punten</span></span>
         </button>
+        <!-- Transcriptie inlezen (2026-12-08, op vraag van Peter): hij kreeg een los opnametoestel
+             (Pocket AI) dat zelf een transcript maakt. Die tekst hier plakken of als bestand kiezen
+             geeft exact dezelfde punten als Meeluisteren -- zelfde AI-taak, zelfde nakijkscherm. -->
+        <button type="button" class="vk-tile" id="vk-tekst">
+          <span class="vk-tile-ico" aria-hidden="true">📋</span>
+          <span class="vk-tile-txt"><span class="vk-tile-lbl">Transcriptie inlezen</span><span class="vk-tile-sub">Tekst uit een opnametoestel, AI maakt de punten</span></span>
+        </button>
         <button type="button" class="vk-tile" id="vk-bewerken">
           <span class="vk-tile-ico" aria-hidden="true">📂</span>
           <span class="vk-tile-txt"><span class="vk-tile-lbl">Verslag bewerken</span><span class="vk-tile-sub">Een bestaand verslag openen</span></span>
@@ -4356,6 +4370,7 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn btn-secondary btn-sm" id="vk-klad-los" style="display:none;">Zonder project schrijven</button>
           <button type="button" class="btn btn-secondary btn-sm" id="vk-luister-los" style="display:none;">Zonder project opnemen</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="vk-tekst-los" style="display:none;">Zonder project inlezen</button>
           <button type="button" class="btn btn-ghost btn-sm" id="vk-proj-terug">← Terug</button>
         </div>
       </div>
@@ -4503,6 +4518,8 @@
         <button type="button" class="btn btn-secondary btn-sm" id="btn-kladblad" style="flex:0 0 auto;">✍️ Kladblad</button>
         <!-- Meeluisteren (2026-10-15): de gsm luistert de vergadering mee, de AI maakt er punten van. -->
         <button type="button" class="btn btn-secondary btn-sm" id="btn-meeluisteren" style="flex:0 0 auto;">🎙️ Meeluisteren</button>
+        <!-- Transcriptie inlezen (2026-12-08): tekst uit een los opnametoestel of opname-app. -->
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-transcriptie" style="flex:0 0 auto;">📋 Transcriptie inlezen</button>
       </div>
       <div class="kladbladen-strip" id="kladbladen-strip" style="display:none;"></div>
       <div class="kladbladen-strip" id="transcripties-strip" style="display:none;"></div>
@@ -36783,7 +36800,7 @@ window.CaCalcApp = {
 </div>
 <div class="modal-overlay" id="luister-review-modal" style="display:none;">
   <div class="modal-box" style="max-width:980px;">
-    <div class="cp-kop"><h2>🎙 Punten uit de vergadering</h2><button class="btn btn-ghost btn-sm" id="luister-review-sluiten" type="button">Annuleren</button></div>
+    <div class="cp-kop"><h2 id="luister-review-titel">🎙 Punten uit de vergadering</h2><button class="btn btn-ghost btn-sm" id="luister-review-sluiten" type="button">Annuleren</button></div>
     <div class="modal-body">
       <div class="luister-samenvatting" id="luister-samenvatting" style="display:none;"></div>
       <div class="luister-afgewerkt" id="luister-afgewerkt" style="display:none;">
@@ -36798,6 +36815,30 @@ window.CaCalcApp = {
     </div>
     <div class="modal-actions">
       <button class="btn btn-primary" id="luister-review-ok" type="button">Toevoegen aan verslag</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Transcriptie inlezen (2026-12-08) =====================
+     Tekst die elders al omgezet werd (los opnametoestel zoals Pocket, een opname-app, notities van
+     een collega) hier plakken of als tekstbestand kiezen. Gaat door exact dezelfde AI-taak
+     ('vergadering-naar-punten') en hetzelfde nakijkscherm als Meeluisteren; de app neemt in dit pad
+     zelf niets op en aan de server verandert er niets. Zie het blok "Transcriptie inlezen" in het
+     script. -->
+<div class="modal-overlay" id="tekst-overlay" style="display:none;">
+  <div class="modal-box" style="max-width:760px;">
+    <div class="cp-kop"><h2 id="tekst-titel">📋 Transcriptie inlezen</h2><button class="btn btn-ghost btn-sm" id="tekst-sluiten" type="button">Annuleren</button></div>
+    <div class="modal-body">
+      <p class="hint">Plak de tekst uit je opnametoestel of opname-app, of kies het geëxporteerde tekstbestand. De AI maakt er dezelfde verslagpunten van als bij Meeluisteren — jij vinkt daarna aan wat in het verslag komt.</p>
+      <div class="tekst-kiesrij">
+        <label class="btn btn-secondary btn-sm tekst-kies-wrap">📄 Tekstbestand kiezen<input type="file" id="tekst-bestand" accept=".txt,.md,.csv,.json,.vtt,.srt,text/plain,text/*"></label>
+        <span class="hint" id="tekst-bestandnaam"></span>
+      </div>
+      <textarea id="tekst-invoer" class="tekst-invoer" rows="12" placeholder="Plak hier de transcriptie van de vergadering…"></textarea>
+      <p class="hint" id="tekst-teller">Nog niets geplakt.</p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="tekst-ok" type="button" disabled>Punten maken</button>
     </div>
   </div>
 </div>
@@ -40651,6 +40692,9 @@ window.CaCalcApp = {
   let luisterSterren = [];
   let luisterStukken = [];          // { i, van, tot, tekst|null, dataUrl|null, mime, bezig }
   let luisterVoorstel = [], luisterAfgewerkt = [], luisterSamenvatting = '', luisterTranscriptie = '';
+  // 2026-12-08: 'opname' = de app luisterde zelf mee, 'ingelezen' = de tekst kwam van elders
+  // (Transcriptie inlezen). Stuurt enkel de titel van het nakijkscherm en het icoontje in de strook.
+  let luisterBron = 'opname';
   const luisterMMSS = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   function luisterSleutel(){ return 'casnap-luister-' + (state.currentVerslagId || 'nieuw'); }
   function luisterBewaarLokaal(){
@@ -40898,21 +40942,8 @@ window.CaCalcApp = {
     if(!luisterTranscriptie.trim()){ alert('Er kon geen tekst uit de opname gehaald worden.'); luisterSluit(true); return; }
     el('luister-hint').textContent = 'De AI maakt nu de punten…';
     try{
-      const model = (state.company && state.company.gemini_model_klad && String(state.company.gemini_model_klad).trim()) || DEFAULT_GEMINI_MODEL_KLAD;
-      const textModel = (state.company && state.company.gemini_model && String(state.company.gemini_model).trim()) || DEFAULT_GEMINI_MODEL;
-      const openPunten = await luisterOpenActiepunten();
-      const { data, error } = await sb.functions.invoke('ai-assist', { body: {
-        task: 'vergadering-naar-punten', model, textModel,
-        tekst: luisterTranscriptie, sterren: luisterSterren, openPunten,
-        context: { project: el('f-project').value || '', datum: el('f-datum').value || todayISO(), namen: kladNamenVoorAi(), kamers: await kladKamersVoorAi(), categorieen: CATEGORIES.slice() }
-      } });
-      if(error) throw new Error(await foutTekst(error));
-      if(!data || !Array.isArray(data.punten)) throw new Error((data && data.error) || 'Geen punten ontvangen.');
-      luisterVoorstel = data.punten.map(p => Object.assign({ aan: true }, p));
-      luisterSamenvatting = data.samenvatting || '';
-      const openMap = new Map(openPunten.map(p => [String(p.id), p]));
-      luisterAfgewerkt = (data.afgewerkt || []).map(a => Object.assign({ aan: true, punt: openMap.get(String(a.id)) || null }, a)).filter(a => a.punt);
-      if(!luisterVoorstel.length && !luisterAfgewerkt.length){ alert('De AI vond geen bruikbare punten in de opname.'); luisterSluit(true); return; }
+      const n = await maakPuntenUitTranscriptie(luisterTranscriptie, luisterSterren);
+      if(!n){ alert('De AI vond geen bruikbare punten in de opname.'); luisterSluit(true); return; }
       toonLuisterReview();
     }catch(err){
       console.error('Vergadering verwerken mislukt:', err);
@@ -40920,6 +40951,29 @@ window.CaCalcApp = {
       luisterZetStaat('pauze');
     }
   }
+  // De AI-stap zelf (2026-12-08 apart gezet): zet van een transcriptie de punten, de samenvatting en
+  // de afvink-voorstellen klaar in luisterVoorstel/luisterSamenvatting/luisterAfgewerkt. Gebruikt door
+  // Meeluisteren (eigen opname) én door Transcriptie inlezen (tekst van elders) -- zo krijgen beide
+  // paden gegarandeerd dezelfde verwerking en hetzelfde nakijkscherm. Geeft het aantal voorstellen terug.
+  async function maakPuntenUitTranscriptie(tekst, sterren){
+    const model = (state.company && state.company.gemini_model_klad && String(state.company.gemini_model_klad).trim()) || DEFAULT_GEMINI_MODEL_KLAD;
+    const textModel = (state.company && state.company.gemini_model && String(state.company.gemini_model).trim()) || DEFAULT_GEMINI_MODEL;
+    const openPunten = await luisterOpenActiepunten();
+    const { data, error } = await sb.functions.invoke('ai-assist', { body: {
+      task: 'vergadering-naar-punten', model, textModel,
+      tekst, sterren: Array.isArray(sterren) ? sterren : [], openPunten,
+      context: { project: el('f-project').value || '', datum: el('f-datum').value || todayISO(), namen: kladNamenVoorAi(), kamers: await kladKamersVoorAi(), categorieen: CATEGORIES.slice() }
+    } });
+    if(error) throw new Error(await foutTekst(error));
+    if(!data || !Array.isArray(data.punten)) throw new Error((data && data.error) || 'Geen punten ontvangen.');
+    luisterVoorstel = data.punten.map(p => Object.assign({ aan: true }, p));
+    luisterSamenvatting = data.samenvatting || '';
+    const openMap = new Map(openPunten.map(p => [String(p.id), p]));
+    luisterAfgewerkt = (data.afgewerkt || []).map(a => Object.assign({ aan: true, punt: openMap.get(String(a.id)) || null }, a)).filter(a => a.punt);
+    return luisterVoorstel.length + luisterAfgewerkt.length;
+  }
+  window.maakPuntenUitTranscriptie = maakPuntenUitTranscriptie;
+
   // Open actiepunten van dit project (om te laten afvinken). Gebruikt dezelfde bron als het tabblad
   // Actiepunten; punten van het verslag dat nu open staat tellen niet mee (die staan al in het formulier).
   async function luisterOpenActiepunten(){
@@ -40933,6 +40987,13 @@ window.CaCalcApp = {
   }
 
   function toonLuisterReview(){
+    // 2026-12-08: titel volgt de bron, en de OK-knop weer tonen -- het bekijken van een BEWAARDE
+    // transcriptie (strook onder de punten) verbergt die knop, en dat bleef anders zo staan.
+    if(el('luister-review-titel')) el('luister-review-titel').textContent = (luisterBron === 'ingelezen') ? '📋 Punten uit de ingelezen tekst' : '🎙 Punten uit de vergadering';
+    if(el('luister-review-hint')) el('luister-review-hint').textContent = (luisterBron === 'ingelezen')
+      ? 'Kijk de punten na. Vink uit wat niet in het verslag moet en pas aan waar nodig.'
+      : 'Kijk de punten na. Vink uit wat niet in het verslag moet en pas aan waar nodig. Punten met ⚠ waren moeilijk te verstaan.';
+    el('luister-review-ok').style.display = '';
     el('luister-samenvatting').innerHTML = luisterSamenvatting ? '<strong>Samenvatting:</strong> ' + escapeHtml(luisterSamenvatting) : '';
     el('luister-samenvatting').style.display = luisterSamenvatting ? '' : 'none';
     el('luister-afgewerkt').style.display = luisterAfgewerkt.length ? '' : 'none';
@@ -41006,7 +41067,7 @@ window.CaCalcApp = {
       try{ await dbUpdateVerslagpunt(a.punt.id, { afgerond: true, afgerond_op: todayISO() }); afgevinkt++; }
       catch(err){ console.error('Actiepunt afvinken mislukt:', err); }
     }
-    state.transcripties = (state.transcripties || []).concat([{ op: new Date().toISOString(), duur: Math.round(luisterStukken.length ? luisterStukken[luisterStukken.length - 1].tot : 0), samenvatting: luisterSamenvatting, tekst: luisterTranscriptie }]);
+    state.transcripties = (state.transcripties || []).concat([{ op: new Date().toISOString(), duur: Math.round(luisterStukken.length ? luisterStukken[luisterStukken.length - 1].tot : 0), bron: luisterBron, samenvatting: luisterSamenvatting, tekst: luisterTranscriptie }]);
     renderTranscriptiesStrip();
     el('luister-review-modal').style.display = 'none';
     luisterSluit(true);
@@ -41017,6 +41078,7 @@ window.CaCalcApp = {
   });
 
   function openLuister(){
+    luisterBron = 'opname';
     if(state.verslagScreen !== 'form'){ state.verslagScreen = 'form'; renderVerslagScreen(); }
     el('luister-overlay').style.display = 'flex';
     document.body.style.overflow = 'hidden';
@@ -41059,13 +41121,127 @@ window.CaCalcApp = {
     if(luisterRecorder && luisterRecorder.state === 'inactive') luisterOnderbroken();
   });
 
+  // ===================== Transcriptie inlezen (2026-12-08) =====================
+  // Op vraag van Peter: hij kreeg een los opnametoestel (Pocket AI) van de zaakvoerder. Zo'n toestel
+  // maakt zelf al een transcript; dat hier plakken (of als tekstbestand kiezen) geeft exact dezelfde
+  // verslagpunten als Meeluisteren -- zelfde AI-taak 'vergadering-naar-punten', zelfde nakijkscherm,
+  // zelfde afvink-voorstellen. De app neemt in dit pad zelf niets op, en aan de Edge Function
+  // verandert er niets. Werkt dus met om het even welk merk opnametoestel of opname-app.
+  function openTekstInlezen(vooraf){
+    if(state.verslagScreen !== 'form'){ state.verslagScreen = 'form'; renderVerslagScreen(); }
+    luisterBron = 'ingelezen';
+    const proj = el('f-project').value.trim();
+    el('tekst-titel').textContent = '📋 Transcriptie inlezen' + (proj ? ' — ' + proj : '');
+    if(typeof vooraf === 'string' && vooraf.trim()) el('tekst-invoer').value = vooraf.trim();
+    el('tekst-bestandnaam').textContent = '';
+    tekstUpdateTeller();
+    el('tekst-overlay').style.display = 'flex';
+    setTimeout(() => { try{ el('tekst-invoer').focus(); }catch(e){} }, 60);
+  }
+  window.openTekstInlezen = openTekstInlezen;
+  function tekstUpdateTeller(){
+    const n = (el('tekst-invoer').value || '').trim().length;
+    el('tekst-teller').textContent = n ? (n.toLocaleString('nl-BE') + ' tekens') : 'Nog niets geplakt.';
+    el('tekst-ok').disabled = n < 20;
+  }
+  el('tekst-invoer').addEventListener('input', tekstUpdateTeller);
+  el('tekst-sluiten').addEventListener('click', () => { el('tekst-overlay').style.display = 'none'; });
+  el('tekst-overlay').addEventListener('click', e => { if(e.target.id === 'tekst-overlay') el('tekst-overlay').style.display = 'none'; });
+  el('tekst-bestand').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = ''; // zodat hetzelfde bestand nadien opnieuw gekozen kan worden
+    if(!f) return;
+    if(f.size > 2 * 1024 * 1024){ alert('Dat bestand is te groot (max. 2 MB tekst).'); return; }
+    try{
+      const tekst = await f.text();
+      if(/�/.test(tekst.slice(0, 2000))){ alert('Dit lijkt geen gewoon tekstbestand te zijn. Exporteer de transcriptie als tekst (txt/markdown) of plak ze hieronder.'); return; }
+      el('tekst-invoer').value = tekst;
+      el('tekst-bestandnaam').textContent = f.name;
+      tekstUpdateTeller();
+    }catch(err){ alert('Kon het bestand niet lezen: ' + err.message); }
+  });
+  el('tekst-ok').addEventListener('click', async () => {
+    const tekst = (el('tekst-invoer').value || '').trim();
+    if(tekst.length < 20){ alert('Plak eerst de tekst van de vergadering.'); return; }
+    const knop = el('tekst-ok');
+    const oudLabel = knop.textContent;
+    knop.disabled = true; knop.textContent = 'De AI maakt de punten…';
+    try{
+      luisterBron = 'ingelezen';
+      luisterTranscriptie = tekst;
+      luisterSterren = [];
+      const n = await maakPuntenUitTranscriptie(tekst, []);
+      if(!n){ alert('De AI vond geen bruikbare punten in deze tekst.'); return; }
+      el('tekst-overlay').style.display = 'none';
+      toonLuisterReview();
+    }catch(err){
+      console.error('Transcriptie verwerken mislukt:', err);
+      alert('Punten maken mislukt: ' + err.message + '\n\nJe tekst blijft staan; probeer het zo nog eens.');
+    }finally{
+      knop.textContent = oudLabel;
+      tekstUpdateTeller();
+    }
+  });
+  el('btn-transcriptie').addEventListener('click', () => openTekstInlezen());
+  el('vk-tekst').addEventListener('click', () => {
+    state.tekstNaProjectkeuze = true;
+    state.kladNaProjectkeuze = false;
+    state.luisterNaProjectkeuze = false;
+    state.verslagScreen = 'kiesProject';
+    if(el('vk-proj-search')) el('vk-proj-search').value = '';
+    renderVerslagScreen();
+  });
+  el('vk-tekst-los').addEventListener('click', () => {
+    state.tekstNaProjectkeuze = false;
+    state.verslagScreen = 'form';
+    resetVerslagEditor();
+    renderVerslagScreen();
+    const v = state.gedeeldeTekst || ''; state.gedeeldeTekst = '';
+    openTekstInlezen(v);
+  });
+
+  // ---- Delen vanuit een andere app (Android) ----
+  // manifest.json/manifest-werf.json melden deze app aan als "deelbestemming" (share_target, GET):
+  // in bv. de Pocket-app tik je op Delen -> CaSnap, en Android opent deze pagina met de tekst in de
+  // adresbalk (?gedeeld_tekst=...). We halen die er meteen uit, bewaren ze voor de duur van het
+  // tabblad (de aanmelding kan nog moeten volgen) en maken de adresbalk weer schoon.
+  const GEDEELDE_TEKST_SLEUTEL = 'casnap-gedeelde-tekst';
+  (function vangGedeeldeTekstOp(){
+    try{
+      const q = new URLSearchParams(location.search);
+      const tekst = (q.get('gedeeld_tekst') || '').trim();
+      const titel = (q.get('gedeeld_titel') || '').trim();
+      if(!tekst && !titel) return;
+      sessionStorage.setItem(GEDEELDE_TEKST_SLEUTEL, (titel && tekst) ? (titel + '\n\n' + tekst) : (tekst || titel));
+      history.replaceState(null, '', location.pathname + location.hash);
+    }catch(e){ /* delen is een extraatje; nooit de opstart laten vallen */ }
+  })();
+  function verwerkGedeeldeTekst(){
+    let tekst = '';
+    try{
+      tekst = sessionStorage.getItem(GEDEELDE_TEKST_SLEUTEL) || '';
+      sessionStorage.removeItem(GEDEELDE_TEKST_SLEUTEL);
+    }catch(e){ /* niets */ }
+    if(!tekst.trim()) return;
+    state.gedeeldeTekst = tekst;
+    state.tekstNaProjectkeuze = true;
+    state.kladNaProjectkeuze = false;
+    state.luisterNaProjectkeuze = false;
+    try{ switchTab('verslag'); }catch(e){ /* geen toegang tot dit tabblad */ }
+    state.verslagScreen = 'kiesProject';
+    if(el('vk-proj-search')) el('vk-proj-search').value = '';
+    renderVerslagScreen();
+    showStatus('Gedeelde tekst ontvangen — kies eerst het project.', 6000);
+  }
+  window.verwerkGedeeldeTekst = verwerkGedeeldeTekst;
+
   // ---------- Bewaarde transcripties bij het verslag ----------
   function renderTranscriptiesStrip(){
     const wrap = el('transcripties-strip');
     if(!wrap) return;
     const lijst = state.transcripties || [];
     wrap.style.display = lijst.length ? '' : 'none';
-    wrap.innerHTML = lijst.map((t, i) => `<button type="button" class="tr-knop" data-i="${i}">🎙 Vergadering ${lijst.length > 1 ? (i + 1) + ' ' : ''}${t.op ? '· ' + escapeHtml(new Date(t.op).toLocaleDateString('nl-BE')) : ''}${t.duur ? ' · ' + luisterMMSS(t.duur) : ''}</button>`).join('');
+    wrap.innerHTML = lijst.map((t, i) => `<button type="button" class="tr-knop" data-i="${i}">${t.bron === 'ingelezen' ? '📋 Ingelezen' : '🎙 Vergadering'} ${lijst.length > 1 ? (i + 1) + ' ' : ''}${t.op ? '· ' + escapeHtml(new Date(t.op).toLocaleDateString('nl-BE')) : ''}${t.duur ? ' · ' + luisterMMSS(t.duur) : ''}</button>`).join('');
   }
   window.renderTranscriptiesStrip = renderTranscriptiesStrip;
   el('transcripties-strip').addEventListener('click', e => {
@@ -41423,6 +41599,9 @@ window.CaCalcApp = {
     state.verslagScreen = 'keuze';
     applyAccessRestrictions();
     uiPrefHerstel(); // openstaand punt (2026-10-14): filters/subtab per gebruiker terugzetten
+    // 2026-12-08: kwam de app open doordat er tekst naar CaSnap gedeeld werd (Android), dan meteen
+    // naar de projectkeuze van "Transcriptie inlezen" -- zie verwerkGedeeldeTekst().
+    try{ verwerkGedeeldeTekst(); }catch(e){ console.warn('Gedeelde tekst verwerken mislukt:', e); }
   }
 
   async function bootstrapAfterLogin(){
@@ -42426,9 +42605,10 @@ window.CaCalcApp = {
     if(formEl) formEl.style.display = (scherm === 'form') ? '' : 'none';
     if(scherm === 'kiesProject') renderVkProjList(el('vk-proj-search') ? el('vk-proj-search').value : '');
     // Kladversie: zelfde projectkiezer, andere titel + "Zonder project schrijven".
-    if(el('vk-proj-titel')) el('vk-proj-titel').textContent = state.koppelNaProjectkeuze ? 'Dit verslag koppelen — kies een project' : state.kladNaProjectkeuze ? 'Kladversie — kies een project' : state.luisterNaProjectkeuze ? 'Meeluisteren — kies een project' : 'Nieuw gekoppeld verslag — kies een project';
+    if(el('vk-proj-titel')) el('vk-proj-titel').textContent = state.koppelNaProjectkeuze ? 'Dit verslag koppelen — kies een project' : state.kladNaProjectkeuze ? 'Kladversie — kies een project' : state.luisterNaProjectkeuze ? 'Meeluisteren — kies een project' : state.tekstNaProjectkeuze ? 'Transcriptie inlezen — kies een project' : 'Nieuw gekoppeld verslag — kies een project';
     if(el('vk-klad-los')) el('vk-klad-los').style.display = state.kladNaProjectkeuze ? '' : 'none';
     if(el('vk-luister-los')) el('vk-luister-los').style.display = state.luisterNaProjectkeuze ? '' : 'none';
+    if(el('vk-tekst-los')) el('vk-tekst-los').style.display = state.tekstNaProjectkeuze ? '' : 'none';
     // De header-picker blijft gewoon het project van het (eventueel) open verslag volgen, ook op de
     // keuze-/projectkiezer-schermen (bv. nog het project van CaDos erop) -- enkel alleen-lezen zolang
     // je op dit tabblad zit (zie switchTab()).
@@ -49116,6 +49296,7 @@ window.CaCalcApp = {
   el('vk-nieuw-gekoppeld').addEventListener('click', () => {
     state.kladNaProjectkeuze = false;
     state.luisterNaProjectkeuze = false;
+    state.tekstNaProjectkeuze = false;
     state.verslagScreen = 'kiesProject';
     if(el('vk-proj-search')) el('vk-proj-search').value = ''; // eerst wissen, vóór renderVerslagScreen() de lijst (met deze waarde) tekent
     renderVerslagScreen();
@@ -49125,7 +49306,7 @@ window.CaCalcApp = {
     // In koppelmodus staat het verslag nog gewoon open in het formulier -> daar naartoe terug,
     // niet naar het startscherm (dat zou het geopende verslag uit beeld halen).
     if(state.koppelNaProjectkeuze){ state.koppelNaProjectkeuze = false; state.verslagScreen = 'form'; renderVerslagScreen(); return; }
-    state.kladNaProjectkeuze = false; state.luisterNaProjectkeuze = false; gaNaarVerslagKeuzescherm();
+    state.kladNaProjectkeuze = false; state.luisterNaProjectkeuze = false; state.tekstNaProjectkeuze = false; gaNaarVerslagKeuzescherm();
   });
   el('vk-proj-search').addEventListener('input', e => renderVkProjList(e.target.value));
   el('vk-proj-list').addEventListener('click', (e) => {
@@ -49147,12 +49328,15 @@ window.CaCalcApp = {
     zetVerslagProjectVanuitPicker(projectId, true); // doorGebruiker:true -> triggert f-project/f-locatie + evt. carry-over-venster
     syncGlobalPickerMetVerslag(); // header-picker (alleen-lezen op dit tabblad) moet het net gekozen project meteen tonen
     showStatus('Nieuw verslag gestart, gekoppeld aan project');
-    if(state.kladNaProjectkeuze || state.luisterNaProjectkeuze){
-      // Kladversie/Meeluisteren: na een eventuele "openstaande actiepunten overnemen?"-vraag meteen openen.
+    if(state.kladNaProjectkeuze || state.luisterNaProjectkeuze || state.tekstNaProjectkeuze){
+      // Kladversie/Meeluisteren/Transcriptie inlezen: na een eventuele "openstaande actiepunten
+      // overnemen?"-vraag meteen het juiste scherm openen.
       const luister = !!state.luisterNaProjectkeuze;
-      state.kladNaProjectkeuze = false; state.luisterNaProjectkeuze = false;
+      const tekst = !!state.tekstNaProjectkeuze;
+      state.kladNaProjectkeuze = false; state.luisterNaProjectkeuze = false; state.tekstNaProjectkeuze = false;
       const wachtOpCarryover = () => {
         if(el('carryover-modal') && el('carryover-modal').style.display !== 'none') setTimeout(wachtOpCarryover, 300);
+        else if(tekst){ const v = state.gedeeldeTekst || ''; state.gedeeldeTekst = ''; openTekstInlezen(v); }
         else if(luister) openLuister();
         else openKlad();
       };
@@ -49171,6 +49355,7 @@ window.CaCalcApp = {
     state.koppelNaProjectkeuze = true;
     state.kladNaProjectkeuze = false;
     state.luisterNaProjectkeuze = false;
+    state.tekstNaProjectkeuze = false;
     state.verslagScreen = 'kiesProject';
     if(el('vk-proj-search')) el('vk-proj-search').value = '';
     renderVerslagScreen();

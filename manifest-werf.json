@@ -63,5 +63,12 @@
       "label": "Werfverslag op de pc",
       "form_factor": "wide"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./werf.html",
+    "method": "GET",
+    "params": {
+      "text": "gedeeld_tekst"
+    }
+  }
 }
