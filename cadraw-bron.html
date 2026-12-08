@@ -376,6 +376,27 @@ const areiMin=A=>{const r=AREI_TAB.find(x=>+A<=x[1]);return r?r[0]:50};
 const mmTxt=v=>String(v).replace('.',',');
 const areiKabel=(pol,A,metSc)=>({'4P':5,'3P':4}[pol]||3)+'G'+mmTxt(Math.max(areiMin(A),metSc?2.5:0));
 const stdKabel=(pol,A)=>areiKabel(pol,A,false);
+/* 08/12/2026 (Peter): wat in CaDos uit de offerte op een kring gezet werd (stopcontacten per kamer, het toestel) staat al
+   als voorstel in het schema zodra de kring nog geen symbolen heeft. Vaste id's, zodat plaatsingen op het situatieplan blijven. */
+const OF_TOE=[[/wasmachine/i,'t_was'],[/droogkast/i,'t_droog'],[/vaatwas/i,'t_vaat'],[/stoomoven/i,'t_stoom'],[/microgolf/i,'t_micro'],[/oven/i,'t_oven'],[/koelkast/i,'t_koel'],[/diepvries/i,'t_vries'],
+ [/dampkap|ventilatie/i,'t_vent'],[/kookplaat|kookfornuis/i,'t_kook'],[/warmtepomp/i,'t_wp'],[/airco/i,'t_airco'],[/boiler/i,'t_boiler'],[/garagepoort|poort|hekken|\blift\b|zonnewering|motoren/i,'t_motor'],
+ [/zwembad|\bpomp\b|aqualex/i,'t_pomp'],[/radiator|bijverwarming/i,'t_verw'],[/laadpaal/i,'t_ev'],[/zonnepanelen|omvormer/i,'t_pv']];
+const OF_BUITEN=/tuin|buiten|terras|carport|oprit|poolhouse/i;
+function offerteVoorstel(d,it){const z=it.zkInhoud,slug=x=>String(x).toLowerCase().replace(/[^a-z0-9]+/g,'-'),kam=x=>(x.kamer||'')+(x.deel?' '+x.deel:'');
+ const sc=(gesch,delen)=>delen.filter(x=>+x.n>0).map(x=>newPunt('sc_ak',{id:'of-'+it.id+'-'+slug(kam(x)||'x'),aantal:+x.n,tekst:kam(x)+(gesch?' (geschakeld)':''),hw:OF_BUITEN.test(x.kamer||''),of:1}));
+ if(z&&Array.isArray(z.delen))return sc(z.soort==='geschakeld',z.delen);
+ const krs=((d.kringen&&d.kringen.items)||[]).filter(k=>k&&k.zekeringModuleId===it.id&&k.zkStop);
+ if(krs.length){const gesch=krs.some(k=>/geschakeld/i.test(k.info||'')),delen=[];
+  krs.forEach(k=>{const m=[...String(k.info||'').matchAll(/(?:Stopcontacten\s+|,\s*)([^,(]+?)\s*\((\d+)\)/g)];
+   if(m.length)m.forEach(x=>delen.push({kamer:x[1].trim(),n:+x[2]}));
+   else{let n=0;((d.zkOntwerp||{}).geschKringen||[]).forEach(g=>(g.delen||[]).forEach(x=>{if(x.kamer===k.kamer)n+=+x.n||0}));delen.push({kamer:k.kamer||'',n:n||1})}});
+  return sc(gesch,delen)}
+ const soort=(z&&z.soort)||'',naam=/^(geschakelde )?stopcontact/i.test(it.naam||'')?'':String(it.naam||'');
+ for(const[re,t]of OF_TOE)if(re.test(soort)||re.test(naam))return[newPunt(t,{id:'of-'+it.id+'-'+t,tekst:(z&&z.kamer)||'',of:1})];
+ return[]}
+/* voorstel uit de offerte voor een bestaande kring (knop ↺ Uit offerte) */
+function ofVan(k){const d0=dosData();if(!d0||!k.bron)return[];const d=(d0.data&&d0.data.zekeringen)?d0.data:d0;let it=null;
+ ((d.zekeringen&&d.zekeringen.kasten)||[]).forEach(ka=>(ka.rijen||[]).forEach(r=>(r.items||[]).forEach(m=>{if(m.id===k.bron)it=m})));return it?offerteVoorstel(d,it):[]}
 function fromCaDos(src){
  const d=(src&&src.data&&src.data.zekeringen)?src.data:src;
  if(!d||!d.zekeringen||!Array.isArray(d.zekeringen.kasten))throw new Error('Geen CaDos-dossier herkend (zekeringen.kasten ontbreekt).');
@@ -399,7 +420,7 @@ function fromCaDos(src){
     const A=num(it.A)||20,kab=kabFmt(it.kabelType)||kabFmt(x.kabel),gd=groupOf[it.id],g=(gd&&gmap[gd.id])||direct;
     g.kringen.push(newKring({naam:it.naam||'',polen:it.polen||'2P',A,curve:it.curve||x.curve||'C',kA:(it.kA!==undefined&&it.kA!=='')?parseFloat(String(it.kA).replace(',','.')):(x.kA??3),kabelType:x.mantel||'XVB',lengte:x.lengte??'',
      kabel:kab||stdKabel(it.polen,A),kabelBron:kab?undefined:'standaard',bron:it.id,code:codes[it.id],rem:!!it.isRem,
-     punten:(x.punten||[]).map(p=>newPunt(p.type,Object.assign({id:p.id||uid(),aantal:p.aantal||1,tekst:p.tekst||'',hw:!!p.hw},p.plaats?{plaats:p.plaats}:{},p.buis?{buis:true}:{})))}));
+     punten:(x.punten&&x.punten.length)?x.punten.map(p=>newPunt(p.type,Object.assign({id:p.id||uid(),aantal:p.aantal||1,tekst:p.tekst||'',hw:!!p.hw},p.plaats?{plaats:p.plaats}:{},p.buis?{buis:true}:{}))):offerteVoorstel(d,it)}));
    }else if(it.categorie!=='Leeg')over++;});
   b.geenHoofd=!hoofd;st.borden.push(b)});
  if(!st.borden.length)st.borden=[newBord()];
@@ -413,7 +434,7 @@ function keep(old,fresh){
   const ob=old.borden.find(x=>x.kastId&&x.kastId===b.kastId);if(ob){b.id=ob.id;if(ob.calcBoardId)b.calcBoardId=ob.calcBoardId}
   b.groepen.forEach(g=>{const o=og[g.bron];if(o&&g.sub){g.id=o.id;g.type=o.type||g.type}
    g.kringen.forEach(k=>{const o=ok[k.bron];if(!o)return;seen.add(o.id);
-    Object.assign(k,{id:o.id,curve:o.curve,kA:o.kA,kabelType:o.kabelType,lengte:o.lengte,punten:o.punten,calc:o.calc,calcId:o.calcId});
+    Object.assign(k,{id:o.id,curve:o.curve,kA:o.kA,kabelType:o.kabelType,lengte:o.lengte,punten:o.punten&&o.punten.length?o.punten:k.punten,calc:o.calc,calcId:o.calcId});
     if(k.kabelBron==='standaard'&&o.kabel){k.kabel=o.kabel;if(o.kabelBron!=='standaard')delete k.kabelBron}})})});
  old.borden.forEach(ob=>{const b=fresh.borden.find(x=>x.kastId&&x.kastId===ob.kastId)||(!ob.kastId?null:fresh.borden[0]);
   if(!ob.kastId&&ob.groepen.some(g=>g.kringen.length)){fresh.borden.push(ob);return}
@@ -1105,7 +1126,7 @@ function vKring(){const cd=codes(S),b=B(),bp=`borden.${bi}`,w=checks(S);
    <div class="grid">${fld('Naam',kp+'.naam',{c:'w2'})}${fld('Polen',kp+'.polen',{opts:POL})}${fld('Curve',kp+'.curve',{opts:['B','C','D']})}${fld('Stroom (A)',kp+'.A',{n:1,opts:AMP})}${fld('Kortsluit (kA)',kp+'.kA',{n:1,opts:[3,4.5,6,10]})}${fld('Kabeltype',kp+'.kabelType',{opts:['XVB','EXVB','XGB','VOB','VVB','EXAVB','SVV']})}${fld('Geleiders',kp+'.kabel',{ph:'3G2,5'})}${fld('Lengte (m)',kp+'.lengte',{n:1})}</div>
    ${k.punten.map((pt,pi)=>{const pp=`${kp}.punten.${pi}`;return`<div class="pt"><span class="no">${pi+1}</span><select data-b="${pp}.type">${typeOpts(pt.type)}</select><input type="number" min="1" data-n data-b="${pp}.aantal" value="${esc(pt.aantal)}" title="Aantal in één punt"><input class="tx" data-b="${pp}.tekst" value="${esc(pt.tekst)}" placeholder="${pt.type==='kb'?'kabel, bv. XVB 3G1,5':'kamer / info'}"${pt.type==='kb'?'':' list="kamers"'}><label class="hw" title="halfwaterdicht"><input type="checkbox" data-c="${pp}.hw"${pt.hw?' checked':''}>h</label><button class="sm" data-a="upP" ${dd} data-p="${pi}" title="omhoog">↑</button><button class="sm danger" data-a="delP" ${dd} data-p="${pi}" title="verwijderen">✕</button></div>`}).join('')}
    <div class="row"><button class="sm" data-a="addP" data-t="sc_ak" ${dd}>+ stopcontact</button><button class="sm" data-a="addP" data-t="li" ${dd}>+ lichtpunt</button><button class="sm" data-a="addP" data-t="sw1" ${dd}>+ schakelaar</button><button class="sm" data-a="addP" data-t="t_gen" ${dd}>+ toestel</button><button class="sm" data-a="addP" data-t="kb" ${dd} title="Vanaf hier loopt een andere kabel (bv. XVB 3G1,5 naar de lichtpunten)">+ kabel</button>
-   <span style="flex:1"></span><button class="sm" data-a="upK" ${dd}>↑</button><button class="sm" data-a="dnK" ${dd}>↓</button><button class="sm" data-a="dupK" ${dd}>Dupliceer</button><button class="sm" data-a="saveAsPre" data-kid="${k.id}">★ Voorgevormd</button><button class="sm danger" data-a="delK" ${dd}>Verwijder kring</button></div></div></details>`});
+   ${ofVan(k).length?`<button class="sm" data-a="ofOpnieuw" ${dd} title="Symbolen opnieuw zetten zoals in de offerte (CaDos): ${esc(ofVan(k).map(q=>(q.aantal>1?q.aantal+'x ':'')+(TYPES[q.type]||{}).l+(q.tekst?' '+q.tekst:'')).join(', '))}">↺ Uit offerte</button>`:''}<span style="flex:1"></span><button class="sm" data-a="upK" ${dd}>↑</button><button class="sm" data-a="dnK" ${dd}>↓</button><button class="sm" data-a="dupK" ${dd}>Dupliceer</button><button class="sm" data-a="saveAsPre" data-kid="${k.id}">★ Voorgevormd</button><button class="sm danger" data-a="delK" ${dd}>Verwijder kring</button></div></div></details>`});
   h+=`<div class="row"><button class="pri sm" data-a="addK" data-g="${gi}">+ kring</button>${g.sub&&!g.bron?`<span style="flex:1"></span><button class="sm danger" data-a="delG" data-g="${gi}">Verwijder differentieel</button>`:''}</div></div>`});
  return h+`<button data-a="addG">+ differentieel</button>`}
 function locate(id){if(!id)return null;const t=id[0],x=id.slice(2);
@@ -1574,6 +1595,7 @@ document.addEventListener('click',async e=>{
  else if(a==='upK'&&ki>0)await verplaatsKring(locate('k:'+K.id),-1);
  else if(a==='dnK'&&ki<G.kringen.length-1)await verplaatsKring(locate('k:'+K.id),1);
  else if(a==='naarCados'){const L=locate('k:'+K.id);if(L){const k=L.k;L.g.kringen.splice(L.ki,1);const ok=await voegKringIn(L.b,L.g,L.ki,k);if(!ok){L.g.kringen.splice(L.ki,0,k);render()}}}
+ else if(a==='ofOpnieuw')mut('',()=>{const v=ofVan(K),ids=new Set(v.map(q=>q.id));K.punten=[...v,...K.punten.filter(q=>!q.of&&!String(q.id).startsWith('of-')&&!ids.has(q.id))]});
  else if(a==='addP')mut('',()=>{K.punten.push(newPunt(b.dataset.t,{tekst:laatsteTekst(K)}))});
  else if(a==='delP')mut('Punt verwijderd',()=>K.punten.splice(pi,1));
  else if(a==='upP'&&pi>0)mut('',()=>K.punten.splice(pi-1,0,K.punten.splice(pi,1)[0]));
