@@ -3498,6 +3498,10 @@
     #ipsub-rooster .ip-chip-mini:is(.ip-add-extra, .ip-confirm-hint){min-height:32px;line-height:30px;}
     #ipsub-rooster .ip-chip-mini:is(.ip-status-weekend, .ip-status-feestdag){min-height:32px;display:flex;align-items:center;justify-content:center;}
   }
+/* Auto-modus (09/12/2026, zie auto.html): geen verwijderen/back-up, en een balk onderaan */
+body.automodus #btn-delete-verslag, body.automodus #btn-backup-zip, body.automodus #btn-backup-export, body.automodus #btn-beheer{display:none !important;}
+#automodus-balk{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:9000;display:flex;gap:10px;align-items:center;background:#14201a;color:#f2f5f3;border-radius:999px;padding:6px 8px 6px 14px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25);}
+#automodus-balk button{border:0;border-radius:999px;background:#335240;color:#fff;padding:5px 12px;font-size:13px;cursor:pointer;}
 </style>
 <style id="cados-uitvoering-css">
 /* ===== CaDos: Uitvoeringsplan + Modulebibliotheek (2026-10-28) ===== */
@@ -36994,6 +36998,17 @@ window.CaCalcApp = {
           <tbody id="beheer-rollen-body"></tbody>
         </table>
       </div>
+      <!-- 09/12/2026 (Peter): aanmelden in de auto/tablet met persoonlijke link + pincode (auto.html). -->
+      <h3 class="beheer-sub">🚗 Aanmelden in de auto (link + pincode)</h3>
+      <p class="hint">Voor toestellen waar de Microsoft-aanmelding niet lukt (auto, tablet). Elke persoon krijgt een eigen link en een pincode van 6 cijfers. In de auto toont de app enkel <strong>Planning en Verslagen</strong>, met de rechten van die persoon, 12 uur lang. 5 foute codes = 15 minuten vergrendeld. De persoon moet zich wel één keer met Microsoft aangemeld hebben (op gsm of pc).</p>
+      <p class="hint" id="beheer-auto-fout" style="display:none;color:#b3261e;font-weight:600;"></p>
+      <div class="beheer-table-wrap">
+        <table class="verslagen-table catalog-table" id="beheer-auto-table">
+          <thead><tr><th>Naam</th><th>E-mail</th><th>Status</th><th>Laatst gebruikt</th><th>Acties</th></tr></thead>
+          <tbody id="beheer-auto-body"><tr><td colspan="5" class="hint">Laden…</td></tr></tbody>
+        </table>
+      </div>
+      <details class="beheer-auto-log"><summary>Logboek (laatste 30 pogingen)</summary><div id="beheer-auto-log" class="hint">—</div></details>
     </div>
     <div class="modal-actions" style="justify-content:space-between;">
       <span class="hint" id="beheer-count"></span>
@@ -37268,9 +37283,24 @@ window.CaCalcApp = {
   }
   // De doorsnede van beide -- bv. een "enkel planning"-persoon die per ongeluk de Werf-app opent
   // ziet dan terecht niets (zie applyAccessRestrictions()/#no-access-screen).
+  // ---- Auto-modus (09/12/2026, Peter: aanmelden in de auto met link + pincode, zie auto.html) ----
+  // Een sessie uit auto.html toont enkel Planning en Verslagen, geen Beheer, en vervalt na 12 uur.
+  const AUTO_KEY = 'casuite_automodus';
+  const AUTO_TABS = ['verslag', 'verslagen', 'actiepunten', 'planning', 'inzet', 'mijn-planning'];
+  function autoModusRuw(){ try{ return JSON.parse(localStorage.getItem(AUTO_KEY) || 'null'); }catch(e){ return null; } }
+  function autoModus(){ const a = autoModusRuw(); return a && a.tot > Date.now() ? a : null; }
+  async function autoModusStop(naarPincode){
+    const a = autoModusRuw();
+    try{ localStorage.removeItem(AUTO_KEY); }catch(e){}
+    if(!a) return false;
+    try{ await sb.auth.signOut(); }catch(e){}
+    if(naarPincode) location.replace('auto.html?token=' + encodeURIComponent(a.token || ''));
+    return true;
+  }
   function allowedTabs(){
     const appTabs = tabsForAppMode();
-    const personTabs = tabsForPersonAccess();
+    let personTabs = tabsForPersonAccess();
+    if(autoModus()) personTabs = personTabs.filter(t => AUTO_TABS.includes(t));
     // Losse CaDraw-app: CaDraw zelf eerst (bepaalt het starttabblad), daarna de rest in de vaste volgorde.
     if(APP_MODE === 'cadraw') return appTabs.filter(t => personTabs.includes(t));
     return ALL_TABS.filter(t => appTabs.includes(t) && personTabs.includes(t));
@@ -41441,6 +41471,7 @@ window.CaCalcApp = {
   // ================================================================
   el('btn-login-ms').addEventListener('click', async () => {
     el('login-error').textContent = '';
+    try{ localStorage.removeItem(AUTO_KEY); }catch(e){} // gewone Microsoft-aanmelding = geen auto-modus
     const { error } = await sb.auth.signInWithOAuth({
       provider: 'azure',
       options: {
@@ -41457,9 +41488,11 @@ window.CaCalcApp = {
     if(error) el('login-error').textContent = 'Aanmelden mislukt: ' + error.message;
   });
   el('btn-logout').addEventListener('click', async () => {
+    if(await autoModusStop(true)) return;
     await sb.auth.signOut();
   });
   el('btn-no-access-logout').addEventListener('click', async () => {
+    if(await autoModusStop(true)) return;
     await sb.auth.signOut();
   });
 
@@ -41646,8 +41679,23 @@ window.CaCalcApp = {
   // ("Wat wil je doen?") hoort enkel bij het opstarten (bootstrapAfterLogin()). Wordt deze functie
   // later opnieuw aangeroepen om de rechten te verversen (bv. na "Opslaan" op de Beheer-pagina), dan
   // blijf je gewoon op het tabblad waar je was -- tenzij je dat tabblad net zelf niet meer mag zien.
+  function autoModusBalk(){
+    const a = autoModus();
+    document.body.classList.toggle('automodus', !!a);
+    let b = document.getElementById('automodus-balk');
+    if(!a){ if(b) b.remove(); return; }
+    if(!b){
+      b = document.createElement('div'); b.id = 'automodus-balk';
+      b.innerHTML = '<span></span><button type="button">Afmelden</button>';
+      b.querySelector('button').addEventListener('click', () => autoModusStop(true));
+      document.body.appendChild(b);
+    }
+    const tot = new Date(a.tot).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+    b.querySelector('span').textContent = '🚗 Auto-modus · enkel Planning en Verslagen · tot ' + tot;
+  }
   function applyAccessRestrictions(opts){
     const opstart = !opts || opts.opstart !== false;
+    autoModusBalk();
     const allowed = allowedTabs();
     document.querySelectorAll('.tab-btn').forEach(b => {
       // data-only-app: knop hoort enkel in die ene app-variant (bv. de "Rooster"-knop in het
@@ -41910,6 +41958,9 @@ window.CaCalcApp = {
   el('btn-startup-cacalc').addEventListener('click', () => { el('startup-chooser').style.display = 'none'; switchTab('cacalc'); });
 
   async function initAuth(){
+    // Auto-modus verlopen (12 uur): afmelden en terug naar het pincodescherm.
+    { const a = autoModusRuw(); if(a && !(a.tot > Date.now())){ await autoModusStop(true); return; } }
+    setInterval(() => { const a = autoModusRuw(); if(a && !(a.tot > Date.now())) autoModusStop(true); }, 60000);
     // Ook sb.auth.getSession() zelf kan (zelden, maar het gebeurt -- zie de toelichting bij
     // withTimeout()/BOOTSTRAP_TIMEOUT_MS hierboven) na het weer opstarten van een lang op de
     // achtergrond gestaan tabblad blijven hangen zonder ooit te antwoorden. Zonder deze timeout
@@ -45600,6 +45651,7 @@ window.CaCalcApp = {
   // teamlid-record = eigenaar"-conventie bij tabsForPersonAccess() hierboven) -- iedereen anders
   // heeft het expliciete "Beheerder"-vinkje nodig (state.currentPerson.beheerder).
   function isCurrentUserBeheerder(){
+    if(autoModus()) return false; // auto-modus: nooit Beheer (ook niet voor een beheerder)
     const email = (state.session && state.session.user && state.session.user.email) || '';
     if(isPeterEmail(email)) return true;
     return !!(state.currentPerson && state.currentPerson.beheerder);
@@ -47402,6 +47454,87 @@ window.CaCalcApp = {
     });
     updateBeheerCount();
   }
+  // ---- Aanmelden in de auto (09/12/2026) -- tabel op de Beheer-pagina, zie auto.html/pin-login ----
+  function autoLink(token){ return new URL('auto.html?token=' + encodeURIComponent(token), location.href).href; }
+  function autoDatum(d){ return d ? new Date(d).toLocaleString('nl-BE', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—'; }
+  async function renderBeheerAuto(){
+    const body = el('beheer-auto-body'), fout = el('beheer-auto-fout');
+    if(!body) return;
+    fout.style.display = 'none';
+    let lijst = [];
+    try{
+      const { data, error } = await sb.rpc('auto_beheer_lijst');
+      if(error) throw error;
+      lijst = data || [];
+    }catch(err){
+      body.innerHTML = '<tr><td colspan="5" class="hint">Kon de lijst niet laden: ' + escapeHtml(err.message || String(err)) + '</td></tr>';
+      return;
+    }
+    const perEmail = Object.fromEntries(lijst.map(r => [String(r.email).toLowerCase(), r]));
+    body.innerHTML = '';
+    const mensen = beheerAlleGebruikers().filter(({ p }) => (p.email || '').trim());
+    if(!mensen.length){ body.innerHTML = '<tr><td colspan="5" class="hint">Niemand met een e-mailadres in Team leden/Bureau.</td></tr>'; }
+    mensen.forEach(({ p }) => {
+      const email = p.email.trim().toLowerCase();
+      const r = perEmail[email];
+      const tr = document.createElement('tr');
+      const vergrendeld = r && r.vergrendeld_tot && new Date(r.vergrendeld_tot) > new Date();
+      const status = !r ? '<span class="hint">geen</span>' : !r.actief ? '⏸ uitgeschakeld' : vergrendeld ? '🔒 vergrendeld tot ' + autoDatum(r.vergrendeld_tot) : '✅ actief';
+      tr.innerHTML = `<td data-label="Naam">${escapeHtml(p.naam || '')}</td><td data-label="E-mail">${escapeHtml(email)}</td>
+        <td data-label="Status">${status}</td><td data-label="Laatst gebruikt">${r ? autoDatum(r.laatst_gebruikt) : '—'}</td><td data-label="Acties" class="beheer-auto-acties"></td>`;
+      const acties = tr.querySelector('.beheer-auto-acties');
+      const knop = (tekst, fn, titel) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-ghost btn-sm'; b.textContent = tekst; if(titel) b.title = titel; b.addEventListener('click', fn); acties.appendChild(b); return b; };
+      const fouten = (err) => { fout.textContent = (err && err.message) || String(err); fout.style.display = ''; };
+      knop(r ? 'Pincode wijzigen' : 'Pincode instellen', async () => {
+        const voorstel = String(Math.floor(100000 + Math.random() * 900000));
+        const pin = prompt(`Pincode (6 cijfers) voor ${p.naam || email}:`, voorstel);
+        if(pin == null) return;
+        if(!/^[0-9]{6}$/.test(pin.trim())){ alert('De pincode moet uit precies 6 cijfers bestaan.'); return; }
+        try{
+          const { data: token, error } = await sb.rpc('auto_beheer_zet', { p_email: email, p_pin: pin.trim(), p_nieuwe_link: false });
+          if(error) throw error;
+          const link = autoLink(token);
+          try{ await navigator.clipboard.writeText(link); }catch(e){}
+          alert(`Pincode ${pin.trim()} ingesteld voor ${p.naam || email}.\n\nPersoonlijke link (ook gekopieerd):\n${link}\n\nZet de link als bladwijzer in de auto en geef de pincode persoonlijk door. Ze wordt nergens anders getoond.`);
+          renderBeheerAuto();
+        }catch(err){ fouten(err); }
+      });
+      if(r){
+        knop('Link kopiëren', async () => {
+          const link = autoLink(r.token);
+          try{ await navigator.clipboard.writeText(link); showStatus('Link gekopieerd'); }catch(e){ prompt('Kopieer de link:', link); }
+        });
+        knop('Nieuwe link', async () => {
+          if(!confirm('De huidige link werkt meteen niet meer (bv. auto verkocht of in de garage). Doorgaan?')) return;
+          try{
+            const { data: token, error } = await sb.rpc('auto_beheer_zet', { p_email: email, p_pin: null, p_nieuwe_link: true });
+            if(error) throw error;
+            const link = autoLink(token);
+            try{ await navigator.clipboard.writeText(link); }catch(e){}
+            alert('Nieuwe link (ook gekopieerd):\n' + link);
+            renderBeheerAuto();
+          }catch(err){ fouten(err); }
+        });
+        knop(r.actief ? 'Uitschakelen' : 'Inschakelen', async () => {
+          try{ const { error } = await sb.rpc('auto_beheer_actief', { p_email: email, p_actief: !r.actief }); if(error) throw error; renderBeheerAuto(); }
+          catch(err){ fouten(err); }
+        });
+        knop('Verwijderen', async () => {
+          if(!confirm(`Aanmelden in de auto voor ${p.naam || email} verwijderen (link en pincode)?`)) return;
+          try{ const { error } = await sb.rpc('auto_beheer_verwijder', { p_email: email }); if(error) throw error; renderBeheerAuto(); }
+          catch(err){ fouten(err); }
+        });
+      }
+      body.appendChild(tr);
+    });
+    try{
+      const { data, error } = await sb.rpc('auto_logboek_lijst', { p_aantal: 30 });
+      if(error) throw error;
+      el('beheer-auto-log').innerHTML = (data || []).length
+        ? '<table class="verslagen-table"><tbody>' + data.map(x => `<tr><td>${autoDatum(x.tijd)}</td><td>${escapeHtml(x.email || '')}</td><td>${escapeHtml(x.resultaat || '')}</td><td>${escapeHtml(x.ip || '')}</td></tr>`).join('') + '</tbody></table>'
+        : 'Nog geen pogingen.';
+    }catch(err){ el('beheer-auto-log').textContent = 'Kon het logboek niet laden: ' + (err.message || err); }
+  }
   function openBeheerModal(){
     // Extra guard boven op het verbergen van de knop zelf (applyAccessRestrictions()) -- zelfde
     // patroon als de bestaande switchTab()-guard voor verborgen tabbladen.
@@ -47414,6 +47547,7 @@ window.CaCalcApp = {
     beheerRolSjablonenConcept = null; // telkens vers vanuit de bewaarde sjablonen
     renderBeheerTable();
     renderBeheerRollenTable();
+    renderBeheerAuto();
     el('beheer-modal').style.display = 'flex';
   }
   if(el('btn-beheer')){
