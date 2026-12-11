@@ -60,19 +60,49 @@ const cdp = await p.context().newCDPSession(p);
 a = await midden(p, `#kastwrap .modchip[data-id="${tid}"]`);
 const tp = (type, x, y)=> cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type==='touchEnd'?[]:[{x, y}]});
 await tp('touchStart', a.x, a.y); await p.waitForTimeout(650);
-ok(await p.$$eval('#kastwrap .slot-target', s=> s.length) > 0, 'touch: lang indrukken zet de verplaats-modus aan');
+ok(await p.$$eval('#kastwrap .group-selected', s=> s.length) === 1, 'touch: lang indrukken kiest de module (selectiemodus)');
+for(let i=1;i<=3;i++){ await tp('touchMove', a.x, a.y + 6*i); await p.waitForTimeout(40); }
 const tv = await p.$$eval('#kastwrap .rail-grid', gs=>{ const v = gs[1].querySelectorAll('.slot-target:not(.insert-point)'); const e=v[0].getBoundingClientRect(); return {x:e.left+e.width/2, y:e.top+e.height/2}; });
-for(let i=1;i<=10;i++){ await tp('touchMove', a.x + (tv.x-a.x)*i/10, a.y + (tv.y-a.y)*i/10); await p.waitForTimeout(20); }
+for(let i=1;i<=12;i++){ await tp('touchMove', a.x + (tv.x-a.x)*i/12, a.y + 18 + (tv.y-a.y-18)*i/12); await p.waitForTimeout(25); }
 await tp('touchEnd'); await p.waitForTimeout(500);
 na = await rijen(p);
-ok(na[1].includes(tid) && !na[0].includes(tid), 'touch: na slepen staat de module in rij 2');
-// 6. touch: lang indrukken zonder slepen -> verplaats-modus blijft, vakje aantikken werkt
-const tid2 = na[0][0];
-a = await midden(p, `#kastwrap .modchip[data-id="${tid2}"]`);
-await tp('touchStart', a.x, a.y); await p.waitForTimeout(650); await tp('touchEnd'); await p.waitForTimeout(300);
-ok(await p.$$eval('#kastwrap .slot-target', s=> s.length) > 0, 'touch: zonder slepen blijft de verplaats-modus aan');
-await p.$$eval('#kastwrap .rail-grid', gs=>{ const v = gs[1].querySelectorAll('.slot-target:not(.insert-point)'); v[0].click(); });
-await p.waitForTimeout(400);
-ok((await rijen(p))[1].includes(tid2), 'touch: daarna een vakje aantikken plaatst de module');
+ok(na[1].includes(tid) && !na[0].includes(tid), 'touch: lang indrukken en meteen slepen verplaatst de module');
+// 6. touch: lang indrukken, loslaten, bijtikken, dan een gekozen module lang indrukken + slepen = samen verplaatsen
+const [g1, g2] = [na[0][0], na[0][1]];
+a = await midden(p, `#kastwrap .modchip[data-id="${g1}"]`);
+await tp('touchStart', a.x, a.y); await p.waitForTimeout(650); await tp('touchEnd'); await p.waitForTimeout(400);
+ok(await p.$$eval('#kastwrap .group-selected', s=> s.length) === 1 && !(await p.$('#panel-zekeringen .mod-editor')), 'touch: na loslaten blijft de module gekozen (geen editor)');
+const b2 = await midden(p, `#kastwrap .modchip[data-id="${g2}"] .chip-code`);
+await tp('touchStart', b2.x, b2.y); await tp('touchEnd'); await p.waitForTimeout(400);
+ok(await p.$$eval('#kastwrap .group-selected', s=> s.length) === 2, 'touch: een tweede module bijgetikt');
+a = await midden(p, `#kastwrap .modchip[data-id="${g2}"]`);
+await tp('touchStart', a.x, a.y); await p.waitForTimeout(650);
+ok(await p.$$eval('#kastwrap .slot-target', s=> s.length) > 0 && !!(await p.$('.zk-sleep-ghost .zk-ghost-n')), 'touch: gekozen module lang indrukken tilt de groep op (teller op de kopie)');
+const tv2 = await p.$$eval('#kastwrap .rail-grid', gs=>{ const v = gs[1].querySelectorAll('.slot-target:not(.insert-point)'); const e=v[0].getBoundingClientRect(); return {x:e.left+e.width/2, y:e.top+e.height/2}; });
+for(let i=1;i<=12;i++){ await tp('touchMove', a.x + (tv2.x-a.x)*i/12, a.y + (tv2.y-a.y)*i/12); await p.waitForTimeout(25); }
+await tp('touchEnd'); await p.waitForTimeout(500);
+na = await rijen(p);
+ok(na[1].includes(g1) && na[1].includes(g2) && na[1].indexOf(g2) === na[1].indexOf(g1) + 1, 'touch: beide modules samen en in dezelfde volgorde naar rij 2');
+await p.close();
+// 7. muis: ingedrukt houden kiest, klikken kiest bij, slepen neemt de groep mee
+p = await open({viewport:{width:1400,height:1000}});
+voor = await rijen(p);
+const [m1, m2, m3] = voor[0];
+a = await midden(p, `#kastwrap .modchip[data-id="${m1}"]`);
+await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.waitForTimeout(600); await p.mouse.up(); await p.waitForTimeout(300);
+ok(await p.$$eval('#kastwrap .group-selected', s=> s.length) === 1 && !(await p.$('#panel-zekeringen .mod-editor')), 'muis: ingedrukt houden kiest de module');
+await p.click(`#kastwrap .modchip[data-id="${m2}"] .chip-code`); await p.waitForTimeout(250);
+await p.click(`#kastwrap .modchip[data-id="${m3}"] .chip-code`); await p.waitForTimeout(250);
+ok(await p.$$eval('#kastwrap .group-selected', s=> s.length) === 3, 'muis: twee bijgeklikt (3 gekozen)');
+a = await midden(p, `#kastwrap .modchip[data-id="${m2}"]`);
+await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move(a.x+10, a.y+10, {steps:3}); await p.waitForTimeout(250);
+ok((await p.textContent('.zk-sleep-ghost .zk-ghost-n')) === '3', 'muis: slepen van een gekozen module tilt alle 3 op');
+const mv = await p.$$eval('#kastwrap .rail-grid', gs=>{ const v = gs[1].querySelectorAll('.slot-target:not(.insert-point)'); const e=v[0].getBoundingClientRect(); return {x:e.left+e.width/2, y:e.top+e.height/2}; });
+await p.mouse.move(mv.x, mv.y, {steps:8}); await p.waitForTimeout(100);
+ok(await p.$$eval('.zk-sleep-doel, .zk-sleep-doel-mee', s=> s.length) >= 3, 'muis: de vakjes voor de hele groep lichten op');
+await p.mouse.up(); await p.waitForTimeout(500);
+na = await rijen(p);
+ok([m1,m2,m3].every(x=> na[1].includes(x)) && na[1].indexOf(m2) === na[1].indexOf(m1)+1 && na[1].indexOf(m3) === na[1].indexOf(m2)+1, 'muis: de 3 modules staan samen en in volgorde in rij 2');
+ok(await p.$$eval('#kastwrap .group-selected', s=> s.length) === 0 && await p.$$eval('#kastwrap .slot-target', s=> s.length) === 0, 'muis: daarna geen selectie of verplaats-modus meer');
 ok(errs.length === 0, 'geen JS-fouten ' + errs.slice(0,3).join(' | '));
 await b.close();

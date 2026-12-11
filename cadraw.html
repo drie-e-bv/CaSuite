@@ -9856,6 +9856,16 @@ function renderZekeringen(){
     selectedIds = new Set();
     rebuild();
   }
+  // 11/12/2026 (Peter: "press en hold, dan bijklikken en zo meerdere toestellen samen verslepen"):
+  // ingang voor makeDraggable -- lang indrukken start/uitbreidt de selectie, een gekozen module slepen neemt ze allemaal mee.
+  zkSelApi = {
+    isGekozen: (id)=> selectMode && selectedIds.has(id),
+    aantal: ()=> selectMode ? selectedIds.size : 0,
+    breedte: ()=> kast.rijen.flatMap(r=> r.items).filter(x=> selectedIds.has(x.id)).reduce((t, x)=> t + moduleBreedte(x), 0),
+    kies: (id)=>{ if(!selectMode){ selectMode = true; selectedIds = new Set(); movingRef = null; editingId = null; } selectedIds.add(id); rebuild(); },
+    tilOp: ()=> startMovingSelectie(),
+    stop: ()=>{ if(selectMode){ selectMode = false; selectedIds = new Set(); } }
+  };
 
   function selectModule(id){
     if(selectMode){
@@ -10047,7 +10057,7 @@ function renderZekeringen(){
       const codesNu = computeZekeringCodes();
       const diffsNu = kast.rijen.flatMap(r=> r.items).filter(x=> x.categorie==="Differentieel");
       const selAut = kast.rijen.flatMap(r=> r.items).filter(x=> selectedIds.has(x.id) && x.categorie==="Automaat" && !x.isRem);
-      const banner = el(`<div class="move-banner">🔲 Selectiemodus — tik componenten aan om te kiezen (${n} geselecteerd).
+      const banner = el(`<div class="move-banner">🔲 Selectiemodus — tik componenten aan om ze bij te kiezen (${n} geselecteerd). Sleep een gekozen component (of houd hem ingedrukt) om ze samen te verplaatsen.
         <button class="btn small primary" ${n===0?"disabled":""}>Verplaats geselecteerde</button>
         ${selAut.length ? `<button class="btn small zk-sel-herschik" title="automaten aan een ander differentieel hangen gaat via Herschikken">⇄ Herschikken…</button>` : ""}
         <button class="btn small ghost">Stoppen</button></div>`);
@@ -10882,14 +10892,28 @@ function computeInsertion(containerEl, itemsArray, originId, coord, axis, siblin
   return { insertIdx, boundary };
 }
 
+let zkSelApi = null; // gezet door renderZekeringen (selectie van meerdere modules)
 function makeDraggable(chip, item, removeFromSource, rebuildAll, onTap, onLongPress){
   let tapHandledAt = 0;
   const safeTap = ()=>{ tapHandledAt = Date.now(); onTap(); };
-  // Tikken = editor openen. Lang indrukken = verplaats-modus (vakjes verschijnen, tik er een aan).
-  // 11/12/2026 (Peter: "zekeringen gewoon kunnen verplaatsen door drag and drop"): met de muis meteen
-  // slepen en loslaten op de nieuwe plaats; op een touchscherm lang indrukken en dan met de vinger slepen.
-  // Loslaten gebeurt op dezelfde vakjes als bij tikken (zkSleepNaar), dus dezelfde regels gelden.
-  const kanSlepen = onLongPress || chip.classList.contains("staging-chip");
+  // Tikken = editor openen (of, in de selectiemodus, bijkiezen).
+  // 11/12/2026: slepen -- muis: meteen slepen; touch: lang indrukken en dan slepen. Loslaten op een vakje
+  // (zkSleepNaar), dus dezelfde regels als bij tikken.
+  // 11/12/2026 (Peter: "press en hold, dan bijklikken"): lang indrukken (muis én touch) kiest de module en
+  // zet de selectiemodus aan; daarna andere modules aantikken om bij te kiezen. Een gekozen module slepen
+  // (of opnieuw lang indrukken) neemt alle gekozen modules samen mee, in hun volgorde op de rail.
+  const isStaging = chip.classList.contains("staging-chip");
+  const kanSlepen = onLongPress || isStaging;
+  let inKast = false; // na een herbouw hangt deze chip niet meer in de pagina -- daarom onthouden
+  const zk = ()=>{ if(!isStaging && zkSelApi && (inKast || chip.closest("#kastwrap"))){ inKast = true; return zkSelApi; } return null; };
+  const sleepGroep = (ev, pointerId, naLangIndrukken)=>{
+    const api = zk();
+    const n = api.aantal(), br = api.breedte();
+    const bron = document.querySelector(`#kastwrap .modchip[data-id="${item.id}"]`) || chip;
+    const ghost = zkSleepGhost(bron, n, br);
+    api.tilOp();
+    zkSleepNaar(ghost, ev, pointerId, naLangIndrukken);
+  };
   chip.addEventListener("click", ()=>{
     if(Date.now() - tapHandledAt > 400) safeTap();
   });
@@ -10905,6 +10929,9 @@ function makeDraggable(chip, item, removeFromSource, rebuildAll, onTap, onLongPr
         cleanup();
         if(muis && kanSlepen){
           tapHandledAt = Date.now();
+          const api = zk();
+          if(api && api.isGekozen(item.id)){ sleepGroep(ev, e.pointerId, false); return; }
+          if(api) api.stop();
           const ghost = zkSleepGhost(chip);
           if(onLongPress) onLongPress();
           zkSleepNaar(ghost, ev, e.pointerId, false);
@@ -10920,29 +10947,59 @@ function makeDraggable(chip, item, removeFromSource, rebuildAll, onTap, onLongPr
       document.removeEventListener("pointercancel", onUp);
     };
     const onUp = ()=>{ cleanup(); };
-    const longPressTimer = (onLongPress && !muis) ? setTimeout(()=>{
+    const langIngedrukt = ()=>{
       if(cancelled) return;
       cleanup();
       tapHandledAt = Date.now(); // voorkomt dat de click-vangnet dit ook nog als tik opvat
       try{ navigator.vibrate && navigator.vibrate(35); }catch(err){}
+      const api = zk();
+      if(api){
+        if(api.isGekozen(item.id)){ sleepGroep({clientX:startX, clientY:startY}, e.pointerId, true); return; }
+        api.kies(item.id);
+        zkVolgNaKiezen(item.id, startX, startY, e.pointerId, (ev, naLang)=> sleepGroep(ev, e.pointerId, naLang));
+        return;
+      }
+      if(!onLongPress) return;
       const ghost = zkSleepGhost(chip);
       onLongPress();
       zkSleepNaar(ghost, {clientX:startX, clientY:startY}, e.pointerId, true);
-    }, 450) : null;
+    };
+    const longPressTimer = (zk() || (onLongPress && !muis)) ? setTimeout(langIngedrukt, 450) : null;
     document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerup", onUp);
     document.addEventListener("pointercancel", onUp);
   });
 }
+// Na lang indrukken (module gekozen): beweegt de aanwijzer daarna nog, dan meteen de selectie meeslepen;
+// loslaten zonder bewegen = gewoon in de selectiemodus blijven om bij te kiezen.
+function zkVolgNaKiezen(id, sx, sy, pointerId, sleep){
+  const geenScroll = (ev)=>{ if(ev.cancelable) ev.preventDefault(); };
+  document.addEventListener("touchmove", geenScroll, {passive:false});
+  const weg = ()=>{
+    document.removeEventListener("pointermove", onMove);
+    document.removeEventListener("pointerup", onUp);
+    document.removeEventListener("pointercancel", onUp);
+    document.removeEventListener("touchmove", geenScroll);
+  };
+  const onMove = (ev)=>{
+    if(pointerId != null && ev.pointerId !== pointerId) return;
+    if(Math.abs(ev.clientX - sx) > 8 || Math.abs(ev.clientY - sy) > 8){ weg(); sleep(ev, false); }
+  };
+  const onUp = ()=>{ weg(); const slik = (e)=>{ e.stopPropagation(); e.preventDefault(); }; document.addEventListener("click", slik, {capture:true, once:true}); setTimeout(()=> document.removeEventListener("click", slik, true), 250); };
+  document.addEventListener("pointermove", onMove);
+  document.addEventListener("pointerup", onUp);
+  document.addEventListener("pointercancel", onUp);
+}
 // Kopie van de module die de muis/vinger volgt tijdens het slepen.
-function zkSleepGhost(chip){
+function zkSleepGhost(chip, aantal, breedte){
   const r = chip.getBoundingClientRect();
   const g = chip.cloneNode(true);
-  g.classList.add("zk-sleep-ghost"); g.classList.remove("selected");
+  g.classList.add("zk-sleep-ghost"); g.classList.remove("selected", "group-selected");
+  if(aantal > 1){ const b = document.createElement("span"); b.className = "zk-ghost-n"; b.textContent = aantal; g.appendChild(b); }
   g.removeAttribute("data-id");
   g.style.width = r.width + "px"; g.style.height = r.height + "px";
   g.__dx = r.width / 2; g.__dy = r.height / 2;
-  g.__breedte = Math.max(1, parseInt(getComputedStyle(chip).getPropertyValue("--breedte")) || 1);
+  g.__breedte = breedte || Math.max(1, parseInt(getComputedStyle(chip).getPropertyValue("--breedte")) || 1);
   // binnen #cados-app houden, zodat de opmaak van de module mee blijft
   (chip.closest("#cados-app") || document.body).appendChild(g);
   return g;
@@ -11004,13 +11061,17 @@ function zkSleepNaar(ghost, startEv, pointerId, naLangIndrukken){
     document.body.classList.remove("zk-slepen");
     ghost.remove();
     const d = doel; markeer(null);
-    if(!bewogen) return; // touch: lang ingedrukt zonder slepen -> verplaats-modus blijft aan
     // de klik die de browser na het loslaten nog stuurt, mag niets anders openen
+    const slik = (e)=>{ e.stopPropagation(); e.preventDefault(); };
+    if(!bewogen){ // lang ingedrukt zonder slepen -> verplaats-modus blijft aan (vakje aantikken)
+      document.addEventListener("click", slik, {capture:true, once:true});
+      setTimeout(()=> document.removeEventListener("click", slik, true), 250);
+      return;
+    }
     if(d && ev && ev.type === "pointerup") d.click();
     else { const annuleer = document.querySelector("#moveBanner .move-banner button.ghost"); if(annuleer) annuleer.click(); }
-    const slik = (e)=>{ e.stopPropagation(); e.preventDefault(); };
-    document.addEventListener("click", slik, true);
-    setTimeout(()=> document.removeEventListener("click", slik, true), 350);
+    document.addEventListener("click", slik, {capture:true, once:true});
+    setTimeout(()=> document.removeEventListener("click", slik, true), 250);
   };
   document.addEventListener("pointermove", onMove);
   document.addEventListener("pointerup", stop);
@@ -54738,6 +54799,8 @@ input[type=checkbox], input[type=radio]{accent-color:var(--brand);}
 /* 11/12/2026: zekeringen slepen in de Zekeringkast */
 .zk-sleep-ghost, #cados-app .zk-sleep-ghost{position:fixed !important;z-index:9999;pointer-events:none;opacity:.88;box-shadow:0 8px 22px rgba(0,0,0,.25);transform:rotate(-2deg);margin:0 !important;}
 .zk-sleep-ghost .chip-add, .zk-sleep-ghost .chip-remove{display:none !important;}
+.zk-ghost-n{position:absolute;top:-9px;right:-9px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--brand);color:#FFFFFF;font:600 12px/22px "Jost","Century Gothic",sans-serif;text-align:center;}
+#cados-app .modchip.group-selected{outline:2px solid var(--brand);outline-offset:1px;background:var(--brand-soft);}
 body.zk-slepen, body.zk-slepen *{cursor:grabbing !important;user-select:none !important;-webkit-user-select:none !important;}
 #kastwrap .slot-target.zk-sleep-doel, #kastwrap .slot-target.zk-sleep-doel-mee{background:var(--brand) !important;border-color:var(--brand) !important;color:#FFFFFF !important;}
 #kastwrap .slot-target.insert-point.zk-sleep-doel{min-width:14px;}
