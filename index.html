@@ -8017,15 +8017,17 @@ function zkGroepenVenster(naKlaar){
     const sn = ov.querySelector(".zkg-snel"); if(sn) sn.addEventListener("click", ()=>{ ov.remove(); zkSnelOpnieuw(); });
     ov.querySelector(".zkg-netjes").addEventListener("click", ()=>{
       let n = 0;
+      const snapN = zkMomentopname();
       if(!zkMetFormaat(kast, ()=>{ n = zkNetjesOrdenen(kast); })) return;
-      save(); try{ uvSyncEnOpruimen(kast); }catch(e){}
+      save(); zkOngedaanAanbieden(snapN, "Netjes geordend"); try{ uvSyncEnOpruimen(kast); }catch(e){}
       teken(); toast(`Netjes geordend: ${n} rij(en) gebruikt van ${kast.rijen.length}.`);
     });
     ov.querySelectorAll(".zkg-diff").forEach(sel=> sel.addEventListener("change", e=>{
       const m = aut.find(x=> x.id===sel.closest("tr").dataset.id); if(!m || !e.target.value) return;
       const body = ov.querySelector(".modal-body"), y = body.scrollTop;
+      const snapH = zkMomentopname();
       if(!zkMetFormaat(kast, ()=> zkVerplaatsNaarDiff(kast, m, e.target.value))){ teken(); return; }
-      save();
+      save(); zkOngedaanAanbieden(snapH, "Automaat naar ander differentieel verplaatst");
       teken(); ov.querySelector(".modal-body").scrollTop = y;
     }));
   };
@@ -9743,7 +9745,7 @@ function renderZekeringen(){
       "Bouw je kast op: modules toevoegen, slepen of met een tik plaatsen, en automatisch genummerd.",
       `Kies het aantal modules per rij (18/24/36) — dit geldt voor de hele kast. Tik "+ module toevoegen", bouw de module op en sleep ze daarna naar de rail of tik op een leeg vakje om ze te plaatsen.
       Een differentieel krijgt automatisch een letter (A, B, C…); automaten die er aansluitend op volgen krijgen AA, AB, AC… Bij Automaat en Differentieel volgt de breedte automatisch uit het aantal polen (1 module per pool).
-      Een geplaatste module verplaatsen: met de muis gewoon slepen en loslaten op de nieuwe plaats; op een touchscherm lang indrukken en slepen (of loslaten en daarna een vakje aantikken). Alles vóór het hoofddifferentieel krijgt een aparte X-reeks (XA, XB…).
+      Een geplaatste module verplaatsen: met de muis gewoon slepen en loslaten op de nieuwe plaats (op een module: linkerhelft = ervoor, rechterhelft = erna). Meerdere samen: houd een module ingedrukt om ze te kiezen, tik er meer aan (een differentieel neemt zijn automaten mee) en sleep een gekozen module. Op een touchscherm: ingedrukt houden en dan slepen. Verkeerd? "Ongedaan maken" in de zwarte balk onderaan, of Ctrl+Z. Alles vóór het hoofddifferentieel krijgt een aparte X-reeks (XA, XB…).
       Meerdere fysieke kasten? Voeg er hieronder gerust bij — elke kast heeft zijn eigen, opnieuw startende lettering.`
     )}
     <!-- 23/11/2026: compacte werkbalk bovenaan (zelfde opbouw als de Driverkast), kast er direct onder -->
@@ -9758,7 +9760,6 @@ function renderZekeringen(){
         <span class="kw-sep"></span>
         <div class="zk-add-groep"><button class="addbtn" id="addModuleGlobal">+ Module toevoegen</button><button class="addbtn zk-add-bib" id="addModuleBib" title="een exact toestel (met tekening en klemmen) in deze kast zetten (naast de geselecteerde module, of op de eerste rij met plaats)">exact toestel</button></div>
         <button class="btn small" id="zkHerschik" title="Automaten naar een ander differentieel verplaatsen (lijst per groep) — ook Netjes ordenen en Snel opnieuw verdelen">⇄ Herschikken</button>
-        <button class="btn small" id="toggleSelect">Selecteren</button>
       </div></div>
     <div class="builder-layout">
       <div class="builder-main">
@@ -9861,14 +9862,21 @@ function renderZekeringen(){
     isGekozen: (id)=> selectMode && selectedIds.has(id),
     aantal: ()=> selectMode ? selectedIds.size : 0,
     breedte: ()=> kast.rijen.flatMap(r=> r.items).filter(x=> selectedIds.has(x.id)).reduce((t, x)=> t + moduleBreedte(x), 0),
-    kies: (id)=>{ if(!selectMode){ selectMode = true; selectedIds = new Set(); movingRef = null; editingId = null; } selectedIds.add(id); rebuild(); },
+    kies: (id)=>{ if(!selectMode){ selectMode = true; selectedIds = new Set(); movingRef = null; editingId = null; } zkGroepIds(id).forEach(x=> selectedIds.add(x)); rebuild(); },
     tilOp: ()=> startMovingSelectie(),
     stop: ()=>{ if(selectMode){ selectMode = false; selectedIds = new Set(); } }
   };
 
+  // 11/12/2026 (punt 2): een differentieel kiezen = meteen zijn automaten mee ("toestellen die aan elkaar hangen")
+  function zkGroepIds(id){
+    const m = kast.rijen.flatMap(r=> r.items).find(x=> x.id === id);
+    if(!m || m.categorie !== "Differentieel") return [id];
+    return [id, ...zkDiffGroep(kast, m).map(x=> x.id)];
+  }
   function selectModule(id){
     if(selectMode){
-      if(selectedIds.has(id)) selectedIds.delete(id); else selectedIds.add(id);
+      const groep = zkGroepIds(id);
+      if(selectedIds.has(id)) groep.forEach(x=> selectedIds.delete(x)); else groep.forEach(x=> selectedIds.add(x));
       rebuild();
       return;
     }
@@ -9891,6 +9899,19 @@ function renderZekeringen(){
   function movingBreedte(){
     return movingItems().reduce((s,it)=> s+moduleBreedte(it), 0);
   }
+  // 11/12/2026: bij verplaatsen de modules enkel van hun oude plaats halen -- NIET ontkoppelen
+  // (vroeger liep dit via de verwijder-functie: kringen/drivers/... verloren hun automaat), en uit élke rij
+  // (vroeger bleef een module bij "+" tussen modules in een andere rij ook op zijn oude plaats staan = dubbel).
+  function haalBronWeg(){
+    const items = movingItems();
+    if(stagingItem && items.includes(stagingItem)){ movingRef.removeFromSource(); return; }
+    const ids = new Set(items.map(it=> it.id));
+    state.zekeringen.kasten.forEach(k=> k.rijen.forEach(r=>{
+      let weg = false;
+      for(let i = r.items.length - 1; i >= 0; i--) if(ids.has(r.items[i].id)){ r.items.splice(i, 1); weg = true; }
+      if(weg) pruneLeegZekering(r);
+    }));
+  }
   function checkAutomatenCap(targetRij, items, insertVanafIdx){
     for(const item of items){
       if(item.categorie==="Automaat" && !item.isRem){
@@ -9905,6 +9926,7 @@ function renderZekeringen(){
   }
   function placeInto(targetRij, slotOffset){
     if(!movingRef) return;
+    const snap = zkMomentopname();
     slotOffset = slotOffset || 0;
     const items = movingItems();
     const idSet = new Set(items.map(it=>it.id));
@@ -9915,7 +9937,7 @@ function renderZekeringen(){
       alert(`Deze rij heeft daar geen plaats meer voor ${totaal} module(s)${slotOffset?` op die positie (${slotOffset} module(s) leegte ervoor)`:''}.`);
       return;
     }
-    movingRef.removeFromSource();
+    haalBronWeg();
     // De exacte, getikte plaats respecteren: als er vóór het gekozen vakje
     // nog lege modules zaten, die als een "Leeg"-vulling laten staan i.p.v.
     // de module(s) altijd naast de dichtstbijzijnde andere module te schuiven.
@@ -9929,10 +9951,12 @@ function renderZekeringen(){
     items.forEach(item=>{ if(targetRij.items.indexOf(item)===-1) targetRij.items.push(item); });
     pruneLeegZekering(targetRij);
     const wasEditing = editingId && idSet.has(editingId);
+    const nVerpl = items.length;
     movingRef = null;
     if(wasEditing) editingId = null;
     save();
     rebuild();
+    zkOngedaanAanbieden(snap, nVerpl > 1 ? nVerpl + " modules verplaatst" : "Module verplaatst");
   }
 
   // Plaatst de "opgetilde" module(s) rechtstreeks tússen twee bestaande, strak
@@ -9941,6 +9965,7 @@ function renderZekeringen(){
   // automatisch op, want die worden toch bij elke render vers herberekend.
   function placeAtArrayIndex(targetRij, targetIdx){
     if(!movingRef) return;
+    const snap = zkMomentopname();
     const items = movingItems();
     const idSet = new Set(items.map(it=>it.id));
     const used = targetRij.items.reduce((s,it)=> s + (idSet.has(it.id)?0:moduleBreedte(it)), 0);
@@ -9952,25 +9977,33 @@ function renderZekeringen(){
     if(!checkAutomatenCap(targetRij, items, targetIdx)) return;
     // Bij een reorder binnen dezelfde rij: bepaal de index-verschuiving per
     // reeds-aanwezig item vóórdat we ze allemaal verwijderen.
+    // invoegen vóór dit element van de rij (positie blijft kloppen na het weghalen van de bron)
+    const anker = targetRij.items[targetIdx] || null;
     const origIdx = items.map(it=> targetRij.items.indexOf(it));
-    items.forEach(it=>{ const i = targetRij.items.indexOf(it); if(i>=0) targetRij.items.splice(i,1); });
-    let idx = targetIdx;
+    haalBronWeg();
+    let idx = anker && targetRij.items.indexOf(anker) >= 0 ? targetRij.items.indexOf(anker) : targetIdx;
+    if(anker && targetRij.items.indexOf(anker) >= 0){ targetRij.items.splice(idx, 0, ...items); pruneLeegZekering(targetRij);
+      const wasEditing = editingId && idSet.has(editingId); const nVerpl = items.length; movingRef = null; if(wasEditing) editingId = null;
+      save(); rebuild(); zkOngedaanAanbieden(snap, nVerpl > 1 ? nVerpl + " modules verplaatst" : "Module verplaatst"); return; }
     const verschovenVoor = origIdx.filter(i=> i!==-1 && i<targetIdx).length;
     idx = Math.max(0, idx - verschovenVoor);
     idx = Math.min(idx, targetRij.items.length);
     targetRij.items.splice(idx, 0, ...items);
     pruneLeegZekering(targetRij);
     const wasEditing = editingId && idSet.has(editingId);
+    const nVerpl = items.length;
     movingRef = null;
     if(wasEditing) editingId = null;
     save();
     rebuild();
+    zkOngedaanAanbieden(snap, nVerpl > 1 ? nVerpl + " modules verplaatst" : "Module verplaatst");
   }
 
   // Plaatst de "opgetilde" module(s) ergens middenin een bestaand Leeg-vulstuk
   // (splitst dat Leeg-stuk automatisch op in een stukje ervoor/erna, als dat nodig is).
   function placeIntoLeegSplit(targetRij, leegItem, subIndex){
     if(!movingRef) return;
+    const snap = zkMomentopname();
     const items = movingItems();
     const idSet = new Set(items.map(it=>it.id));
     const totalW = moduleBreedte(leegItem);
@@ -9988,7 +10021,7 @@ function renderZekeringen(){
       // maar als het item toevallig al in DEZE rij zat (reorder), splitsen we
       // 'm ook lokaal alvast weg zodat de index-berekening klopt.
     });
-    movingRef.removeFromSource();
+    haalBronWeg();
     const idx = targetRij.items.indexOf(leegItem);
     if(idx===-1){ movingRef=null; rebuild(); return; }
     const vervanging = [];
@@ -9998,10 +10031,12 @@ function renderZekeringen(){
     targetRij.items.splice(idx, 1, ...vervanging);
     pruneLeegZekering(targetRij);
     const wasEditing = editingId && idSet.has(editingId);
+    const nVerpl = items.length;
     movingRef = null;
     if(wasEditing) editingId = null;
     save();
     rebuild();
+    zkOngedaanAanbieden(snap, nVerpl > 1 ? nVerpl + " modules verplaatst" : "Module verplaatst");
   }
 
   function rebuild(){
@@ -10035,7 +10070,7 @@ function renderZekeringen(){
         requestAnimationFrame(()=>{ const r = stagingSlot.getBoundingClientRect(); if(r.top < 0 || r.top > window.innerHeight - 120) stagingSlot.scrollIntoView({block:"start", behavior:"smooth"}); });
       }
     }
-    const selectBtn = wrap.querySelector("#toggleSelect");
+    const selectBtn = null; // 11/12/2026: knop Selecteren weg (ingedrukt houden kiest)
     if(selectBtn){
       selectBtn.textContent = selectMode ? "Selecteren (aan)" : "Selecteren";
       selectBtn.classList.toggle("primary", selectMode);
@@ -10056,16 +10091,14 @@ function renderZekeringen(){
       const codesNu = computeZekeringCodes();
       const diffsNu = kast.rijen.flatMap(r=> r.items).filter(x=> x.categorie==="Differentieel");
       const selAut = kast.rijen.flatMap(r=> r.items).filter(x=> selectedIds.has(x.id) && x.categorie==="Automaat" && !x.isRem);
-      const banner = el(`<div class="move-banner">🔲 Selectiemodus — tik componenten aan om ze bij te kiezen (${n} geselecteerd). Sleep een gekozen component (of houd hem ingedrukt) om ze samen te verplaatsen.
+      const banner = el(`<div class="move-banner">🔲 ${n} gekozen — tik er meer aan om bij te kiezen (een differentieel neemt zijn automaten mee). Sleep een gekozen component om ze samen te verplaatsen, of:
         <button class="btn small primary" ${n===0?"disabled":""}>Verplaats geselecteerde</button>
-        ${selAut.length ? `<button class="btn small zk-sel-herschik" title="automaten aan een ander differentieel hangen gaat via Herschikken">⇄ Herschikken…</button>` : ""}
         <button class="btn small ghost">Stoppen</button></div>`);
       const knoppen = banner.querySelectorAll("button:not(.zk-sel-herschik)");
       knoppen[0].addEventListener("click", startMovingSelectie);
       knoppen[knoppen.length-1].addEventListener("click", toggleSelectMode);
       // 22/11/2026 (punt 9): de keuzelijst "Naar differentieel…" is weg -- Herschikken is de hoofdroute.
-      const hb = banner.querySelector(".zk-sel-herschik");
-      if(hb) hb.addEventListener("click", ()=>{ selectedIds.clear(); selectMode = false; zkGroepenVenster(()=> selectTab("zekeringen")); });
+      void selAut; void codesNu; void diffsNu;
       moveBanner.appendChild(banner);
     }
   }
@@ -10098,7 +10131,7 @@ function renderZekeringen(){
   });
   wrap.querySelector("#zkHerschik").addEventListener("click", ()=> zkGroepenVenster(()=> selectTab("zekeringen")));
   // 22/11/2026 (punt 25): de melding "nog niet verdeeld" staat nu in de stappenbalk Dossierverloop.
-  wrap.querySelector("#toggleSelect").addEventListener("click", toggleSelectMode);
+  // 11/12/2026: knop Selecteren is weg -- ingedrukt houden kiest een module (zie makeDraggable)
 
   wrap.querySelector("#addModuleGlobal").addEventListener("click", ()=>{
     // Meteen een module klaarzetten met verstandige standaardwaarden — geen
@@ -10247,18 +10280,20 @@ function renderRij(rij, ri, rebuildAll, codes, editingId, selectModule, movingRe
   if(!upBtn.disabled) upBtn.addEventListener("click", ()=>{
     const idx = kast.rijen.indexOf(rij);
     if(idx>0){
+      const snapR = zkMomentopname();
       kast.rijen.splice(idx,1);
       kast.rijen.splice(idx-1,0,rij);
-      save(); rebuildAll();
+      save(); rebuildAll(); zkOngedaanAanbieden(snapR, "Rij omhoog");
     }
   });
   const downBtn = card.querySelector(".rij-down");
   if(!downBtn.disabled) downBtn.addEventListener("click", ()=>{
     const idx = kast.rijen.indexOf(rij);
     if(idx>=0 && idx<kast.rijen.length-1){
+      const snapR = zkMomentopname();
       kast.rijen.splice(idx,1);
       kast.rijen.splice(idx+1,0,rij);
-      save(); rebuildAll();
+      save(); rebuildAll(); zkOngedaanAanbieden(snapR, "Rij omlaag");
     }
   });
 
@@ -10555,9 +10590,9 @@ function renderModuleEditor(m, codes, rebuildAll, selectModule, onDelete, rij, s
         </label>
       </div>` : ""}
       ${(cat==="Automaat" && !m.isRem) ? `<div class="field wide">
-        <label>Gekoppeld aan differentieel</label>
+        <label>Naar differentieel</label>
         <select class="me-linkdiff">
-          <option value="">Automatisch (op basis van plaats op de rail)</option>
+          <option value="">Automatisch (volgt de plaats op de rail)</option>
           ${allDifferentielen.map(d=>`<option value="${d.id}" ${m.linkedDiffId===d.id?"selected":""}>${escapeHtml(codes[d.id]||"?")}${d.isHoofd?" — hoofddifferentieel":""}${d.naam?" · "+escapeHtml(d.naam):""}</option>`).join("")}
         </select>
         <div class="hint" style="margin-top:4px;">Kies een ander differentieel: de automaat verhuist op de rail mee naar die groep (achter de laatste automaat). Alles in één keer herschikken: "⇄ Herschikken" in de werkbalk.</div>
@@ -10598,9 +10633,9 @@ function renderModuleEditor(m, codes, rebuildAll, selectModule, onDelete, rij, s
   const moveBtn = box.querySelector(".me-move");
   if(moveBtn) moveBtn.addEventListener("click", ()=> startMoving());
   { const dgN = box.querySelector(".me-dg-nieuw"), dgR = box.querySelector(".me-dg-rij");
-    const doe = (doel)=>{ const kast = huidigeZekeringKast(); const r = zkVerplaatsDiffGroep(kast, m, doel);
+    const doe = (doel)=>{ const kast = huidigeZekeringKast(); const snapG = zkMomentopname(); const r = zkVerplaatsDiffGroep(kast, m, doel);
       if(!r.ok){ toast("⚠️ " + r.reden); if(dgR) dgR.value = ""; return; }
-      save(); rebuildAll(); toast(`Differentieel met ${r.n - 1} automaat/automaten verplaatst`); };
+      save(); rebuildAll(); zkOngedaanAanbieden(snapG, `Differentieel met ${r.n - 1} automaat/automaten verplaatst`); };
     if(dgN) dgN.addEventListener("click", ()=> doe("nieuw"));
     if(dgR) dgR.addEventListener("change", ()=>{ if(dgR.value!=="") doe(parseInt(dgR.value)); }); }
   box.querySelector(".me-close").addEventListener("click", ()=> selectModule(m.id));
@@ -10647,9 +10682,11 @@ function renderModuleEditor(m, codes, rebuildAll, selectModule, onDelete, rij, s
         return;
       }
     }
+    const snapD = zkMomentopname();
     if(nieuweId){ const k = kastVanModule(m.id) || huidigeZekeringKast(); if(!zkMetFormaat(k, ()=> zkVerplaatsNaarDiff(k, m, nieuweId))){ rebuildAll(); return; } }
     else m.linkedDiffId = null;
     save(); rebuildAll();
+    if(nieuweId) zkOngedaanAanbieden(snapD, "Automaat naar ander differentieel verplaatst");
   });
   box.querySelector(".me-cat").addEventListener("change", e=>{
     const newCat = e.target.value;
@@ -10892,6 +10929,39 @@ function computeInsertion(containerEl, itemsArray, originId, coord, axis, siblin
 }
 
 let zkSelApi = null; // gezet door renderZekeringen (selectie van meerdere modules)
+// 11/12/2026 (Peter, punt 1): ongedaan maken na een verplaatsing in de zekeringkast.
+// Vóór elke verplaatsing een kopie van state.zekeringen; na afloop een balk "… — Ongedaan maken" (en Ctrl+Z).
+const zkOngedaanStapel = [];
+function zkMomentopname(){ return { json: JSON.stringify(state.zekeringen), kastId: zekeringHuidigeKastId }; }
+function zkOngedaanAanbieden(snap, tekst){
+  if(!snap || snap.json === JSON.stringify(state.zekeringen)) return;
+  zkOngedaanStapel.push(snap); if(zkOngedaanStapel.length > 20) zkOngedaanStapel.shift();
+  let b = document.getElementById("zk-ongedaan");
+  if(!b){ b = document.createElement("div"); b.id = "zk-ongedaan"; b.setAttribute("role", "status"); document.body.appendChild(b); }
+  b.innerHTML = "";
+  const t = document.createElement("span"); t.textContent = tekst || "Verplaatst";
+  const k = document.createElement("button"); k.type = "button"; k.textContent = "Ongedaan maken";
+  k.addEventListener("click", ()=> zkOngedaanMaken());
+  b.appendChild(t); b.appendChild(k); b.classList.add("toon");
+  clearTimeout(zkOngedaanAanbieden._h);
+  zkOngedaanAanbieden._h = setTimeout(()=> b.classList.remove("toon"), 7000);
+}
+function zkOngedaanMaken(){
+  const snap = zkOngedaanStapel.pop(); if(!snap) return false;
+  state.zekeringen = JSON.parse(snap.json);
+  if(state.zekeringen.kasten.some(k=> k.id === snap.kastId)) zekeringHuidigeKastId = snap.kastId;
+  save(); selectTab("zekeringen");
+  const b = document.getElementById("zk-ongedaan");
+  if(b){ b.innerHTML = ""; const t = document.createElement("span"); t.textContent = "Ongedaan gemaakt"; b.appendChild(t); b.classList.add("toon");
+    clearTimeout(zkOngedaanAanbieden._h); zkOngedaanAanbieden._h = setTimeout(()=> b.classList.remove("toon"), 2500); }
+  return true;
+}
+document.addEventListener("keydown", (e)=>{
+  if(!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || (e.key !== "z" && e.key !== "Z")) return;
+  if(!document.getElementById("panel-zekeringen") || e.target.closest("input, textarea, select, [contenteditable]")) return;
+  if(!zkOngedaanStapel.length) return;
+  e.preventDefault(); zkOngedaanMaken();
+});
 function makeDraggable(chip, item, removeFromSource, rebuildAll, onTap, onLongPress){
   let tapHandledAt = 0;
   const safeTap = ()=>{ tapHandledAt = Date.now(); onTap(); };
@@ -11031,10 +11101,12 @@ function zkSleepNaar(ghost, startEv, pointerId, naLangIndrukken){
   };
   const markeer = (d)=>{
     if(doel === d) return;
-    document.querySelectorAll(".zk-sleep-doel, .zk-sleep-doel-mee").forEach(x=> x.classList.remove("zk-sleep-doel", "zk-sleep-doel-mee"));
+    document.querySelectorAll(".zk-sleep-doel, .zk-sleep-doel-mee, .zk-invoeg-voor").forEach(x=> x.classList.remove("zk-sleep-doel", "zk-sleep-doel-mee", "zk-invoeg-voor"));
     doel = d;
     if(!doel) return;
     doel.classList.add("zk-sleep-doel");
+    // tussen twee modules: de "+"-vakjes zijn tijdens het slepen verborgen -- toon een invoeglijn op de module erna
+    if(doel.classList.contains("insert-point") && doel.nextElementSibling) doel.nextElementSibling.classList.add("zk-invoeg-voor");
     // een vrij vakje: ook de volgende vakjes tonen die de module inneemt
     if(!doel.classList.contains("insert-point")){
       let n = doel.nextElementSibling;
@@ -54802,7 +54874,15 @@ input[type=checkbox], input[type=radio]{accent-color:var(--brand);}
 #cados-app .modchip.group-selected{outline:2px solid var(--brand);outline-offset:1px;background:var(--brand-soft);}
 body.zk-slepen, body.zk-slepen *{cursor:grabbing !important;user-select:none !important;-webkit-user-select:none !important;}
 #kastwrap .slot-target.zk-sleep-doel, #kastwrap .slot-target.zk-sleep-doel-mee{background:var(--brand) !important;border-color:var(--brand) !important;color:#FFFFFF !important;}
-#kastwrap .slot-target.insert-point.zk-sleep-doel{min-width:14px;}
+/* tijdens het slepen geen "+"-vakjes tussen de modules (de rail verspringt dan niet); invoegen = linker-/rechterhelft van een module */
+body.zk-slepen #kastwrap .slot-target.insert-point{display:none !important;}
+#kastwrap .modchip.zk-invoeg-voor{box-shadow:-5px 0 0 0 var(--brand);}
+#zk-ongedaan{position:fixed;left:50%;bottom:24px;transform:translate(-50%, 20px);opacity:0;pointer-events:none;z-index:9000;display:flex;align-items:center;gap:14px;
+  padding:10px 12px 10px 18px;border-radius:999px;background:#000000;color:#FFFFFF;font:400 15px "Jost","Century Gothic",sans-serif;transition:opacity .15s, transform .15s;box-shadow:0 8px 24px rgba(0,0,0,.25);}
+#zk-ongedaan.toon{opacity:1;transform:translate(-50%, 0);pointer-events:auto;}
+#zk-ongedaan button{font:inherit;font-weight:500;border:0;border-radius:999px;background:#FFFFFF;color:#000000;padding:6px 14px;cursor:pointer;}
+@media (max-width:720px){ #zk-ongedaan{bottom:84px;} }
+@media (prefers-reduced-motion:reduce){ #zk-ongedaan{transition:none;} }
 @media (hover:hover){ #kastwrap .modchip[data-id]:not(.cat-vrij){cursor:grab;} }
 /* Lijst / Plan / Uitvoering als schakelaar */
 #cados-app .zk-weergaven{background:var(--bol-3);border-radius:999px;padding:3px;gap:0;flex-wrap:nowrap;}

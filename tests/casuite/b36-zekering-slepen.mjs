@@ -1,5 +1,5 @@
 // Zekeringkast: modules verplaatsen met slepen (11/12/2026). Muis: meteen slepen; touch: lang indrukken + slepen.
-// Vereist stub3.js in de cwd en een server op poort 8771 met de repo als root.
+// Vereist stub3.js in de cwd en de testkopie (met testhaakje window.__cdEval) op poort 8790.
 import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
 import { readFileSync } from 'node:fs';
 const STUB = readFileSync('stub3.js','utf-8');
@@ -9,7 +9,7 @@ const errs=[];
 async function open(opts){
   const ctx=await b.newContext(opts); const p=await ctx.newPage(); p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',d=>d.accept());
   await p.route(/^https?:\/\/(?!localhost)/, r=> /supabase-js/.test(r.request().url()) ? r.fulfill({body:STUB, contentType:'text/javascript'}) : r.fulfill({body:'', contentType:'text/javascript'}));
-  await p.goto('http://localhost:8771/cados.html'); await p.waitForTimeout(2500);
+  await p.goto('http://localhost:8790/cados.html'); await p.waitForTimeout(2500);
   await p.evaluate(()=>{ const s=document.getElementById('global-project-select'); s.value='p1'; s.dispatchEvent(new Event('change',{bubbles:true})); });
   await p.waitForTimeout(2000);
   await p.evaluate(()=>{ const h=document.getElementById('cados-project-hint-card'); if(h) h.style.display='none'; const w=document.getElementById('cados-app-wrap'); if(w) w.style.display=''; });
@@ -68,7 +68,7 @@ await tp('touchEnd'); await p.waitForTimeout(500);
 na = await rijen(p);
 ok(na[1].includes(tid) && !na[0].includes(tid), 'touch: lang indrukken en meteen slepen verplaatst de module');
 // 6. touch: lang indrukken, loslaten, bijtikken, dan een gekozen module lang indrukken + slepen = samen verplaatsen
-const [g1, g2] = [na[0][0], na[0][1]];
+const [g1, g2] = await p.$$eval('#kastwrap .rail-grid', gs=> [...gs[0].querySelectorAll('.modchip.cat-Automaat')].slice(0,2).map(c=> c.dataset.id));
 a = await midden(p, `#kastwrap .modchip[data-id="${g1}"]`);
 await tp('touchStart', a.x, a.y); await p.waitForTimeout(650); await tp('touchEnd'); await p.waitForTimeout(400);
 ok(await p.$$eval('#kastwrap .group-selected', s=> s.length) === 1 && !(await p.$('#panel-zekeringen .mod-editor')), 'touch: na loslaten blijft de module gekozen (geen editor)');
@@ -87,7 +87,7 @@ await p.close();
 // 7. muis: ingedrukt houden kiest, klikken kiest bij, slepen neemt de groep mee
 p = await open({viewport:{width:1400,height:1000}});
 voor = await rijen(p);
-const [m1, m2, m3] = voor[0];
+const [m1, m2, m3] = await p.$$eval('#kastwrap .rail-grid', gs=> [...gs[0].querySelectorAll('.modchip[data-id]:not(.cat-Differentieel):not(.cat-Leeg)')].slice(0,3).map(c=> c.dataset.id));
 a = await midden(p, `#kastwrap .modchip[data-id="${m1}"]`);
 await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.waitForTimeout(600); await p.mouse.up(); await p.waitForTimeout(300);
 ok(await p.$$eval('#kastwrap .group-selected', s=> s.length) === 1 && !(await p.$('#panel-zekeringen .mod-editor')), 'muis: ingedrukt houden kiest de module');
@@ -104,5 +104,36 @@ await p.mouse.up(); await p.waitForTimeout(500);
 na = await rijen(p);
 ok([m1,m2,m3].every(x=> na[1].includes(x)) && na[1].indexOf(m2) === na[1].indexOf(m1)+1 && na[1].indexOf(m3) === na[1].indexOf(m2)+1, 'muis: de 3 modules staan samen en in volgorde in rij 2');
 ok(await p.$$eval('#kastwrap .group-selected', s=> s.length) === 0 && await p.$$eval('#kastwrap .slot-target', s=> s.length) === 0, 'muis: daarna geen selectie of verplaats-modus meer');
+// 8. bugfix: verplaatsen houdt koppelingen (kring/driver blijft aan zijn automaat) en maakt geen dubbel bij "+" in een andere rij
+await p.close();
+p = await open({viewport:{width:1400,height:1000}});
+voor = await rijen(p);
+const kAut = voor[0][1];
+await p.evaluate(id=> window.__cdEval(`state.kringen.items.push({id:'kr-test', naam:'Testkring', zekeringModuleId:'${id}'}); save();`), kAut);
+await p.click(`#kastwrap .modchip[data-id="${kAut}"] .chip-code`); await p.waitForTimeout(300);
+await p.click('#panel-zekeringen .me-move'); await p.waitForTimeout(300);
+await p.$$eval('#kastwrap .rail-grid', gs=> gs[1].querySelector('.insert-point').click()); await p.waitForTimeout(400);
+na = await rijen(p);
+ok(na[1].includes(kAut) && !na[0].includes(kAut), '"+" in een andere rij: module verhuist (geen dubbel meer)');
+ok(await p.evaluate(()=> window.__cdEval("state.kringen.items.find(k=>k.id==='kr-test').zekeringModuleId")) === kAut, 'na verplaatsen blijft de kring aan zijn automaat gekoppeld');
+// 9. ongedaan maken (knop en Ctrl+Z)
+ok(await p.isVisible('#zk-ongedaan.toon button'), 'balk "Ongedaan maken" verschijnt');
+await p.click('#zk-ongedaan button'); await p.waitForTimeout(500);
+ok(JSON.stringify(await rijen(p)) === JSON.stringify(voor), 'Ongedaan maken zet alles terug');
+a = await midden(p, `#kastwrap .modchip[data-id="${voor[0][2]}"]`);
+await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move(a.x+10, a.y+10, {steps:3}); await p.waitForTimeout(200);
+const v3 = await p.$$eval('#kastwrap .rail-grid', gs=>{ const v = gs[1].querySelectorAll('.slot-target:not(.insert-point)'); const e=v[0].getBoundingClientRect(); return {x:e.left+e.width/2, y:e.top+e.height/2}; });
+ok(await p.$$eval('#kastwrap .insert-point', s=> s.filter(x=> x.offsetParent).length) === 0, 'tijdens slepen geen "+"-vakjes tussen de modules');
+await p.mouse.move(v3.x, v3.y, {steps:6}); await p.mouse.up(); await p.waitForTimeout(400);
+ok((await rijen(p))[1].includes(voor[0][2]), 'gesleept');
+await p.mouse.click(1300, 950); await p.keyboard.press('Control+z'); await p.waitForTimeout(500);
+ok(JSON.stringify(await rijen(p)) === JSON.stringify(voor), 'Ctrl+Z zet het terug');
+// 10. differentieel ingedrukt houden kiest zijn automaten mee
+const diffId = await p.$$eval('#kastwrap .rail-grid', gs=> [...gs[1].querySelectorAll('.modchip.cat-Differentieel')][0].dataset.id);
+a = await midden(p, `#kastwrap .modchip[data-id="${diffId}"]`);
+await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.waitForTimeout(600); await p.mouse.up(); await p.waitForTimeout(300);
+const gek = await p.$$eval('#kastwrap .group-selected', s=> s.length);
+ok(gek >= 2, 'differentieel ingedrukt houden kiest ook zijn automaten (' + gek + ' gekozen)');
+ok(!(await p.$('#toggleSelect')), 'knop Selecteren is weg');
 ok(errs.length === 0, 'geen JS-fouten ' + errs.slice(0,3).join(' | '));
 await b.close();
