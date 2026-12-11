@@ -1,0 +1,56 @@
+// Zekeringkast › ⇅ Opnieuw sorteren (11/12/2026): driverkasten naar het hoofddifferentieel, reserves samen,
+// REM blijft achter het hoofddifferentieel, overige modules per soort, ongedaan maken.
+// Vereist stub3.js in de cwd en de testkopie (met testhaakje window.__cdEval) op poort 8790.
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { readFileSync } from 'node:fs';
+const STUB = readFileSync('stub3.js','utf-8');
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const ok=(c,m)=>console.log((c?'OK  ':'FOUT')+' '+m);
+const errs=[]; const p=await b.newPage({viewport:{width:1500,height:1000}}); p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',d=>d.accept());
+await p.route(/^https?:\/\/(?!localhost)/, r=> /supabase-js/.test(r.request().url()) ? r.fulfill({body:STUB, contentType:'text/javascript'}) : r.fulfill({body:'', contentType:'text/javascript'}));
+await p.goto('http://localhost:8790/cados.html'); await p.waitForTimeout(2500);
+await p.evaluate(()=>{ const s=document.getElementById('global-project-select'); s.value='p1'; s.dispatchEvent(new Event('change',{bubbles:true})); });
+await p.waitForTimeout(2000);
+await p.evaluate(()=> window.__cdEval(`
+  const M = (categorie, naam, x)=> Object.assign({id: 'm' + Math.random().toString(36).slice(2,8), categorie, naam, breedte: 2, polen: '2P'}, x||{});
+  const H = M('Differentieel','HOOFD',{isHoofd:true, mA:'300mA', polen:'4P', breedte:4, id:'H'});
+  const D1 = M('Differentieel','DIFF 1',{mA:'30mA', id:'D1'}), D2 = M('Differentieel','DIFF 2',{mA:'30mA', id:'D2'}), DR = M('Differentieel','RESERVE',{mA:'30mA', id:'DR'});
+  const items = [H, M('Automaat','REMAUTOMAAT',{A:'80A', id:'REM', linkedDiffId:'H'}), M('Automaat','OVEN',{A:'20A', linkedDiffId:'H'}), M('Automaat','Reserve',{A:'20A', id:'R0', linkedDiffId:'H'}),
+    M('Voeding','KNX voeding',{id:'V1'}),
+    D1, M('Automaat','STOPCONTACTEN KEUKEN',{A:'20A', linkedDiffId:'D1'}), M('Automaat','RESERVE',{A:'20A', id:'R1', linkedDiffId:'D1'}), M('Automaat','DRIVERKAST 1',{A:'16A', id:'DK1', linkedDiffId:'D1'}), M('Automaat','WASMACHINE',{A:'20A', linkedDiffId:'D1'}),
+    D2, M('Automaat','STOPCONTACTEN LIVING',{A:'20A', linkedDiffId:'D2'}), M('Automaat','VERLICHTING',{A:'16A', id:'VL', linkedDiffId:'D2'}), M('Automaat','RESERVE',{A:'20A', id:'R2', linkedDiffId:'D2'}),
+    M('HVAC','Verwarmingsactor',{id:'HV'}), M('Relais','Schakelactor',{id:'RE'}),
+    DR];
+  const k = state.zekeringen.kasten[0]; k.maat = 24; k.formaatVast = false;
+  k.rijen = [newRij(), newRij(), newRij()]; k.rijen[0].items = items.slice(0,10); k.rijen[1].items = items.slice(10);
+  zekeringHuidigeKastId = k.id; save();`));
+await p.evaluate(()=>{ const h=document.getElementById('cados-project-hint-card'); if(h) h.style.display='none'; const w=document.getElementById('cados-app-wrap'); if(w) w.style.display=''; });
+await p.$eval('#tabgroups button[data-grp="Elektro"]', b=>b.click()); await p.waitForTimeout(300);
+await p.click('#tabbar button[data-id="zekeringen"]'); await p.waitForTimeout(800);
+ok(await p.$('#zkSorteer') !== null, 'knop "Opnieuw sorteren" in de werkbalk');
+await p.click('#zkSorteer'); await p.waitForTimeout(400);
+ok(await p.$eval('#zks-modal .zks-res-doel', s=> s.value) === 'DR', 'reserves standaard naar het differentieel "RESERVE"');
+ok(await p.$eval('#zks-modal .zks-drv-doel', s=> s.value) === 'H', 'driverkasten standaard naar het hoofddifferentieel');
+const vb = await p.$eval('#zks-modal .zks-voorbeeld', e=> e.innerText);
+ok(/DRIVERKAST 1/.test(vb) && /4 automaat/.test(vb), 'voorbeeld toont de verhuizingen (' + vb.split('\n')[0] + ')');
+await p.click('#zks-modal .zks-vs'); await p.waitForTimeout(200);
+ok(/VERLICHTING/.test(await p.$eval('#zks-modal .zks-voorbeeld', e=> e.innerText)), 'verlichting/sturing optioneel mee');
+await p.click('#zks-modal .zks-vs'); await p.waitForTimeout(200);
+await p.click('#zks-modal .zks-ok'); await p.waitForTimeout(800);
+const r = await p.evaluate(()=> window.__cdEval(`(()=>{ const k = state.zekeringen.kasten[0], f = k.rijen.flatMap(r=> r.items), w = id=> f.find(x=> x.id===id);
+  return JSON.stringify({dk: w('DK1').linkedDiffId, r0: w('R0').linkedDiffId, r1: w('R1').linkedDiffId, r2: w('R2').linkedDiffId, vl: w('VL').linkedDiffId,
+    na: f.map(x=> x.id).indexOf('REM') - f.map(x=> x.id).indexOf('H'), volg: f.map(x=> x.naam).join(','), rijen: k.rijen.length, n: f.length}); })()`));
+const R = JSON.parse(r);
+ok(R.dk === 'H', 'driverkast hangt nu aan het hoofddifferentieel');
+ok(R.r1 === 'DR' && R.r2 === 'DR' && R.r0 === 'DR', 'reserves samen op het reservedifferentieel');
+ok(R.vl === 'D2', 'verlichting bleef (optie uit)');
+ok(R.na === 1, 'REM blijft vlak achter het hoofddifferentieel');
+ok(/OVEN,DRIVERKAST 1,DIFF 1/.test(R.volg), 'driverkast achteraan in de groep van het hoofddifferentieel');
+ok(/RESERVE,Reserve,RESERVE,RESERVE/.test(R.volg), 'reserves samen achter het reservedifferentieel');
+ok(/KNX voeding,Schakelactor,Verwarmingsactor$/.test(R.volg), 'overige modules per soort samen achteraan (' + R.volg.split(',').slice(-3).join(',') + ')');
+ok(R.rijen === 3 && R.n === 17, 'zelfde aantal rijen en modules');
+ok(await p.$eval('#zk-ongedaan', e=> getComputedStyle(e).display !== 'none' && /gesorteerd/i.test(e.innerText)).catch(()=> false), 'balk "Ongedaan maken" verschijnt');
+await p.keyboard.press('Control+z'); await p.waitForTimeout(600);
+ok(await p.evaluate(()=> window.__cdEval(`state.zekeringen.kasten[0].rijen.flatMap(r=> r.items).find(x=> x.id==='DK1').linkedDiffId`)) === 'D1', 'ongedaan maken zet alles terug');
+ok(!errs.length, 'geen fouten ' + errs.join(' | '));
+await b.close();

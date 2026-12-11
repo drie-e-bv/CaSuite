@@ -7909,7 +7909,8 @@ function zkMetFormaat(kast, fn){
 }
 // ⇅ Netjes ordenen: elk differentieel met zijn automaten aaneen, binnen het HUIDIGE formaat (aantal rijen en
 // modules per rij blijven). Modules behouden hun id -> koppelingen, kringen en draden blijven bestaan.
-function zkNetjesOrdenen(kast){
+function zkNetjesOrdenen(kast, opts){
+  opts = opts || {};
   zkVastKoppelen(kast);
   const maat = kast.maat || 24, bw = x=> moduleBreedte(x);
   const flat = []; kast.rijen.forEach(r=> r.items.forEach(x=> flat.push(x)));
@@ -7925,9 +7926,13 @@ function zkNetjesOrdenen(kast){
       (diffGezien ? na : voor).push(x); return;
     }
     if(x.categorie==="Leeg"){ if(cur && groepen.has(cur)) groepen.get(cur).push(x); else (diffGezien ? na : voor).push(x); return; }
+    // 11/12/2026: een REM blijft bij zijn differentieel staan (vroeger schoof hij naar het einde van de kast)
+    if(x.categorie==="Automaat" && x.isRem){ const g = (x.linkedDiffId && groepen.has(x.linkedDiffId)) ? x.linkedDiffId : cur; if(g && groepen.has(g)){ groepen.get(g).push(x); return; } }
     if(x.categorie==="Rijgklemmenmodule"){ achter.push(x); return; }
     (diffGezien ? na : voor).push(x);
   });
+  if(opts.naPerSoort){ const volg = ZK_SORTEER_SOORTEN, k = x=>{ const i = volg.indexOf(x.categorie); return i < 0 ? volg.length : i; };
+    const st = na.map((x, i)=> [x, i]).sort((a, b)=> k(a[0]) - k(b[0]) || a[1] - b[1]); na.length = 0; st.forEach(([x])=> na.push(x)); }
   // differentieel altijd vooraan in zijn groep
   groepen.forEach((l, id)=>{ const i = l.findIndex(x=> x.id===id); if(i > 0){ const d = l.splice(i, 1)[0]; l.unshift(d); } });
   const blokken = [{items: voor, nieuweRij: false}, ...[...groepen.values()].map(l=> ({items: l, groep: true})), {items: na, nieuweRij: true}, {items: achter, nieuweRij: true}].filter(b=> b.items.length);
@@ -7949,6 +7954,140 @@ function zkNetjesOrdenen(kast){
   // zelfde aantal rijen houden (rij-objecten en hun id's blijven)
   kast.rijen.forEach((r, i)=>{ r.items = rijen[i] || []; });
   return rijen.length;
+}
+// ---------- 11/12/2026: ⇅ Opnieuw sorteren (Peter: "knopje om alles beetje opnieuw te sorteren. Driverkasten op A,
+// reserves op H, andere zaken wat logisch te verdelen") ----------
+// Per regel een doel-differentieel (keuze in het venster, met voorbeeld): voedingen van driverkasten (voedende automaat
+// van een driverkast of naam "driverkast") standaard naar het hoofddifferentieel, reserves naar een reservegroep,
+// optioneel verlichting/sturing. Volle 30 mA-groepen (8) en polen die niet passen worden overgeslagen (gemeld).
+// Daarna: binnen elke groep reserves achteraan, driverkasten net ervoor, en Netjes ordenen (overige modules per soort).
+// Modules houden hun id: kringen, draden en koppelingen blijven. Ongedaan maken kan.
+const ZK_SORTEER_SOORTEN = ["Voeding", "Centrale", "Relais", "DALI", "HVAC"];
+const zkIsReserveMod = m=> m && m.categorie==="Automaat" && !m.isRem && /^\s*reserve\b/i.test(m.naam||"");
+const zkIsVerlStuurMod = m=> m && m.categorie==="Automaat" && !m.isRem && !zkIsReserveMod(m) && /verlichting|schakelact|zonnewering|rolluik|screens?\b|sturing/i.test(m.naam||"");
+function zkDriverkastAutIds(){
+  const ids = new Set();
+  try{ dkFysiekeKasten().forEach(v=>{ const z = dkPlan(v).voedingZek; if(z) ids.add(z); }); }catch(e){}
+  try{ (state.driverkast.kasten||[]).forEach(k=>{ const z = dkPlan(k).voedingZek; if(z) ids.add(z); }); }catch(e){}
+  return ids;
+}
+function zkSorteerPlan(kast, keuze){
+  zkVastKoppelen(kast);
+  const flat = kast.rijen.flatMap(r=> r.items);
+  const diffs = flat.filter(x=> x.categorie==="Differentieel");
+  const dkIds = zkDriverkastAutIds();
+  const isDrv = m=> m.categorie==="Automaat" && !m.isRem && !zkIsReserveMod(m) && (dkIds.has(m.id) || /driver\s*kast/i.test(m.naam||""));
+  const meerpolig = x=> x==="4P" || x==="3P" || x==="3P+N";
+  const telling = {}; flat.forEach(x=>{ if(x.categorie==="Automaat" && !x.isRem && x.linkedDiffId) telling[x.linkedDiffId] = (telling[x.linkedDiffId]||0) + 1; });
+  const regels = [
+    {sleutel: "drv", aan: keuze.drv, doel: keuze.drvDoel, test: isDrv},
+    {sleutel: "res", aan: keuze.res, doel: keuze.resDoel, test: zkIsReserveMod},
+    {sleutel: "vs", aan: keuze.vs, doel: keuze.vsDoel, test: m=> zkIsVerlStuurMod(m) && !isDrv(m)}
+  ];
+  const zetten = [], nietGepast = [];
+  regels.forEach(r=>{
+    if(!r.aan) return;
+    const d = diffs.find(x=> x.id===r.doel); if(!d) return;
+    // eerst uit overvolle groepen (> 8), dan uit de andere 30 mA-groepen, het hoofddifferentieel laatst
+    const prio = m=>{ const g = diffs.find(x=> x.id===m.linkedDiffId); if(!g) return 1; if(g.isHoofd) return 2; return (telling[g.id]||0) > MAX_AUTOMATEN_PER_GROEPDIFF ? 0 : 1; };
+    flat.map((m, i)=> [m, i, prio(m)]).sort((a, b)=> a[2] - b[2] || a[1] - b[1]).forEach(([m])=>{
+      if(m.categorie!=="Automaat" || m.isRem || !r.test(m) || m.linkedDiffId===d.id) return;
+      if(zetten.some(z=> z.m===m)) return;
+      const vol = !d.isHoofd && (telling[d.id]||0) >= MAX_AUTOMATEN_PER_GROEPDIFF;
+      if(vol || (meerpolig(m.polen) && !meerpolig(d.polen))){ nietGepast.push({m, regel: r.sleutel, reden: vol ? "groep vol" : (m.polen + " past niet")}); return; }
+      if(m.linkedDiffId) telling[m.linkedDiffId] = (telling[m.linkedDiffId]||1) - 1;
+      telling[d.id] = (telling[d.id]||0) + 1;
+      zetten.push({m, van: m.linkedDiffId || "", naar: d.id, regel: r.sleutel});
+    });
+  });
+  return {zetten, nietGepast, isDrv};
+}
+function zkSorteerToepassen(kast, keuze){
+  const plan = zkSorteerPlan(kast, keuze);
+  plan.zetten.forEach(z=>{ z.m.linkedDiffId = z.naar; });
+  const flat = kast.rijen.flatMap(r=> r.items);
+  // volgorde binnen elke groep: gewone automaten, dan driverkasten, reserves helemaal achteraan
+  const sleutel = m=> zkIsReserveMod(m) ? 2 : plan.isDrv(m) ? 1 : 0;
+  const isDiff = id=> flat.some(d=> d.id===id && d.categorie==="Differentieel");
+  const lid = m=> m.categorie==="Automaat" && !m.isRem && m.linkedDiffId && isDiff(m.linkedDiffId);
+  const nieuw = [];
+  flat.forEach(m=>{
+    if(lid(m)) return;  // komt achter zijn differentieel
+    nieuw.push(m);
+    if(m.categorie==="Differentieel"){
+      // een REM die bij dit differentieel hoort, blijft er vlak achter
+      flat.filter(x=> x.categorie==="Automaat" && x.isRem && x.linkedDiffId===m.id && !nieuw.includes(x)).forEach(x=> nieuw.push(x));
+      flat.filter(x=> lid(x) && x.linkedDiffId===m.id).map((x, i)=> [x, i]).sort((a, b)=> sleutel(a[0]) - sleutel(b[0]) || a[1] - b[1]).forEach(([x])=> nieuw.push(x));
+    }
+  });
+  for(let i = nieuw.length - 1; i >= 0; i--) if(nieuw.indexOf(nieuw[i]) !== i) nieuw.splice(i, 1);
+  // tijdelijk alles in de eerste rij; Netjes ordenen verdeelt opnieuw over hetzelfde aantal rijen
+  const bewaar = kast.rijen.map(r=> r.items);
+  kast.rijen.forEach((r, i)=>{ r.items = i ? [] : nieuw; });
+  try{ zkNetjesOrdenen(kast, {naPerSoort: keuze.soort}); }
+  catch(e){ kast.rijen.forEach((r, i)=>{ r.items = bewaar[i]; }); plan.zetten.forEach(z=>{ z.m.linkedDiffId = z.van || undefined; if(!z.van) delete z.m.linkedDiffId; }); throw e; }
+  return plan;
+}
+function zkSorteerVenster(naKlaar){
+  const kast = huidigeZekeringKast(); if(!kast) return;
+  zkVastKoppelen(kast);
+  const codes = computeZekeringCodes();
+  const flat = kast.rijen.flatMap(r=> r.items);
+  const diffs = flat.filter(x=> x.categorie==="Differentieel");
+  if(!diffs.length){ toast("Deze kast heeft nog geen differentiëlen."); return; }
+  const hoofd = diffs.find(d=> d.isHoofd) || diffs[0];
+  const is30 = d=> String(d.mA||"").startsWith("30") && !String(d.mA).startsWith("300");
+  const resStandaard = diffs.find(d=> /reserve/i.test(d.naam||"")) ||
+    diffs.filter(is30).map(d=> [d, flat.filter(m=> zkIsReserveMod(m) && m.linkedDiffId===d.id).length]).sort((a, b)=> b[1] - a[1])[0]?.[0] || diffs[diffs.length-1];
+  const keuze = {drv: true, drvDoel: hoofd.id, res: true, resDoel: resStandaard.id, vs: false, vsDoel: hoofd.id, soort: true};
+  const lab = d=> `${codes[d.id]||"?"} · ${[d.mA, d.polen].filter(Boolean).join(" ")}${d.isHoofd ? " · hoofd" : ""}${d.naam ? " — " + d.naam : ""}`;
+  const sel = (cls, waarde)=> `<select class="${cls}">${diffs.map(d=> `<option value="${d.id}" ${d.id===waarde?"selected":""}>${escapeHtml(lab(d))}</option>`).join("")}</select>`;
+  const ov = azModal("zks-modal", "⇅ Opnieuw sorteren", `
+    <p class="hint">Zet automaten bij het gekozen differentieel en ordent daarna de hele kast opnieuw (binnen het huidige formaat, ${escapeHtml(zkFormaatTekst(kast))}${kast.formaatVast?" 🔒":""}). Kringen, draden en koppelingen blijven. Ongedaan maken kan.</p>
+    <div class="zks-regels">
+      <label class="zks-r"><input type="checkbox" class="zks-drv" checked> Voeding driverkasten naar ${sel("zks-drv-doel", keuze.drvDoel)}</label>
+      <label class="zks-r"><input type="checkbox" class="zks-res" checked> Reserves naar ${sel("zks-res-doel", keuze.resDoel)}</label>
+      <label class="zks-r"><input type="checkbox" class="zks-vs"> Verlichting en sturing (schakelactor, zonnewering, …) naar ${sel("zks-vs-doel", keuze.vsDoel)}</label>
+      <label class="zks-r"><input type="checkbox" class="zks-soort" checked> Overige modules per soort samen (voedingen, centrale, actoren, DALI, HVAC)</label>
+    </div>
+    <p class="hint">Binnen elke groep komen reserves achteraan en driverkasten net ervoor.</p>
+    <div class="zks-voorbeeld"></div>`,
+    `<button class="btn btn-ghost zks-annuleer">Annuleren</button><button class="btn btn-primary zks-ok">Sorteren</button>`);
+  const box = ov.querySelector(".modal-box"); box.style.maxWidth = "760px";
+  const css = document.getElementById("zks-css") || Object.assign(document.createElement("style"), {id: "zks-css", textContent: `
+    #zks-modal .zks-regels{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+    #zks-modal .zks-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px}
+    #zks-modal .zks-r select{min-height:34px;max-width:100%}
+    #zks-modal .zks-voorbeeld{border:1px solid var(--line);border-radius:10px;padding:8px 12px;max-height:280px;overflow:auto;font-size:13px}
+    #zks-modal .zks-voorbeeld li{margin:2px 0}
+    #zks-modal .zks-nee{color:var(--ink-soft)}`});
+  document.head.appendChild(css);
+  const lees = ()=>{
+    keuze.drv = ov.querySelector(".zks-drv").checked; keuze.drvDoel = ov.querySelector(".zks-drv-doel").value;
+    keuze.res = ov.querySelector(".zks-res").checked; keuze.resDoel = ov.querySelector(".zks-res-doel").value;
+    keuze.vs = ov.querySelector(".zks-vs").checked; keuze.vsDoel = ov.querySelector(".zks-vs-doel").value;
+    keuze.soort = ov.querySelector(".zks-soort").checked;
+  };
+  const voorbeeld = ()=>{
+    lees();
+    const p = zkSorteerPlan(kast, keuze);
+    const code = id=> codes[id] || "?";
+    const naam = m=> `<strong>${escapeHtml(codes[m.id]||"")}</strong> ${escapeHtml(m.naam||"(zonder naam)")}`;
+    ov.querySelector(".zks-voorbeeld").innerHTML = (p.zetten.length ? `<div><strong>${p.zetten.length} automaat/automaten verhuizen</strong></div><ul>${p.zetten.map(z=> `<li>${naam(z.m)}: ${escapeHtml(code(z.van))} → ${escapeHtml(code(z.naar))}</li>`).join("")}</ul>` : `<div>Geen automaten van groep te wisselen — enkel opnieuw ordenen.</div>`)
+      + (p.nietGepast.length ? `<div class="zks-nee">Blijven staan (${p.nietGepast.length}):</div><ul class="zks-nee">${p.nietGepast.map(n=> `<li>${naam(n.m)} — ${escapeHtml(n.reden)}</li>`).join("")}</ul>` : "");
+  };
+  ov.querySelectorAll("input, select").forEach(x=> x.addEventListener("change", voorbeeld));
+  voorbeeld();
+  ov.querySelector(".zks-annuleer").addEventListener("click", ()=> ov.remove());
+  ov.querySelector(".zks-ok").addEventListener("click", ()=>{
+    lees();
+    const snap = zkMomentopname();
+    let plan = null;
+    if(!zkMetFormaat(kast, ()=>{ plan = zkSorteerToepassen(kast, keuze); })) return;
+    save(); zkOngedaanAanbieden(snap, "Kast opnieuw gesorteerd"); try{ uvSyncEnOpruimen(kast); }catch(e){}
+    ov.remove(); if(naKlaar) naKlaar();
+    toast(`Opnieuw gesorteerd: ${plan.zetten.length} automaat/automaten verhuisd${plan.nietGepast.length ? ", " + plan.nietGepast.length + " bleven staan" : ""}.`);
+  });
 }
 function zkReflow(kast, vanRij){
   const maat = kast.maat || 24, bw = x=> moduleBreedte(x);
@@ -9761,6 +9900,7 @@ function renderZekeringen(){
         <label class="zk-vast" title="Vast = aantal rijen en modules per rij veranderen niet meer door automatische acties of herschikkingen; past iets niet, dan krijg je een melding"><input type="checkbox" class="kast-vast" ${kast.formaatVast?"checked":""}> 🔒 Formaat vast (${kast.rijen.length} × ${kast.maat||24})</label>
         <span class="kw-sep"></span>
         <div class="zk-add-groep"><button class="addbtn" id="addModuleGlobal">+ Module toevoegen</button><button class="addbtn zk-add-bib" id="addModuleBib" title="een exact toestel (met tekening en klemmen) in deze kast zetten (naast de geselecteerde module, of op de eerste rij met plaats)">exact toestel</button></div>
+        <button class="btn small" id="zkSorteer" title="Alles opnieuw sorteren: driverkasten op het hoofddifferentieel, reserves samen, daarna netjes ordenen (met voorbeeld)">⇅ Opnieuw sorteren</button>
         <button class="btn small" id="zkHerschik" title="Automaten naar een ander differentieel verplaatsen (lijst per groep) — ook Netjes ordenen en Snel opnieuw verdelen">⇄ Herschikken</button>
       </div></div>
     <div class="builder-layout">
@@ -10161,6 +10301,7 @@ function renderZekeringen(){
     }, naSluiten: ()=>{ uvSyncEnOpruimen(kastNu); } });
   });
   wrap.querySelector("#zkHerschik").addEventListener("click", ()=> zkGroepenVenster(()=> selectTab("zekeringen")));
+  wrap.querySelector("#zkSorteer").addEventListener("click", ()=> zkSorteerVenster(()=> selectTab("zekeringen")));
   // 22/11/2026 (punt 25): de melding "nog niet verdeeld" staat nu in de stappenbalk Dossierverloop.
   // 11/12/2026: knop Selecteren is weg -- ingedrukt houden kiest een module (zie makeDraggable)
 
