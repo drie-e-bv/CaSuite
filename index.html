@@ -12410,6 +12410,167 @@ function dkDriverTabel(kasten, codes){
   }));
   return wrap;
 }
+
+// 11/12/2026 (Peter: "bij Tabel verdwijnen heel wat functies die rond de schematische weergave wel staan …
+// Tabel mag eerste weergave worden als al deze functies eraan toegevoegd kunnen worden"):
+// bewerkbare tabel per fysieke kast, met dezelfde functies als de Blokjes -- kastinstellingen (kamer,
+// verdieping, voedende automaat, sturing, + driver, kast verwijderen), per driver: kast, automaat,
+// ▲▼, kopie (meteen eronder), armatuur koppelen, naar 230V, nummer gereserveerd (○/↺), verwijderen,
+// aantikken = editor; per armatuur: aantal −/+, ▲▼, kopie, ontkoppelen, aantikken = editor.
+function dkDriverTabelBewerk(zichtbaar, codes, rebuildAll, editingId, selectItem){
+  const wrap = el(`<div class="dk-tabel-wrap"></div>`);
+  const fk = dkFysiekeKasten();
+  const autBtn = (html, cls)=> html.replace('<select ', `<select class="${cls}" `).replace(/class="([^"]*)" class="/, 'class="$1 ');
+  const stop = (fn)=> (e)=>{ e.preventDefault(); e.stopPropagation(); fn(e); };
+  zichtbaar.forEach(v=>{
+    const bron = v._bron, ki = state.driverkast.kasten.indexOf(bron);
+    const kleur = dkKastKleur(ki);
+    const drivers = v.items;
+    const nArm = drivers.reduce((t, d)=> t + (d.armaturen||[]).length, 0);
+    const kamersHier = [...new Set(drivers.filter(d=> !d.leeg).map(d=> dkKamerVanDriver(d)).filter(Boolean))];
+    const gesplitst = (bron.planDelen||[]).length > 0;
+    const sec = el(`<div class="card dk-tab-kast" style="border-left:6px solid ${kleur};">
+      <div class="dk-tab-kop">
+        <div class="dk-tab-titel"><span class="dk-tab-kleur" style="background:${kleur};"></span>${escapeHtml(dkFysiekNaam(v))}</div>
+        <input class="kast-kamer" list="dl-kamers" placeholder="Kamer" value="${escapeHtml(bron.kamer||"")}" title="kamer waar de kast hangt">
+        ${verdiepingSelectHtml(bron.verdieping, "kast-verdieping")}
+        ${automaatKeuzeHtml(dkPlan(bron).voedingZek||"", "dk-kast-aut", "Automaat: — kies —").replace('<select ', '<select title="voedende automaat van deze driverkast (uit de zekeringkast)" ')}
+        <label class="dk-tab-sturing">Sturing <select class="dk-sturing"><option ${bron.sturing==="DALI"?"selected":""}>DALI</option><option ${bron.sturing==="PUSH"?"selected":""}>PUSH</option></select></label>
+        <span class="hint dk-tab-stats">${drivers.length} driver${drivers.length===1?"":"s"} · ${nArm} armatu${nArm===1?"ur":"ren"}</span>
+        <span class="dk-tab-kop-rechts">
+          <button type="button" class="btn small primary dk-tab-add">+ Driver</button>
+          ${gesplitst ? "" : `<button type="button" class="btn small ghost dk-tab-del">Kast verwijderen</button>`}
+        </span>
+      </div>
+      ${kamersHier.length ? `<div class="hint dk-tab-kamers">Kamers: ${kamersHier.map(escapeHtml).join(" · ")}</div>` : ""}
+      <div style="overflow-x:auto;"><table class="grid dk-tabel dk-tabel-edit"><thead><tr>
+        <th data-s="nr">Nr${dkTabelSort.k==="nr"?(dkTabelSort.asc?" ▲":" ▼"):""}</th>
+        <th data-s="kamer">Kamer${dkTabelSort.k==="kamer"?(dkTabelSort.asc?" ▲":" ▼"):""}</th>
+        <th data-s="driver">Driver${dkTabelSort.k==="driver"?(dkTabelSort.asc?" ▲":" ▼"):""}</th>
+        <th>Armaturen</th>${fk.length>1?"<th>Kast</th>":""}<th>Automaat</th><th class="dk-tab-acties-th">Acties</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>`);
+    const kolommen = fk.length > 1 ? 7 : 6;
+    // kastinstellingen (zelfde als de kaart in Blokjes)
+    sec.querySelector(".kast-kamer").addEventListener("input", e=>{ bron.kamer = e.target.value; save(); });
+    sec.querySelector(".kast-verdieping").addEventListener("change", e=>{ bron.verdieping = e.target.value; save(); });
+    sec.querySelector(".dk-kast-aut").addEventListener("change", e=>{
+      const val = e.target.value;
+      [bron].concat(bron.planDelen||[]).forEach(h=>{ const pl = dkPlan(h); if(val) pl.voedingZek = val; else delete pl.voedingZek; });
+      save(); rebuildAll();
+    });
+    sec.querySelector(".dk-sturing").addEventListener("change", e=>{
+      bron.sturing = e.target.value;
+      bron.items.forEach(d=> d.naam = computeDriverMatch(d, bron.sturing).naam);
+      save(); rebuildAll();
+    });
+    sec.querySelector(".dk-tab-add").addEventListener("click", ()=>{
+      const nd = newDriverItem(); bron.items.push(nd);
+      if(v.id !== bron.id){ if(!bron.planVan) bron.planVan = {}; bron.planVan[nd.id] = v.id; }
+      save(); rebuildAll();
+      const r = document.querySelector(`.dk-tab-rij[data-id="${nd.id}"]`); if(r && r.scrollIntoView) r.scrollIntoView({block:"center", behavior:"smooth"});
+    });
+    const delBtn = sec.querySelector(".dk-tab-del");
+    if(delBtn) delBtn.addEventListener("click", async ()=>{
+      if(bron.items.length && !(await casVraag("Deze kast bevat drivers. Toch verwijderen?"))) return;
+      const idx = state.driverkast.kasten.indexOf(bron);
+      state.driverkast.kasten.splice(idx, 1);
+      if(state.driverkast.kasten.length === 0) state.driverkast.kasten.push(newDriverKast());
+      state.patchkast.kasten.forEach(pk=> pk.items.forEach(it=>{
+        if(it.categorie==="DALI-controller") it.koppelingen = (it.koppelingen||[]).filter(k=> !(k.type==="driverkast" && k.targetId===bron.id));
+      }));
+      save(); rebuildAll();
+    });
+    sec.querySelectorAll("th[data-s]").forEach(th=> th.addEventListener("click", ()=>{
+      dkTabelSort = {k: th.dataset.s, asc: dkTabelSort.k===th.dataset.s ? !dkTabelSort.asc : true}; rebuildAll();
+    }));
+    // rijen
+    const sleutel = {nr: d=> codes[d.id]||"", kamer: d=> dkKamerVanDriver(d)||"", driver: d=> d.naam||d.type||""};
+    const f = dkTabelSort.asc ? 1 : -1, sk = sleutel[dkTabelSort.k] || sleutel.nr;
+    const lijst = drivers.slice().sort((a, b)=> f * String(sk(a)).localeCompare(String(sk(b)), "nl", {numeric:true}));
+    const tbody = sec.querySelector("tbody");
+    const elders = typeof dkKamerElders==="function" ? dkKamerElders() : {};
+    lijst.forEach(driver=>{
+      const code = codes[driver.id] || "";
+      const onDeleteDriver = ()=>{ const i = bron.items.indexOf(driver); if(i >= 0) bron.items.splice(i, 1); };
+      const hier = fk.find(x=> x.items.includes(driver));
+      const ander = !driver.leeg && elders[driver.id];
+      const tr = el(`<tr class="dk-tab-rij ${editingId===driver.id?"selected":""} ${driver.leeg?"is-leeg":""} ${ander?"kamer-elders":""}" data-id="${driver.id}" ${ander?`title="${escapeHtml("Andere kast dan de rest van de kamer")}"`:""}>
+        <td><b>${escapeHtml(code)}</b></td>
+        <td>${driver.leeg ? "" : escapeHtml(dkKamerVanDriver(driver)||"—")}</td>
+        <td class="dk-tab-driver">${driver.leeg ? `<i>Leeg (nummer gereserveerd)</i>` : `<b>${escapeHtml(driver.naam || "Driver")}</b><div class="hint">${escapeHtml(driverItemSpecText(driver) || "nog in te vullen")}</div>`}</td>
+        <td class="dk-tab-arms"></td>
+        ${fk.length>1 ? `<td>${driver.leeg ? "" : `<select class="rb-kast" title="naar een andere driverkast verplaatsen">${fk.map(x=> `<option value="${x.id}" ${x===hier?"selected":""}>${escapeHtml(dkFysiekNaam(x))}</option>`).join("")}</select>`}</td>` : ""}
+        <td>${driver.leeg ? "" : automaatKeuzeHtml(driver.zekeringModuleId||"", "rb-aut", "aut. —").replace(' style="min-width:150px;"', '')}</td>
+        <td class="dk-tab-acties">
+          <button type="button" class="rb-up" title="omhoog">▲</button><button type="button" class="rb-down" title="omlaag">▼</button>
+          <button type="button" class="rb-copy" title="kopie meteen eronder">⧉</button>
+          ${driver.leeg ? "" : `<button type="button" class="rb-linkarm" title="armatuur koppelen aan deze driver">↳＋</button><button type="button" class="rb-230" title="Staat deze driver hier per ongeluk (bv. een 230V LEDTL)? Verplaats naar 230V-lichtpunten — zelfde kamer, kring en automaat">↪ 230V</button>`}
+          ${leegToggleBtnHtml(driver)}
+          <button type="button" class="rb-remove" title="driver verwijderen">−</button>
+        </td>
+      </tr>`);
+      // armaturen
+      const armCel = tr.querySelector(".dk-tab-arms");
+      (driver.armaturen||[]).forEach((arm, ai)=>{
+        const onDeleteArm = ()=>{ const i = driver.armaturen.indexOf(arm); if(i >= 0) driver.armaturen.splice(i, 1); herberekenDriver(driver, bron.sturing); };
+        const rij = el(`<div class="dk-tab-arm ${editingId===arm.id?"selected":""}" data-arm="${arm.id}">
+          <span class="dk-tab-arm-code">${escapeHtml(codes[arm.id]||"")}</span>
+          <span class="dk-tab-arm-naam" title="aantikken = armatuur bewerken">${parseInt(arm.aantal)||1}× ${escapeHtml(arm.naam || "armatuur")}</span>
+          <span class="dk-tab-arm-knoppen">
+            <button type="button" class="aa-min" title="één minder">−</button><button type="button" class="aa-plus" title="één meer">+</button>
+            ${driver.armaturen.length>1 ? `<button type="button" class="ar-up" title="omhoog">▲</button><button type="button" class="ar-down" title="omlaag">▼</button>` : ""}
+            <button type="button" class="ar-copy" title="kopie meteen eronder">⧉</button>
+            <button type="button" class="ar-del" title="armatuur ontkoppelen">✕</button>
+          </span></div>`);
+        rij.querySelector(".dk-tab-arm-naam").addEventListener("click", stop(()=> selectItem(arm.id)));
+        rij.querySelector(".aa-min").addEventListener("click", stop(()=>{ arm.aantal = Math.max(1, (parseInt(arm.aantal)||1) - 1); herberekenDriver(driver, bron.sturing); save(); rebuildAll(); }));
+        rij.querySelector(".aa-plus").addEventListener("click", stop(()=>{ arm.aantal = (parseInt(arm.aantal)||1) + 1; herberekenDriver(driver, bron.sturing); save(); rebuildAll(); }));
+        const up = rij.querySelector(".ar-up"), dn = rij.querySelector(".ar-down");
+        if(up) up.addEventListener("click", stop(()=>{ const i = driver.armaturen.indexOf(arm); if(i > 0){ driver.armaturen.splice(i, 1); driver.armaturen.splice(i-1, 0, arm); save(); rebuildAll(); } }));
+        if(dn) dn.addEventListener("click", stop(()=>{ const i = driver.armaturen.indexOf(arm); if(i >= 0 && i < driver.armaturen.length-1){ driver.armaturen.splice(i, 1); driver.armaturen.splice(i+1, 0, arm); save(); rebuildAll(); } }));
+        rij.querySelector(".ar-copy").addEventListener("click", stop(()=>{ const i = driver.armaturen.indexOf(arm); driver.armaturen.splice(i+1, 0, {...arm, id: cryptoId()}); herberekenDriver(driver, bron.sturing); save(); rebuildAll(); }));
+        rij.querySelector(".ar-del").addEventListener("click", stop(()=>{ onDeleteArm(); save(); rebuildAll(); }));
+        armCel.appendChild(rij);
+      });
+      if(!driver.leeg && !(driver.armaturen||[]).length) armCel.appendChild(el(`<span class="hint">geen armatuur — ↳＋</span>`));
+      // driverknoppen
+      tr.querySelectorAll("button, select, input").forEach(x=> x.addEventListener("click", e=> e.stopPropagation()));
+      tr.querySelector(".rb-up").addEventListener("click", stop(()=>{ const i = bron.items.indexOf(driver); if(i > 0){ bron.items.splice(i, 1); bron.items.splice(i-1, 0, driver); save(); rebuildAll(); } }));
+      tr.querySelector(".rb-down").addEventListener("click", stop(()=>{ const i = bron.items.indexOf(driver); if(i >= 0 && i < bron.items.length-1){ bron.items.splice(i, 1); bron.items.splice(i+1, 0, driver); save(); rebuildAll(); } }));
+      tr.querySelector(".rb-copy").addEventListener("click", stop(()=>{
+        const kopie = {...driver, id: cryptoId(), manueelNummer: "", armaturen: (driver.armaturen||[]).map(a=> ({...a, id: cryptoId()}))};
+        bron.items.splice(bron.items.indexOf(driver) + 1, 0, kopie);
+        if(bron.planVan && bron.planVan[driver.id]) bron.planVan[kopie.id] = bron.planVan[driver.id];
+        save(); rebuildAll(); toast("Kopie van " + (code || "driver") + " eronder gezet");
+      }));
+      const la = tr.querySelector(".rb-linkarm"); if(la) la.addEventListener("click", stop(()=>{ driver.armaturen.push(newDriverArmatuur()); save(); rebuildAll(); }));
+      const b230 = tr.querySelector(".rb-230"); if(b230) b230.addEventListener("click", stop(()=> dkDriverNaar230(driver, code, rebuildAll)));
+      wireLeegToggle(tr, driver, rebuildAll);
+      tr.querySelector(".rb-remove").addEventListener("click", stop(async ()=>{
+        if(!(await casVraag(`Driver ${code} verwijderen${(driver.armaturen||[]).length ? " (met zijn armaturen)" : ""}?`))) return;
+        onDeleteDriver(); save(); rebuildAll();
+      }));
+      const bKast = tr.querySelector(".rb-kast");
+      if(bKast) bKast.addEventListener("change", e=>{ if(dkVerplaatsDriver(driver, e.target.value)){ save(); toast("Driver verplaatst naar " + dkFysiekNaam(dkFysiekeKasten().find(x=> x.id===e.target.value))); } rebuildAll(); });
+      const bAut = tr.querySelector(".rb-aut");
+      if(bAut) bAut.addEventListener("change", e=>{ driver.zekeringModuleId = e.target.value; save(); rebuildAll(); });
+      tr.addEventListener("click", ()=> selectItem(driver.id));
+      tbody.appendChild(tr);
+      // editor onder de rij (zoals in Blokjes)
+      const editorRij = (inhoud)=>{ const r = el(`<tr class="dk-tab-editor"><td colspan="${kolommen}"></td></tr>`); r.firstElementChild.appendChild(inhoud); tbody.appendChild(r); };
+      if(editingId === driver.id) editorRij(renderDriverEditor(driver, rebuildAll, selectItem, code, onDeleteDriver));
+      (driver.armaturen||[]).forEach(arm=>{
+        if(editingId !== arm.id) return;
+        const onDeleteArm = ()=>{ const i = driver.armaturen.indexOf(arm); if(i >= 0) driver.armaturen.splice(i, 1); herberekenDriver(driver, bron.sturing); };
+        editorRij(renderArmatuurEditor(arm, driver, bron.sturing, rebuildAll, selectItem, codes[arm.id], onDeleteArm));
+      });
+    });
+    if(!lijst.length) tbody.appendChild(el(`<tr><td colspan="${kolommen}" class="hint">nog geen drivers — "+ Driver"</td></tr>`));
+    wrap.appendChild(sec);
+  });
+  return wrap;
+}
 function renderDriverkastOverzicht(codes, rebuildAll){
   const rijen = []; // {type:"Driver"|"Armatuur", obj, driver, kastSturing}
   state.driverkast.kasten.forEach(kast=>{
@@ -12607,7 +12768,7 @@ function renderDriverkast(){
     const fk = dkFysiekeKasten();
     const huidig = dkOverzicht ? null : (dkHuidig() || null);
     const keuze = wrap.querySelector("#dkKeuze");
-    const tabel = state.driverkast.lijstWeergave === "tabel";
+    const tabel = state.driverkast.lijstWeergave !== "blok"; // 11/12/2026: Tabel is de eerste weergave
     // 27/11/2026 (Peter): vinkjes zoals in Plan -- meerdere kasten tegelijk tonen
     keuze.innerHTML = fk.map(v=>`<span class="uv-kastvink"><input type="checkbox" data-v="${v.id}" title="tonen (vink meerdere kasten aan)" ${fk.length>1 && dkVinkAan(v.id) ? "checked" : ""}${fk.length>1?"":" hidden"}><button type="button" data-k="${v.id}" class="${fk.length>1 ? (dkVinkAan(v.id) ? "actief" : "") : (huidig && v.id===huidig.id ? "actief" : "")}">${escapeHtml(dkFysiekNaam(v))} <span class="hint">${dkDrivers(v).length}</span></button></span>`).join("")
       + (fk.length>1 ? `<button type="button" data-k="__alle" class="${!huidig ? "actief" : ""}">Alle kasten</button>` : "")
@@ -12622,7 +12783,7 @@ function renderDriverkast(){
     keuze.querySelectorAll("button[data-w]").forEach(b=> b.addEventListener("click", ()=>{ state.driverkast.lijstWeergave = b.dataset.w; save(); rebuild(); }));
     const zichtbaar = huidig ? [huidig] : (dkAlleSel ? fk.filter(v=> dkAlleSel.has(v.id)) : fk);
     if(tabel){
-      kastenwrap.appendChild(dkDriverTabel(zichtbaar, codes));
+      kastenwrap.appendChild(dkDriverTabelBewerk(zichtbaar, codes, rebuild, editingId, selectItem));
     } else {
       state.driverkast.kasten.forEach((kast, ki)=>{
         const delen = zichtbaar.filter(v=> v._bron===kast);
@@ -12934,6 +13095,22 @@ function renderDriverKastCard(kast, ki, rebuildAll, editingId, selectItem, codes
   return card;
 }
 
+// 11/12/2026: gedeeld door Blokjes en Tabel -- driver verwijderen en zijn armaturen naar Verlichting 230V
+async function dkDriverNaar230(driver, code, rebuildAll){
+    const arms = (driver.armaturen||[]).filter(a=> a.naam || a.aantal);
+    const tekst = arms.length ? arms.map(a=> (a.aantal||1)+"× "+(a.naam||"armatuur")).join(", ") : "1 lichtpunt (zonder armatuur)";
+    if(!(await casVraag(`Driver ${code||""} verwijderen en naar Verlichting 230V verplaatsen?\n\n${tekst}${dkKamerVanDriver(driver)?"\nKamer: "+dkKamerVanDriver(driver):""}`))) return;
+    let n;
+    if(arms.length) n = dkNaar230(arms.map(arm=>({arm, driver})), {kring:true, legeDriversWeg:true});
+    else {
+      const v = newVerlichtingItem(); v.kamer = dkKamerVanDriver(driver); v.kringId = driver.kringId || ""; v.zekeringModuleId = driver.zekeringModuleId || ""; v.info = driver.type || "";
+      state.verlichting.items.push(v); if(state.modules) state.modules.verlichting = true; n = 1;
+    }
+    // driver zeker weg (ook als hij lege armatuur-regels had)
+    state.driverkast.kasten.forEach(k=>{ k.items = k.items.filter(d=> d!==driver); });
+    save(); rebuildAll();
+    toast(n+" lichtpunt(en) naar Verlichting 230V, driver "+(code||"")+" verwijderd");
+}
 function renderDriverChip(driver, kast, rebuildAll, selected, selectItem, onDelete, code, startMovingDriver, copyDriver, isMoveModeActive){
   const dkElders = typeof dkKamerElders==="function" && !driver.leeg ? dkKamerElders()[driver.id] : null;
   const block = el(`<div class="rackitem cat-driver ${selected?'selected':''} ${driver.leeg?'is-leeg':''} ${dkElders?'kamer-elders':''}" data-id="${driver.id}" ${dkElders ? `title="${escapeHtml('Andere kast dan de rest van de kamer — ' + dkEldersTekst(dkElders))}"` : ''}>
@@ -12975,21 +13152,7 @@ function renderDriverChip(driver, kast, rebuildAll, selected, selectItem, onDele
   if(bAut){ ["click","pointerdown","mousedown","touchstart"].forEach(t=> bAut.addEventListener(t, e=> e.stopPropagation()));
     bAut.addEventListener("change", e=>{ driver.zekeringModuleId = e.target.value; save(); rebuildAll(); }); }
   const b230 = block.querySelector(".rb-230");
-  if(b230) b230.addEventListener("click", stop(async ()=>{
-    const arms = (driver.armaturen||[]).filter(a=> a.naam || a.aantal);
-    const tekst = arms.length ? arms.map(a=> (a.aantal||1)+"× "+(a.naam||"armatuur")).join(", ") : "1 lichtpunt (zonder armatuur)";
-    if(!(await casVraag(`Driver ${code||""} verwijderen en naar Verlichting 230V verplaatsen?\n\n${tekst}${dkKamerVanDriver(driver)?"\nKamer: "+dkKamerVanDriver(driver):""}`))) return;
-    let n;
-    if(arms.length) n = dkNaar230(arms.map(arm=>({arm, driver})), {kring:true, legeDriversWeg:true});
-    else {
-      const v = newVerlichtingItem(); v.kamer = dkKamerVanDriver(driver); v.kringId = driver.kringId || ""; v.zekeringModuleId = driver.zekeringModuleId || ""; v.info = driver.type || "";
-      state.verlichting.items.push(v); if(state.modules) state.modules.verlichting = true; n = 1;
-    }
-    // driver zeker weg (ook als hij lege armatuur-regels had)
-    state.driverkast.kasten.forEach(k=>{ k.items = k.items.filter(d=> d!==driver); });
-    save(); rebuildAll();
-    toast(n+" lichtpunt(en) naar Verlichting 230V, driver "+(code||"")+" verwijderd");
-  }));
+  if(b230) b230.addEventListener("click", stop(()=> dkDriverNaar230(driver, code, rebuildAll)));
   block.querySelector(".rb-linkarm").addEventListener("click", stop(()=>{
     const nieuweArm = newDriverArmatuur();
     driver.armaturen.push(nieuweArm);
@@ -25262,7 +25425,7 @@ function buildNav(){
       if(b.classList.contains("active")){ e.stopPropagation(); gnav.classList.toggle("open"); b.setAttribute("aria-expanded", gnav.classList.contains("open")); return; }
       gnav.classList.remove("open");
     }, true);
-    document.addEventListener("click", (e)=>{ if(gnav.classList.contains("open") && e.target.isConnected && !e.target.closest("#tabgroups")) gnav.classList.remove("open"); });
+    document.addEventListener("click", (e)=>{ if(gnav.classList.contains("open") && e.target.isConnected && !e.target.closest("#tabgroups")) gnav.classList.remove("open"); }, true);
     document.addEventListener("keydown", (e)=>{ if(e.key==="Escape" && gnav.classList.contains("open")) gnav.classList.remove("open"); });
   }
 }
@@ -54955,6 +55118,35 @@ body.zk-slepen #kastwrap .slot-target.insert-point{display:none !important;}
 @media (prefers-reduced-motion:reduce){ #zk-ongedaan{transition:none;} }
 @media (hover:hover){ #kastwrap .modchip[data-id]:not(.cat-vrij){cursor:grab;} #cados-app .rackitem[data-id]:not(.cat-vrij){cursor:grab;} }
 #cados-app .rackitem.slot-target.zk-sleep-doel{background:var(--brand) !important;border-color:var(--brand) !important;color:#FFFFFF !important;}
+/* 11/12/2026: Driverkast › Tabel (bewerkbaar) */
+#cados-app .dk-tab-kast{margin-bottom:16px;overflow:hidden;width:100%;box-sizing:border-box;}
+#cados-app .dk-tab-kop{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-bottom:1px solid var(--line);}
+#cados-app .dk-tab-kop input, #cados-app .dk-tab-kop select{width:auto;max-width:220px;}
+#cados-app .dk-tab-titel{font-size:18px;font-weight:500;color:var(--ink);display:flex;align-items:center;gap:8px;}
+#cados-app .dk-tab-kleur{width:12px;height:12px;border-radius:3px;display:inline-block;}
+#cados-app .dk-tab-sturing{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-soft);}
+#cados-app .dk-tab-kop-rechts{margin-left:auto;display:flex;gap:8px;}
+#cados-app .dk-tab-kamers{padding:6px 14px;margin:0;}
+#cados-app .dk-tabel-edit td{vertical-align:top;padding:7px 10px;}
+#cados-app .dk-tabel-edit th{position:sticky;top:0;}
+#cados-app .dk-tab-rij{cursor:pointer;}
+#cados-app .dk-tab-rij:hover td{background:var(--sunken);}
+#cados-app .dk-tab-rij.selected td{background:var(--brand-soft);}
+#cados-app .dk-tab-rij.is-leeg td{color:var(--ink-faint);}
+#cados-app .dk-tab-rij.kamer-elders td:first-child{box-shadow:inset 4px 0 0 #B7791F;}
+#cados-app .dk-tab-rij select{width:auto;max-width:190px;min-height:34px;}
+#cados-app .dk-tab-arm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 0;}
+#cados-app .dk-tab-arm + .dk-tab-arm{border-top:1px dashed var(--line);}
+#cados-app .dk-tab-arm.selected .dk-tab-arm-naam{color:var(--brand);font-weight:500;}
+#cados-app .dk-tab-arm-code{font-size:12px;color:var(--ink-faint);min-width:30px;}
+#cados-app .dk-tab-arm-naam{flex:1;min-width:140px;cursor:pointer;}
+#cados-app .dk-tab-arm-naam:hover{text-decoration:underline;}
+#cados-app .dk-tab-arm-knoppen, #cados-app .dk-tab-acties{white-space:nowrap;}
+#cados-app .dk-tab-arm-knoppen button, #cados-app .dk-tab-acties button{min-width:30px;min-height:30px;padding:0 7px;margin:1px;border:1px solid var(--line-strong);border-radius:6px;background:#FFFFFF;color:var(--ink);font-size:13px;cursor:pointer;}
+#cados-app .dk-tab-arm-knoppen button:hover, #cados-app .dk-tab-acties button:hover{background:var(--bg);}
+#cados-app .dk-tab-acties .rb-remove, #cados-app .dk-tab-arm-knoppen .ar-del{color:#A1281E;}
+#cados-app .dk-tab-editor > td{background:var(--sunken);padding:10px 14px;}
+@media (max-width:720px){ #cados-app .dk-tab-kop-rechts{margin-left:0;} }
 /* Lijst / Plan / Uitvoering als schakelaar */
 #cados-app .zk-weergaven{background:var(--bol-3);border-radius:999px;padding:3px;gap:0;flex-wrap:nowrap;}
 #cados-app .zk-weergaven button{min-height:32px;border:0;border-radius:999px;background:none;color:var(--ink-soft);font-size:15px;font-weight:400;padding:0 16px;}

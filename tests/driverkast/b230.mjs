@@ -17,6 +17,7 @@ let [fc]=await Promise.all([p.waitForEvent('filechooser'),p.click('#cados-aanmak
 await fc.setFiles(PDF);await p.waitForSelector('#of-modal summary input',{timeout:15000});
 await p.click('#of-modal #of-ok');await p.locator('#dkvraag-modal .dq-ok').click({timeout:4000}).catch(()=>{});await p.waitForSelector('#of-modal #of-undo');await p.click('#of-modal #of-ok');await p.waitForTimeout(800);
 await p.evaluate(()=>document.querySelector('#tabbar button[data-id="driverkast"]').click());await p.waitForTimeout(500);
+await p.evaluate(()=>{ const b=document.querySelector('.dk-weergave button[data-w="blok"]'); if(b) b.click(); }); await p.waitForTimeout(300); // 11/12/2026: Tabel is nu de eerste weergave
 console.log('knop bovenaan weg:',await p.evaluate(()=>!document.getElementById('dk230')),'| knoppen op drivers:',await p.evaluate(()=>document.querySelectorAll('#dkKastenwrap .rb-230').length));
 let d=await D();const dr0=d.driverkast.kasten.reduce((t,k)=>t+k.items.length,0), v0=d.verlichting.items.length;
 const lotis=await p.locator('#dkKastenwrap .rackitem.cat-driver').filter({hasText:'Keldertrap'}).first();

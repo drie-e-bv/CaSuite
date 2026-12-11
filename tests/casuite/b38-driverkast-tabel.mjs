@@ -1,0 +1,67 @@
+// Driverkast › Tabel: eerste weergave, met dezelfde functies als Blokjes (11/12/2026).
+// Vereist stub3.js in de cwd en de testkopie (met testhaakje window.__cdEval) op poort 8790.
+import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { readFileSync } from 'node:fs';
+const STUB = readFileSync('stub3.js','utf-8');
+const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+const ok=(c,m)=>console.log((c?'OK  ':'FOUT')+' '+m);
+const errs=[];
+const p=await b.newPage({viewport:{width:1500,height:1000}}); p.on('pageerror',e=>errs.push(e.message)); p.on('dialog',d=>d.accept());
+await p.route(/^https?:\/\/(?!localhost)/, r=> /supabase-js/.test(r.request().url()) ? r.fulfill({body:STUB, contentType:'text/javascript'}) : r.fulfill({body:'', contentType:'text/javascript'}));
+await p.goto('http://localhost:8790/cados.html'); await p.waitForTimeout(2500);
+await p.evaluate(()=>{ const s=document.getElementById('global-project-select'); s.value='p1'; s.dispatchEvent(new Event('change',{bubbles:true})); });
+await p.waitForTimeout(2000);
+await p.evaluate(()=> window.__cdEval(`
+  alleDrivers().forEach(d=>{ if(!d.armaturen) d.armaturen = []; });
+  delete state.driverkast.lijstWeergave;
+  const k = state.driverkast.kasten[0]; k.items = [];
+  const mk = (kamer)=>{ const d = newDriverItem(); d.kamer = kamer; const a = newDriverArmatuur(); a.naam = 'Jullight Jules'; a.aantal = 2; a.kamer = kamer; d.armaturen.push(a); return d; };
+  k.items.push(mk('Wasplaats'), mk('Berging'), mk('Wijnkelder'));
+  state.driverkast.kasten.push(newDriverKast());
+  save();`));
+await p.evaluate(()=>{ const h=document.getElementById('cados-project-hint-card'); if(h) h.style.display='none'; const w=document.getElementById('cados-app-wrap'); if(w) w.style.display=''; });
+await p.$eval('#tabgroups button[data-grp="Elektro"]', b=>b.click()); await p.waitForTimeout(300);
+await p.click('#tabbar button[data-id="driverkast"]'); await p.waitForTimeout(800);
+const ids = ()=> p.$$eval('.dk-tab-rij', rs=> rs.map(r=> r.dataset.id));
+const D = await p.evaluate(()=> window.__cdEval('state.driverkast.kasten[0].items.map(d=>d.id)'));
+ok(await p.$$eval('.dk-weergave button.actief', b=> b[0] && b[0].dataset.w) === 'tabel', 'Tabel is de eerste weergave');
+ok((await ids()).length === 3 && await p.$$eval('.dk-tab-kast', s=> s.length) >= 1, 'tabel met 3 drivers (' + (await ids()).length + ')');
+ok(await p.$$eval('.dk-tab-kop .kast-kamer, .dk-tab-kop .dk-sturing, .dk-tab-kop .dk-kast-aut, .dk-tab-add', x=> x.length) >= 4, 'kastinstellingen in de tabel (kamer, sturing, automaat, + Driver)');
+const r1 = `.dk-tab-rij[data-id="${D[0]}"]`;
+ok(await p.$$eval(r1 + ' .rb-up,' + r1 + ' .rb-down,' + r1 + ' .rb-copy,' + r1 + ' .rb-linkarm,' + r1 + ' .rb-230,' + r1 + ' .rb-leeg,' + r1 + ' .rb-remove,' + r1 + ' .rb-aut,' + r1 + ' .rb-kast', x=> x.length) === 9, 'alle driverknoppen per rij');
+// aantal +
+await p.click(r1 + ' .aa-plus'); await p.waitForTimeout(300);
+ok((await p.textContent(r1 + ' .dk-tab-arm-naam')).startsWith('3×'), 'armatuur aantal + werkt (3×)');
+// omlaag
+await p.click(r1 + ' .rb-down'); await p.waitForTimeout(300);
+ok((await ids())[1] === D[0], 'driver ▼ verplaatst hem één plaats');
+// kopie
+await p.click(`.dk-tab-rij[data-id="${D[1]}"] .rb-copy`); await p.waitForTimeout(300);
+ok((await ids()).length === 4, 'kopie staat erbij');
+// armatuur koppelen
+await p.click(`.dk-tab-rij[data-id="${D[2]}"] .rb-linkarm`); await p.waitForTimeout(300);
+ok(await p.$$eval(`.dk-tab-rij[data-id="${D[2]}"] .dk-tab-arm`, x=> x.length) === 2, '↳＋ koppelt een tweede armatuur');
+// rij aantikken = editor
+await p.click(`.dk-tab-rij[data-id="${D[2]}"] .dk-tab-driver`); await p.waitForTimeout(300);
+ok(!!(await p.$('.dk-tab-editor .mod-editor, .dk-tab-editor > td > *')), 'rij aantikken opent de editor onder de rij');
+await p.click(`.dk-tab-rij[data-id="${D[2]}"] .dk-tab-arm-naam`); await p.waitForTimeout(300);
+ok(await p.$$eval('.dk-tab-editor', x=> x.length) === 1, 'armatuur aantikken opent zijn editor');
+// leeg
+await p.click(`.dk-tab-rij[data-id="${D[2]}"] .rb-leeg`); await p.waitForTimeout(300);
+ok(await p.$eval(`.dk-tab-rij[data-id="${D[2]}"]`, r=> r.classList.contains('is-leeg')), '○ = nummer gereserveerd');
+await p.click(`.dk-tab-rij[data-id="${D[2]}"] .rb-leeg`); await p.waitForTimeout(300);
+// naar andere kast
+const k2 = await p.$eval(`.dk-tab-rij[data-id="${D[1]}"] .rb-kast`, s=> s.options[1].value);
+await p.selectOption(`.dk-tab-rij[data-id="${D[1]}"] .rb-kast`, k2); await p.waitForTimeout(400);
+ok(await p.evaluate(()=> window.__cdEval('state.driverkast.kasten[1].items.length')) === 1, 'kast-keuze verplaatst de driver naar kast 2');
+// verwijderen
+const voor = (await ids()).length;
+await p.click(`.dk-tab-rij[data-id="${D[0]}"] .rb-remove`); await p.waitForTimeout(400);
+ok((await ids()).length === voor - 1, 'driver verwijderen');
+// blokjes blijft werken
+await p.click('.dk-weergave button[data-w="blok"]'); await p.waitForTimeout(400);
+ok(await p.$$eval('.rackitem.cat-driver', x=> x.length) >= 2 && !(await p.$('.dk-tab-rij')), 'Blokjes blijft beschikbaar');
+await p.click('.dk-weergave button[data-w="tabel"]'); await p.waitForTimeout(400);
+await p.screenshot({path:'/tmp/cd/dk-tabel.png'});
+ok(errs.length === 0, 'geen JS-fouten ' + errs.slice(0,3).join(' | '));
+await b.close();

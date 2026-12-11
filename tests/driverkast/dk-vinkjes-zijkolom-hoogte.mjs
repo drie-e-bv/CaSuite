@@ -43,7 +43,7 @@ await p.click('#panel-driverplan .uv-zoom-kast'); await p.waitForTimeout(800);
 const hk = await p.evaluate(()=> document.querySelector('#panel-driverplan .uv-canvas-box').offsetHeight); ok(hk < 900, 'Kast: past in het scherm ('+hk+')');
 await p.screenshot({path:'/tmp/dk_breed.png'});
 // lijst: gesplitste delen apart
-await E(`(()=>{ dkOverzicht=true; dkAlleSel=null; selectTab('driverkast'); return 1; })()`); await p.waitForTimeout(1200);
+await E(`(()=>{ dkOverzicht=true; dkAlleSel=null; state.driverkast.lijstWeergave='blok'; selectTab('driverkast'); return 1; })()`); await p.waitForTimeout(1200);
 const kaarten = await p.evaluate(()=> [...document.querySelectorAll('#panel-driverkast .rij-title')].map(t=>t.textContent.trim().slice(0,40)));
 ok(kaarten.length===3, 'Lijst: 3 kaarten '+JSON.stringify(kaarten));
 ok(errs.length===0, 'geen JS-fouten '+errs.join(' | '));
