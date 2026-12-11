@@ -27,6 +27,103 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=Figtree:wght@400..700&family=JetBrains+Mono:wght@400;500&display=swap">
 <script>window.CASNAP_APP_MODE = 'cacalc';</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script id="casentis-meldingen">
+/* 11/12/2026 (Peter: "Doe ook maar de volgende fase") — meldingsvensters in Casentis-huisstijl
+   i.p.v. de grijze browservensters. casMelding(tekst) / casVraag(tekst) → Promise<boolean> /
+   casInvoer(tekst, standaard) → Promise<string|null>. alert() toont casMelding (wacht niet).
+   Geautomatiseerde tests (navigator.webdriver) houden de gewone browservensters, tenzij
+   window.__casNativeDialogs = false. */
+(function(){
+  var NATIEF = { alert: window.alert, confirm: window.confirm, prompt: window.prompt };
+  window.__casNatief = NATIEF;
+  function natief(){ return window.__casNativeDialogs != null ? !!window.__casNativeDialogs : !!navigator.webdriver; }
+  var rij = Promise.resolve();
+  function opBody(fn){
+    if(document.body) return fn();
+    return new Promise(function(res){ document.addEventListener('DOMContentLoaded', function(){ res(fn()); }, { once: true }); });
+  }
+  function toon(soort, tekst, standaard){
+    return opBody(function(){ return new Promise(function(klaar){
+      var d = document.createElement('dialog');
+      d.className = 'cas-dlg cas-dlg-' + soort;
+      d.setAttribute('aria-modal', 'true');
+      var p = document.createElement('p'); p.className = 'cas-dlg-tekst'; p.id = 'cas-dlg-t' + Date.now();
+      p.textContent = String(tekst == null ? '' : tekst).replace(/^\s+/, '');
+      d.setAttribute('aria-labelledby', p.id);
+      d.appendChild(p);
+      var inp = null;
+      if(soort === 'invoer'){
+        inp = document.createElement('input'); inp.className = 'cas-dlg-invoer'; inp.type = 'text';
+        inp.value = standaard == null ? '' : String(standaard);
+        inp.setAttribute('aria-labelledby', p.id);
+        d.appendChild(inp);
+      }
+      var knoppen = document.createElement('div'); knoppen.className = 'cas-dlg-knoppen';
+      var nee = null;
+      if(soort !== 'melding'){
+        nee = document.createElement('button'); nee.type = 'button'; nee.className = 'cas-dlg-nee'; nee.textContent = 'Annuleren';
+        knoppen.appendChild(nee);
+      }
+      var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'cas-dlg-ok'; ok.textContent = 'OK';
+      if(soort === 'vraag' && /verwijder|wissen|wis |weggooien|definitief|leegmaken|annuleren\?|stoppen/i.test(p.textContent)) ok.classList.add('cas-dlg-gevaar');
+      knoppen.appendChild(ok);
+      d.appendChild(knoppen);
+      var klaarGemeld = false;
+      function sluit(waarde){
+        if(klaarGemeld) return; klaarGemeld = true;
+        try{ d.close(); }catch(e){}
+        d.remove();
+        klaar(waarde);
+      }
+      ok.addEventListener('click', function(){ sluit(soort === 'invoer' ? inp.value : true); });
+      if(nee) nee.addEventListener('click', function(){ sluit(soort === 'invoer' ? null : false); });
+      d.addEventListener('cancel', function(e){ e.preventDefault(); sluit(soort === 'invoer' ? null : (soort === 'melding' ? undefined : false)); });
+      ['keydown','keyup','keypress'].forEach(function(t){ d.addEventListener(t, function(e){ e.stopPropagation(); }); });
+      if(inp) inp.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); ok.click(); } });
+      document.body.appendChild(d);
+      try{ d.showModal(); }catch(e){ d.setAttribute('open', ''); }
+      setTimeout(function(){ if(inp){ inp.focus(); inp.select(); } else if(nee && ok.classList.contains('cas-dlg-gevaar')) nee.focus(); else ok.focus(); }, 0);
+    }); });
+  }
+  function inRij(soort, tekst, standaard){
+    var r = rij.then(function(){ return toon(soort, tekst, standaard); });
+    rij = r.then(function(){}, function(){});
+    return r;
+  }
+  window.casMelding = function(tekst){
+    if(natief()){ NATIEF.alert.call(window, tekst); return Promise.resolve(); }
+    return inRij('melding', tekst).then(function(){});
+  };
+  window.casVraag = function(tekst){
+    if(natief()) return Promise.resolve(NATIEF.confirm.call(window, tekst));
+    return inRij('vraag', tekst);
+  };
+  window.casInvoer = function(tekst, standaard){
+    if(natief()) return Promise.resolve(NATIEF.prompt.call(window, tekst, standaard == null ? '' : standaard));
+    return inRij('invoer', tekst, standaard);
+  };
+  window.alert = function(tekst){ window.casMelding(tekst); };
+})();
+</script>
+<style id="casentis-meldingen-stijl">
+.cas-dlg{border:0;padding:24px 24px 18px;border-radius:12px;width:min(440px,calc(100vw - 32px));max-width:none;
+  background:#FFFFFF;color:#2E2F31;font-family:"Jost","Century Gothic",system-ui,sans-serif;
+  box-shadow:0 18px 48px rgba(0,0,0,.28);border-top:4px solid #000000;}
+.cas-dlg::backdrop{background:rgba(0,0,0,.45);}
+.cas-dlg-tekst{margin:0 0 18px;font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;max-height:60vh;overflow:auto;}
+.cas-dlg-invoer{display:block;width:100%;box-sizing:border-box;margin:-4px 0 18px;padding:10px 12px;font:inherit;font-size:15px;
+  border:1px solid #C6C8CA;border-radius:6px;color:#2E2F31;background:#FFFFFF;}
+.cas-dlg-invoer:focus{outline:2px solid #695F4A;outline-offset:1px;border-color:#695F4A;}
+.cas-dlg-knoppen{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;}
+.cas-dlg-knoppen button{font:inherit;font-size:14px;font-weight:500;min-height:40px;min-width:96px;padding:0 18px;border-radius:999px;cursor:pointer;}
+.cas-dlg-nee{background:#FFFFFF;color:#2E2F31;border:1px solid #C6C8CA;}
+.cas-dlg-nee:hover{background:#EDEEEF;}
+.cas-dlg-ok{background:#695F4A;color:#FFFFFF;border:1px solid #695F4A;}
+.cas-dlg-ok:hover{background:#4F4737;border-color:#4F4737;}
+.cas-dlg-ok.cas-dlg-gevaar{background:#A1281E;border-color:#A1281E;}
+.cas-dlg-ok.cas-dlg-gevaar:hover{background:#7E1F17;border-color:#7E1F17;}
+.cas-dlg-knoppen button:focus-visible{outline:2px solid #000000;outline-offset:2px;}
+</style>
 <!-- pdf.js (ronde "plannen-pdf-schets"): rasteriseert een geüpload PDF-plan naar PNG-pagina's,
      zodat een PDF-plan daarna precies als een gewoon afbeelding-plan behandeld kan worden (zelfde
      opslag/pins/schets-stroom). workerSrc wordt verderop, bij de eerste module-initialisatie,
@@ -9702,16 +9799,16 @@ function renderZekeringen(){
   });
   kastRij.appendChild(addKastBtn);
   const hernoemBtn = el(`<button class="btn" title="deze kast hernoemen">✎ Hernoemen</button>`);
-  hernoemBtn.addEventListener("click", ()=>{
-    const nieuweNaam = prompt("Naam voor deze kast:", kast.naam);
+  hernoemBtn.addEventListener("click", async ()=>{
+    const nieuweNaam = (await casInvoer("Naam voor deze kast:", kast.naam));
     if(nieuweNaam && nieuweNaam.trim()){ kast.naam = nieuweNaam.trim(); save(); selectTab("zekeringen"); }
   });
   kastRij.appendChild(hernoemBtn);
   if(state.zekeringen.kasten.length>1){
     const verwijderKastBtn = el(`<button class="btn" title="deze kast verwijderen">🗑 Kast verwijderen</button>`);
-    verwijderKastBtn.addEventListener("click", ()=>{
+    verwijderKastBtn.addEventListener("click", async ()=>{
       const heeftIets = kast.rijen.some(r=>r.items.some(m=>m.categorie!=="Leeg"));
-      if(heeftIets && !confirm("Deze kast bevat componenten. Toch verwijderen?")) return;
+      if(heeftIets && !(await casVraag("Deze kast bevat componenten. Toch verwijderen?"))) return;
       const idx = state.zekeringen.kasten.indexOf(kast);
       state.zekeringen.kasten.splice(idx,1);
       zekeringHuidigeKastId = state.zekeringen.kasten[0].id;
@@ -10122,8 +10219,8 @@ function renderRij(rij, ri, rebuildAll, codes, editingId, selectModule, movingRe
     <div id="editorSlot-${rij.id}"></div>
   </div>`);
 
-  if(card.querySelector(".rijdel")) card.querySelector(".rijdel").addEventListener("click", ()=>{
-    if(rij.items.length && !confirm("Deze rij bevat modules. Toch verwijderen?")) return;
+  if(card.querySelector(".rijdel")) card.querySelector(".rijdel").addEventListener("click", async ()=>{
+    if(rij.items.length && !(await casVraag("Deze rij bevat modules. Toch verwijderen?"))) return;
     const idx = kast.rijen.indexOf(rij);
     kast.rijen.splice(idx,1); save(); rebuildAll();
   });
@@ -11275,8 +11372,8 @@ function renderPatchKastCard(kast, ki, rebuildAll, codes, editingId, selectItem,
   card.querySelector(".kast-kamer").addEventListener("input", e=>{ kast.kamer=e.target.value; save(); });
   card.querySelector(".kast-verdieping").addEventListener("change", e=>{ kast.verdieping=e.target.value; save(); });
   card.querySelector(".kast-voeding").addEventListener("change", e=>{ kast.zekeringModuleId = e.target.value; save(); rebuildAll(); });
-  card.querySelector(".kastdel").addEventListener("click", ()=>{
-    if(kast.items.length && !confirm("Deze kast bevat componenten. Toch verwijderen?")) return;
+  card.querySelector(".kastdel").addEventListener("click", async ()=>{
+    if(kast.items.length && !(await casVraag("Deze kast bevat componenten. Toch verwijderen?"))) return;
     const idx = state.patchkast.kasten.indexOf(kast);
     state.patchkast.kasten.splice(idx,1);
     if(state.patchkast.kasten.length===0) state.patchkast.kasten.push(newKast());
@@ -12410,8 +12507,8 @@ function renderDriverKastCard(kast, ki, rebuildAll, editingId, selectItem, codes
     [kast].concat(kast.planDelen||[]).forEach(h=>{ const pl = dkPlan(h); if(v) pl.voedingZek = v; else delete pl.voedingZek; });
     save(); rebuildAll();
   });
-  card.querySelector(".kastdel").addEventListener("click", ()=>{
-    if(kast.items.length && !confirm("Deze kast bevat drivers. Toch verwijderen?")) return;
+  card.querySelector(".kastdel").addEventListener("click", async ()=>{
+    if(kast.items.length && !(await casVraag("Deze kast bevat drivers. Toch verwijderen?"))) return;
     const idx = state.driverkast.kasten.indexOf(kast);
     state.driverkast.kasten.splice(idx,1);
     if(state.driverkast.kasten.length===0) state.driverkast.kasten.push(newDriverKast());
@@ -12584,10 +12681,10 @@ function renderDriverChip(driver, kast, rebuildAll, selected, selectItem, onDele
   if(bAut){ ["click","pointerdown","mousedown","touchstart"].forEach(t=> bAut.addEventListener(t, e=> e.stopPropagation()));
     bAut.addEventListener("change", e=>{ driver.zekeringModuleId = e.target.value; save(); rebuildAll(); }); }
   const b230 = block.querySelector(".rb-230");
-  if(b230) b230.addEventListener("click", stop(()=>{
+  if(b230) b230.addEventListener("click", stop(async ()=>{
     const arms = (driver.armaturen||[]).filter(a=> a.naam || a.aantal);
     const tekst = arms.length ? arms.map(a=> (a.aantal||1)+"× "+(a.naam||"armatuur")).join(", ") : "1 lichtpunt (zonder armatuur)";
-    if(!confirm(`Driver ${code||""} verwijderen en naar Verlichting 230V verplaatsen?\n\n${tekst}${dkKamerVanDriver(driver)?"\nKamer: "+dkKamerVanDriver(driver):""}`)) return;
+    if(!(await casVraag(`Driver ${code||""} verwijderen en naar Verlichting 230V verplaatsen?\n\n${tekst}${dkKamerVanDriver(driver)?"\nKamer: "+dkKamerVanDriver(driver):""}`))) return;
     let n;
     if(arms.length) n = dkNaar230(arms.map(arm=>({arm, driver})), {kring:true, legeDriversWeg:true});
     else {
@@ -12978,9 +13075,9 @@ function renderVerlichtingOverzicht(codes, herteken){
     tr.querySelector(".ov-aansl").addEventListener("change", e=>{ item.aansluiting=e.target.value; save(); });
     tr.querySelector(".ov-klemmen").addEventListener("change", e=>{ item.opKlemmen = e.target.checked; klemmenBij(); save(); });
     tr.querySelector(".ov-automaat").addEventListener("change", e=>{ item.zekeringModuleId=e.target.value; save(); });
-    tr.querySelector(".ov-typekabel").addEventListener("change", e=>{
+    tr.querySelector(".ov-typekabel").addEventListener("change", async e=>{
       let v = e.target.value;
-      if(v==="__ander"){ v = (prompt("Type kabel", item.typeKabel||"") || "").trim(); if(!v){ e.target.value = item.typeKabel||""; return; } e.target.innerHTML = kabelOpties(v); }
+      if(v==="__ander"){ v = ((await casInvoer("Type kabel", item.typeKabel||"")) || "").trim(); if(!v){ e.target.value = item.typeKabel||""; return; } e.target.innerHTML = kabelOpties(v); }
       item.typeKabel = v; klemmenBij(); save(); updateVerlichtingVisual(item);
     });
     tr.querySelector(".ov-5g").addEventListener("change", e=>{ dk5gZetKast(item, e.target.value); save(); if(herteken) herteken(); else selectTab("verlichting");
@@ -17744,7 +17841,7 @@ function renderPlannenLijst(zone){
     });
     kaart.querySelector(".plan-kaart-del").addEventListener("click", async (e)=>{
       e.stopPropagation();
-      if(!confirm(`Plan "${plan.naam || "Naamloos plan"}" verwijderen? Dit verwijdert ook alle pins erop.`)) return;
+      if(!(await casVraag(`Plan "${plan.naam || "Naamloos plan"}" verwijderen? Dit verwijdert ook alle pins erop.`))) return;
       try{
         await window.dbDeletePlan(plan.id);
         plannenLijst = plannenLijst.filter(p=>p.id!==plan.id);
@@ -17917,8 +18014,8 @@ function closePlanPinModal(actie){
     ctx.pin.afgerond = document.getElementById("plan-pin-afgerond").checked;
     closePlanPinModal("save");
   });
-  document.getElementById("plan-pin-delete").addEventListener("click", ()=>{
-    if(!confirm("Deze pin verwijderen?")) return;
+  document.getElementById("plan-pin-delete").addEventListener("click", async ()=>{
+    if(!(await casVraag("Deze pin verwijderen?"))) return;
     closePlanPinModal("delete");
   });
   document.getElementById("plan-pin-cancel").addEventListener("click", ()=> closePlanPinModal(__planPinCtx && __planPinCtx.isNew ? "cancel-new" : "cancel"));
@@ -19478,7 +19575,7 @@ function kcKaart(ctx, kast, teken){
   body.appendChild(lijst);
   if(oranjeExtraBlok) body.appendChild(oranjeExtraBlok);
   const w = el(`<div class="uv-knoprij"><button class="btn small ghost kc-wis">Notities van deze kast wissen</button></div>`);
-  w.querySelector(".kc-wis").addEventListener("click", ()=>{ if(confirm("Alle genoteerde kabels van deze kast wissen?")){ kcZet(st.k, []); if(st.k.houder.kabelcheck) st.k.houder.kabelcheck.tekst = []; kcLaatsteDubbel = []; save(); opnieuw(); } });
+  w.querySelector(".kc-wis").addEventListener("click", async ()=>{ if((await casVraag("Alle genoteerde kabels van deze kast wissen?"))){ kcZet(st.k, []); if(st.k.houder.kabelcheck) st.k.houder.kabelcheck.tekst = []; kcLaatsteDubbel = []; save(); opnieuw(); } });
   body.appendChild(w);
   if(uvCheckFocus) setTimeout(()=>{ const i = box.querySelector(".kc-in"); if(i) i.focus(); uvCheckFocus = false; }, 0);
   return box;
@@ -20378,7 +20475,7 @@ function renderUitvoeringsplan(ctxArg){
 
   async function doeOmzet(){
     const heeftAuto = kast.bedrading.some(w=> w.auto) || (kast.kamgeleiders||[]).some(k=> k.auto);
-    if(heeftAuto && !confirm("Opnieuw automatisch omzetten? De vorige automatische voorstellen worden vervangen; wat je zelf tekende of aanpaste blijft staan.")) return;
+    if(heeftAuto && !(await casVraag("Opnieuw automatisch omzetten? De vorige automatische voorstellen worden vervangen; wat je zelf tekende of aanpaste blijft staan."))) return;
     if(ctx.omzet){
       const melding = ctx.omzet(kast);
       uvPending = null; uvSelWire = null; uvSelMod = null; uvSelKam = null; uvKamModus = false;
@@ -20778,10 +20875,10 @@ function renderUitvoeringsplan(ctxArg){
   aan(".uv-kamtype", "change", e=>{ uvKamType = e.target.value; if(uvKamModus) teken(); });
   wrap.querySelectorAll("[data-laag]").forEach(c=> c.addEventListener("change", ()=>{ uvLagen[c.dataset.laag] = c.checked; teken(); }));
   aan(".uv-zijmodus", "change", e=>{ uvZetZijModus(e.target.value); teken(); if(uvZoomModus!=="vrij") pasSchaalAan(); });
-  aan(".uv-wis", "click", ()=>{
+  aan(".uv-wis", "click", async ()=>{
     const nk = (kast.kamgeleiders||[]).length;
     if(!kast.bedrading.length && !nk) return;
-    if(!confirm(`Alle ${kast.bedrading.length} draden en ${nk} kamgeleider(s) van ${kast.naam} wissen? (Ctrl+Z maakt dit ongedaan)`)) return;
+    if(!(await casVraag(`Alle ${kast.bedrading.length} draden en ${nk} kamgeleider(s) van ${kast.naam} wissen? (Ctrl+Z maakt dit ongedaan)`))) return;
     kast.bedrading = []; kast.kamgeleiders = []; uvSelWire = null; uvSelKam = null; uvPending = null; uvLaatsteOmzet = null; save(); teken();
   });
   // Peter (29/10): "in de zekeringkast geen materialen uit de bib toevoegen die er nog niet op staan" ->
@@ -21153,12 +21250,12 @@ function openModuleBibliotheek(opts){
   document.body.appendChild(overlay);
   const ctx = { opts, body: overlay.querySelector(".mbib-body"), filter: { q: "", cat: (opts.preset && opts.preset.categorie) || "" } };
   // Mag de editor verlaten worden? Bij niet-bewaarde wijzigingen: concept bewaren + bevestiging vragen.
-  ctx.magWeg = ()=>{
+  ctx.magWeg = async ()=>{
     if(ctx.bezig) return false;
-    if(ctx.wijzigingen && ctx.wijzigingen()){ ctx.concept(); return confirm(NIET_BEWAARD_VRAAG); }
+    if(ctx.wijzigingen && ctx.wijzigingen()){ ctx.concept(); return (await casVraag(NIET_BEWAARD_VRAAG)); }
     return true;
   };
-  const onKey = (e)=>{ if(e.key==="Escape" && !document.getElementById("mod-ontwerper") && ctx.magWeg()) ctx.sluit(); };
+  const onKey = async (e)=>{ if(e.key==="Escape" && !document.getElementById("mod-ontwerper") && !document.querySelector(".cas-dlg") && (await ctx.magWeg())) ctx.sluit(); };
   ctx.sluit = ()=>{
     if(ctx.conceptTimer) clearInterval(ctx.conceptTimer);
     overlay.remove();
@@ -21166,7 +21263,7 @@ function openModuleBibliotheek(opts){
     if(typeof opts.naSluiten === "function") opts.naSluiten();
   };
   document.addEventListener("keydown", onKey);
-  overlay.querySelector(".mbib-close").addEventListener("click", ()=>{ if(ctx.magWeg()) ctx.sluit(); });
+  overlay.querySelector(".mbib-close").addEventListener("click", async ()=>{ if(await ctx.magWeg()) ctx.sluit(); });
   // bewust GEEN sluiten bij klikken naast het venster: dan ging onbewaard werk verloren
   if(opts.nieuw) toonBibEditor(ctx, null); else toonBibLijst(ctx);
 }
@@ -21200,7 +21297,7 @@ async function toonBibLijst(ctx){
       if(id){ try{ await laadModuleBib(); }catch(_e){} bestaand = moduleBib.find(x=> String(x.id)===String(id)) || null; }
       toonBibEditor(ctx, bestaand, c);
     });
-    weg.addEventListener("click", ()=>{ if(confirm(`Het concept "${naam}" weggooien?`)){ wisConcept(k); rij.remove(); } });
+    weg.addEventListener("click", async ()=>{ if((await casVraag(`Het concept "${naam}" weggooien?`))){ wisConcept(k); rij.remove(); } });
     cz.appendChild(rij);
   });
   const grid = ctx.body.querySelector(".mbib-grid");
@@ -21242,7 +21339,7 @@ async function toonBibLijst(ctx){
       if(pb) pb.addEventListener("click", ()=>{ const f = ctx.opts.plaats; ctx.opts.naSluiten = null; ctx.sluit(); f(r); });
       card.querySelector(".mbib-edit").addEventListener("click", ()=> toonBibEditor(ctx, r));
       card.querySelector(".mbib-del").addEventListener("click", async ()=>{
-        if(!confirm(`"${r.naam}" uit de bibliotheek verwijderen? Projecten die hem gebruiken houden hun kopie van de tekening.`)) return;
+        if(!(await casVraag(`"${r.naam}" uit de bibliotheek verwijderen? Projecten die hem gebruiken houden hun kopie van de tekening.`))) return;
         try{ await window.dbDeleteModule(r.id); await laadModuleBib(true); renderGrid(); }
         catch(e){ alert("Verwijderen mislukt: "+(e.message||e)); }
       });
@@ -21301,9 +21398,9 @@ function toonBibEditor(ctx, bestaand, concept){
       </div>
     </div>`;
   const B = (s)=> ctx.body.querySelector(s);
-  const terug = ()=>{ if(!ctx.magWeg()) return; toonBibLijst(ctx); };
+  const terug = async ()=>{ if(!(await ctx.magWeg())) return; toonBibLijst(ctx); };
   B(".mbib-terugbtn").addEventListener("click", terug);
-  B(".mbib-annuleer").addEventListener("click", ()=>{ if(ctx.opts.nieuw && !bestaand){ if(ctx.magWeg()) ctx.sluit(); } else terug(); });
+  B(".mbib-annuleer").addEventListener("click", async ()=>{ if(ctx.opts.nieuw && !bestaand){ if(await ctx.magWeg()) ctx.sluit(); } else terug(); });
 
   /* ---- stap 1: bron + uitsnede ---- */
   const bronWrap = B(".mbib-bron-wrap"), bronImg = B(".mbib-bron-img"), cropEl = B(".mbib-crop"), bronBox = B(".mbib-bron");
@@ -21382,7 +21479,7 @@ function toonBibEditor(ctx, bestaand, concept){
   async function pasUitsnedeToe(meldKlemmen){
     if(!e.bron) return;
     const c = e.crop;
-    if(meldKlemmen && e.klemmen.length && !e.klemmenBron && !confirm("De uitsnede wijzigen? De klemmen die je op de huidige tekening plaatste blijven op dezelfde relatieve plaats staan — controleer ze nadien.")) return;
+    if(meldKlemmen && e.klemmen.length && !e.klemmenBron && !(await casVraag("De uitsnede wijzigen? De klemmen die je op de huidige tekening plaatste blijven op dezelfde relatieve plaats staan — controleer ze nadien."))) return;
     const img = await laadAfbeelding(e.bron);
     const sx = Math.round(c.x0*img.naturalWidth), sy = Math.round(c.y0*img.naturalHeight);
     const sw = Math.max(1, Math.round((c.x1-c.x0)*img.naturalWidth)), sh = Math.max(1, Math.round((c.y1-c.y0)*img.naturalHeight));
@@ -21944,7 +22041,7 @@ function klemEditor(container, o){
       tr.querySelector(".kl-label").addEventListener("input", ev=>{ k.label = ev.target.value; const d = stage.querySelector(`.mbib-dot[data-id="${CSS.escape(k.id)}"] span`); if(d) d.textContent = k.label; changed(); });
       tr.querySelector(".kl-functie").addEventListener("change", async ev=>{
         if(ev.target.value==="__nieuw"){
-          const naam = prompt("Naam van de nieuwe klemfunctie (bv. KNX+, 12V, S1):");
+          const naam = (await casInvoer("Naam van de nieuwe klemfunctie (bv. KNX+, 12V, S1):"));
           if(naam){ k.functie = await voegKlemFunctieToe(naam, "Zwart") || k.functie; }
           tekenLijst(); teken(); changed(); return;
         }
@@ -22039,13 +22136,13 @@ function klemEditor(container, o){
   });
   Q(".ke-vb").addEventListener("click", ()=> verdeel("boven"));
   Q(".ke-vo").addEventListener("click", ()=> verdeel("onder"));
-  Q(".ke-std").addEventListener("click", ()=>{
-    if(klemmen().length && !confirm("De huidige klemmen vervangen door de standaardklemmen?")) return;
+  Q(".ke-std").addEventListener("click", async ()=>{
+    if(klemmen().length && !(await casVraag("De huidige klemmen vervangen door de standaardklemmen?"))) return;
     o.setKlemmen(o.standaard().map(k=>({...k})));
     sel = null; teken(); tekenLijst(); changed();
   });
-  Q(".ke-wis").addEventListener("click", ()=>{
-    if(!klemmen().length || !confirm("Alle klemmen wissen?")) return;
+  Q(".ke-wis").addEventListener("click", async ()=>{
+    if(!klemmen().length || !(await casVraag("Alle klemmen wissen?"))) return;
     o.setKlemmen([]); sel = null; teken(); tekenLijst(); changed();
   });
   Q(".ke-raster input").addEventListener("change", e=>{ raster = e.target.checked; });
@@ -22065,7 +22162,7 @@ function weergaveOpslaanVorm(wg){
 }
 
 /* ---------- ontwerper-venster ---------- */
-function openModuleOntwerper(opts){
+async function openModuleOntwerper(opts){
   const oud = document.getElementById("mod-ontwerper");
   if(oud) oud.remove();
   const ov = document.createElement("div");
@@ -22103,7 +22200,7 @@ function openModuleOntwerper(opts){
   let begin = snap();
   const bestaandConcept = cSleutel && conceptenGeheugen[cSleutel];
   if(bestaandConcept){
-    if(confirm(`Er is een niet-bewaard concept van deze tekening (${conceptTijd(bestaandConcept)}). Verder met dat concept?\n\nOK = verder met het concept · Annuleren = weggooien`)){
+    if((await casVraag(`Er is een niet-bewaard concept van deze tekening (${conceptTijd(bestaandConcept)}). Verder met dat concept?\n\nOK = verder met het concept · Annuleren = weggooien`))){
       if(Array.isArray(bestaandConcept.klemmen)) klemmen = bestaandConcept.klemmen.map(k=>({...k}));
       if(bestaandConcept.weergave){ Object.keys(weergave).forEach(k=> delete weergave[k]); Object.assign(weergave, bestaandConcept.weergave); }
       if(bestaandConcept.breedte) breedte = bestaandConcept.breedte;
@@ -22113,10 +22210,10 @@ function openModuleOntwerper(opts){
   const gewijzigd = ()=> snap() !== begin;
   const timer = setInterval(()=>{ if(!document.body.contains(ov)){ clearInterval(timer); return; } if(cSleutel && gewijzigd()) bewaarConcept(cSleutel, JSON.parse(snap())); }, 4000);
   const sluit = ()=>{ clearInterval(timer); ov.remove(); document.removeEventListener("keydown", onKey); };
-  const probeerSluit = ()=>{
+  const probeerSluit = async ()=>{
     if(gewijzigd()){
       if(cSleutel) bewaarConcept(cSleutel, JSON.parse(snap()));
-      if(!confirm(cSleutel ? NIET_BEWAARD_VRAAG : "Je wijzigingen zijn nog niet bewaard. Toch sluiten?")) return;
+      if(!(await casVraag(cSleutel ? NIET_BEWAARD_VRAAG : "Je wijzigingen zijn nog niet bewaard. Toch sluiten?"))) return;
     }
     sluit();
   };
@@ -22142,14 +22239,14 @@ function openModuleOntwerper(opts){
   ov.querySelector(".mo-bmin").addEventListener("click", ()=> zetBreedte(breedte-1));
   ov.querySelector(".mo-bplus").addEventListener("click", ()=> zetBreedte(breedte+1));
   if(opts.herstel) ov.querySelector(".mo-herstel").addEventListener("click", async ()=>{
-    if(!confirm(opts.herstel.vraag || "Terug naar de standaard?")) return;
+    if(!(await casVraag(opts.herstel.vraag || "Terug naar de standaard?"))) return;
     try{ await opts.herstel.fn(); if(cSleutel) wisConcept(cSleutel); sluit(); }catch(e){ alert("Mislukt: "+(e.message||e)); }
   });
   ov.querySelector(".mo-bewaar").addEventListener("click", async ()=>{
     const knop = ov.querySelector(".mo-bewaar");
     const naamInp = ov.querySelector(`.mo-naam[data-voor="${doel}"]`);
     const extra = { naam: naamInp ? naamInp.value.trim() : "", breedte, breedteGewijzigd: breedte!==breedteStart };
-    if(extra.breedteGewijzigd && opts.controleerBreedte){ const msg = opts.controleerBreedte(breedte); if(msg && !confirm(msg)) return; }
+    if(extra.breedteGewijzigd && opts.controleerBreedte){ const msg = opts.controleerBreedte(breedte); if(msg && !(await casVraag(msg))) return; }
     if(naamInp && !extra.naam){ alert("Geef de bibliotheekmodule een naam."); naamInp.focus(); return; }
     knop.disabled = true; knop.textContent = "Bewaren…";
     try{
@@ -22280,7 +22377,7 @@ async function toonSjablonen(ctx){
     }));
     const rs = card.querySelector(".sj-reset");
     if(rs) rs.addEventListener("click", async ()=>{
-      if(!confirm(`De aanpassing van "${sjabloonLabel(sl)}" wissen en terug naar de ingebouwde standaard?`)) return;
+      if(!(await casVraag(`De aanpassing van "${sjabloonLabel(sl)}" wissen en terug naar de ingebouwde standaard?`))) return;
       try{ await wisCadosInst("sjabloon:"+sl); toonSjablonen(ctx); }catch(e){ alert("Mislukt: "+(e.message||e)); }
     });
     grid.appendChild(card);
@@ -22315,7 +22412,7 @@ async function toonKlemfuncties(ctx){
       tb.appendChild(tr);
     });
     zone.querySelector(".kf-add").addEventListener("click", ()=>{ lijst.push({naam: "", kleur: "Zwart"}); teken(); const ins = zone.querySelectorAll(".kf-naam"); ins[ins.length-1].focus(); });
-    zone.querySelector(".kf-std").addEventListener("click", ()=>{ if(confirm("De lijst terugzetten naar de standaardlijst? (pas na Bewaren definitief)")){ lijst = KLEMFUNCTIES_STANDAARD.map(k=>({...k})); teken(); } });
+    zone.querySelector(".kf-std").addEventListener("click", async ()=>{ if((await casVraag("De lijst terugzetten naar de standaardlijst? (pas na Bewaren definitief)"))){ lijst = KLEMFUNCTIES_STANDAARD.map(k=>({...k})); teken(); } });
     zone.querySelector(".kf-bewaar").addEventListener("click", async ()=>{
       const schoon = [];
       lijst.forEach(k=>{ const n = String(k.naam||"").trim(); if(n && !schoon.some(x=> x.naam.toUpperCase()===n.toUpperCase())) schoon.push({naam: n, kleur: k.kleur||"Zwart"}); });
@@ -22907,12 +23004,12 @@ function renderMotoren(){
       q(".mo-soort").addEventListener("change", e=>{ m.soort = e.target.value; save(); tekenTelling(); });
       q(".mo-naam").addEventListener("input", e=>{ m.naam = e.target.value; save(); });
       q(".mo-kamer").addEventListener("input", e=>{ m.kamer = e.target.value; save(); tekenTelling(); });
-      q(".mo-sturing").addEventListener("change", e=>{
+      q(".mo-sturing").addEventListener("change", async e=>{
         const oud = motorSturing(m.sturing);
         m.sturing = e.target.value;
         const nieuw = motorSturing(m.sturing);
         if(!m.kabel || m.kabel===oud.kabel) m.kabel = nieuw.kabel;
-        if(!nieuw.uitgangen && motorUitgangen(m).alle.length && confirm("Deze sturing gebruikt geen relaisuitgangen. De gekoppelde uitgangen vrijmaken?")) ontkoppelMotor(m);
+        if(!nieuw.uitgangen && motorUitgangen(m).alle.length && (await casVraag("Deze sturing gebruikt geen relaisuitgangen. De gekoppelde uitgangen vrijmaken?"))) ontkoppelMotor(m);
         save(); teken();
       });
       ["op","neer"].forEach(rol=>{
@@ -22941,8 +23038,8 @@ function renderMotoren(){
         lijst.splice(i+1, 0, kopie); save(); teken();
         const nr = tbody.querySelector(`tr[data-id="${kopie.id}"] .mo-naam`); if(nr) nr.focus();
       });
-      q(".mo-del").addEventListener("click", ()=>{
-        if((m.naam || motorUitgangen(m).alle.length) && !confirm(`Motor ${codes[m.id]}${m.naam?" ("+m.naam+")":""} verwijderen?`)) return;
+      q(".mo-del").addEventListener("click", async ()=>{
+        if((m.naam || motorUitgangen(m).alle.length) && !(await casVraag(`Motor ${codes[m.id]}${m.naam?" ("+m.naam+")":""} verwijderen?`))) return;
         ontkoppelMotor(m);
         lijst.splice(lijst.indexOf(m), 1); save(); teken();
       });
@@ -24442,14 +24539,14 @@ const UV_CTX_DK = {
     });
     box.querySelector(".dk-herschik").addEventListener("click", ()=> dkHerschikVenster(dk, ()=> h.rerender()));
     const samen = box.querySelector(".dk-samen");
-    if(samen) samen.addEventListener("click", ()=>{
-      if(!confirm("De gesplitste delen terug samenvoegen tot één driverkast? De drivers blijven, de automatische draden worden opnieuw voorgesteld.")) return;
+    if(samen) samen.addEventListener("click", async ()=>{
+      if(!(await casVraag("De gesplitste delen terug samenvoegen tot één driverkast? De drivers blijven, de automatische draden worden opnieuw voorgesteld."))) return;
       const h2 = dkSamenvoegen(dk); if(!h2) return;
       dkHuidigId = h2.id; save(); toast("Samengevoegd tot één driverkast"); h.rerender();
     });
-    box.querySelector(".dk-splits").addEventListener("click", ()=>{
+    box.querySelector(".dk-splits").addEventListener("click", async ()=>{
       const n = dkDrivers(dk).length;
-      if(!confirm(`Driverkast splitsen? Ongeveer de helft van de ${n} drivers (de rechtse kolommen) gaat naar een nieuwe driverkast. De automatische draden worden opnieuw voorgesteld; dat kan ook op het tabblad Driverkast.`)) return;
+      if(!(await casVraag(`Driverkast splitsen? Ongeveer de helft van de ${n} drivers (de rechtse kolommen) gaat naar een nieuwe driverkast. De automatische draden worden opnieuw voorgesteld; dat kan ook op het tabblad Driverkast.`))) return;
       const nieuw = dkSplits(dk);
       if(!nieuw) return;
       dkOmzet(dkPlanKast(dk));
@@ -26416,7 +26513,7 @@ function ofToonRegels(V, bestandsnaam){
     const V2 = ofBouwVoorstel(V.off); V2.off = V.off;
     ofToonVoorstel(V2, bestandsnaam); toast("Vertaalregels bewaard");
   };
-  ov.querySelector("#of-standaard").addEventListener("click", ()=>{ if(confirm("Alle vertaalregels terugzetten naar de standaard (ook de eigen vertalingen wissen)?")) bewaar(Object.assign({}, OF_REGELS_STANDAARD)); });
+  ov.querySelector("#of-standaard").addEventListener("click", async ()=>{ if((await casVraag("Alle vertaalregels terugzetten naar de standaard (ook de eigen vertalingen wissen)?"))) bewaar(Object.assign({}, OF_REGELS_STANDAARD)); });
   ov.querySelector("#of-bewaar").addEventListener("click", async ()=>{
     await dkBewaarMax(ov.querySelector(".of-r-max").value);
     const eigen = [...lijst.querySelectorAll(".of-eigen")].map(r=>({trefwoord:r.querySelector(".of-e-woord").value.trim(), doel:r.querySelector(".of-e-doel").value})).filter(e=>e.trefwoord);
@@ -26940,10 +27037,10 @@ async function plOpen(){
       else if(v!=="hand"){ const o = A.__opties[parseInt(v)]; A.kamers[k] = {zoneId:o.z.id, punten:[{x:o.t.x, y:o.t.y, s:o.t.s}], bron:"keuze"}; }
       teken();
     }));
-    body.querySelectorAll(".plw-plus").forEach(b=> b.addEventListener("click", ()=>{
+    body.querySelectorAll(".plw-plus").forEach(b=> b.addEventListener("click", async ()=>{
       const k = b.dataset.k, g = A.kamers[k]; if(!g) return;
       const opts = A.__opties.map((o,i)=>({o,i})).filter(({o})=> o.z.id===g.zoneId);
-      const keuze = prompt("Extra ruimte bij "+k+" (typ de naam zoals op het plan, bv. BADKAMER 2 of DRESSING):");
+      const keuze = (await casInvoer("Extra ruimte bij "+k+" (typ de naam zoals op het plan, bv. BADKAMER 2 of DRESSING):"));
       if(!keuze) return;
       const hit = opts.find(({o})=> o.t.n===plNorm(keuze)) || opts.find(({o})=> o.t.n.includes(plNorm(keuze)));
       if(!hit){ toast("Niet gevonden op hetzelfde niveau: "+keuze); return; }
@@ -27987,7 +28084,7 @@ async function zkOpen(opties){
     op(".zkw-maat","change", e=>{ O.rijMaat = parseInt(e.target.value); });
     op(".zkw-domo","change", e=>{ O.domoticaApart = !!e.target.value; });
     op("#zkw-plan","click", ()=>{ zkSluit(); plOpen(); });
-    op("#zkw-herbegin","click", ()=>{ if(!confirm("Opnieuw beginnen vanaf de offerte/het dossier? Je keuzes in dit venster gaan verloren.")) return; zkSluit(); zkOpen({nieuw:true}); });
+    op("#zkw-herbegin","click", async ()=>{ if(!(await casVraag("Opnieuw beginnen vanaf de offerte/het dossier? Je keuzes in dit venster gaan verloren."))) return; zkSluit(); zkOpen({nieuw:true}); });
     op("#zkw-pdf","click", ()=>{
       const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/pdf,.pdf"; inp.style.display = "none";
       inp.addEventListener("change", async ()=>{
@@ -28832,7 +28929,7 @@ async function gcHerstel(wat, fn){
       gcLaatsteBackup = Date.now();
     }
   }catch(e){ console.warn("back-up mislukt", e);
-    if(!confirm("De back-up is mislukt" + (e && e.message ? " (" + e.message + ")" : "") + ". Toch herstellen?")) return;
+    if(!(await casVraag("De back-up is mislukt" + (e && e.message ? " (" + e.message + ")" : "") + ". Toch herstellen?"))) return;
     gcLaatsteBackup = Date.now();   // niet bij elke klik opnieuw vragen
   }
   fn(); save(); selectTab("controle"); toast("Hersteld: " + wat.slice(0, 60) + (wat.length > 60 ? "…" : ""));
@@ -29236,12 +29333,12 @@ function ksOpen(){
    ========================================================================= */
 const DK230_SLEUTEL = "offerte_armaturen_230v";
 // 23/11/2026: omgekeerde richting — een 230V-lichtpunt dat op een driver hoort naar de driverkast (kamer, kring, automaat blijven)
-function vlNaarDriverkast(v){
+async function vlNaarDriverkast(v){
   if(!v || v.leeg) return;
   const kasten = state.driverkast.kasten;
   if(!kasten.length) kasten.push(newDriverKast());
   const kast = kasten.find(k=> v.kamer && (k.kamer===v.kamer || k.items.some(d=> dkKamerVanDriver(d)===v.kamer))) || kasten[0];
-  if(!confirm(`"${v.naam||"Lichtpunt"}"${v.kamer?" ("+v.kamer+")":""} naar de driverkast${kast.kamer?" "+kast.kamer:""} verplaatsen als nieuwe driver?`)) return;
+  if(!(await casVraag(`"${v.naam||"Lichtpunt"}"${v.kamer?" ("+v.kamer+")":""} naar de driverkast${kast.kamer?" "+kast.kamer:""} verplaatsen als nieuwe driver?`))) return;
   const d = newDriverItem();
   d.kringId = v.kringId || ""; d.zekeringModuleId = v.zekeringModuleId || "";
   const a = newDriverArmatuur(); a.naam = v.naam || ""; a.ruimte = v.kamer || ""; if(v.offerteNaam) a.offerteNaam = v.offerteNaam;
@@ -35826,8 +35923,8 @@ function loadProjectFile(file) {
   };
   reader.readAsText(file);
 }
-function newProject() {
-  if (!confirm('Deze berekening leegmaken?\n\nAlle borden en automaten van deze berekening worden gewist. Niet-opgeslagen wijzigingen gaan verloren.')) return;
+async function newProject() {
+  if (!(await casVraag('Deze berekening leegmaken?\n\nAlle borden en automaten van deze berekening worden gewist. Niet-opgeslagen wijzigingen gaan verloren.'))) return;
   state = { project: defaultProject(), boards: [], selectedId: null, activeTab: 'topologie', excelImport: null };
   currentFileHandle = null;
   document.getElementById('cc-excel-import-panel').innerHTML = '';
@@ -36281,12 +36378,12 @@ function ccSyncUitCados(d) {
 function ccHeeftCadosAutomaten(d) { return !!(d && d.zekeringen && (d.zekeringen.kasten || []).some(function (k) { return (k.rijen || []).some(function (r) { return (r.items || []).some(function (m) { return m.categorie === 'Automaat'; }); }); })); }
 function ccIsGesynct() { return state.boards.some(function (b) { return !!b.cadosKastId; }); }
 function ccNaSync() { if (!findBoard(state.selectedId)) { var bk = state.boards.find(function (x) { return x.cadosKastId; }) || state.boards[0]; state.selectedId = bk ? bk.id : null; } renderTree(); renderBoardDetail(); scheduleCacalcAutosave(); ccRenderSyncBalk(); }
-function ccSyncHandmatig() {
+async function ccSyncHandmatig() {
   if (!ccCadosDossier) { alert('Het Dossier van dit project is nog niet geladen.'); return; }
   var kopie = JSON.stringify(state.boards);
   var st = ccSyncUitCados(ccCadosDossier);
   if (!ccIsGesynct() || st.weg) {
-    if (!confirm('Bordstructuur uit het Dossier overnemen:\n• ' + st.bij + ' bestaande automaten/differentiëlen bijgewerkt\n• ' + st.nieuw + ' nieuw\n• ' + st.weg + ' verwijderd (staan niet in het Dossier)\n\nLengtes, secties en kabelgegevens blijven behouden. Doorgaan?')) { state.boards = JSON.parse(kopie); return; }
+    if (!(await casVraag('Bordstructuur uit het Dossier overnemen:\n• ' + st.bij + ' bestaande automaten/differentiëlen bijgewerkt\n• ' + st.nieuw + ' nieuw\n• ' + st.weg + ' verwijderd (staan niet in het Dossier)\n\nLengtes, secties en kabelgegevens blijven behouden. Doorgaan?'))) { state.boards = JSON.parse(kopie); return; }
   }
   ccNaSync();
   showSaveToast('Bordstructuur bijgewerkt uit het Dossier');
@@ -38261,17 +38358,17 @@ window.CaCalcApp = {
     ft.selectie = -1;
     ftTekenAlles(); ftWerkKnoppenBij();
   });
-  el('ft-wis').addEventListener('click', () => {
+  el('ft-wis').addEventListener('click', async () => {
     if(!ft.vormen.length) return;
-    if(!confirm('Alle tekeningen op deze foto wissen? De foto zelf blijft staan.')) return;
+    if(!(await casVraag('Alle tekeningen op deze foto wissen? De foto zelf blijft staan.'))) return;
     ftBewaarHistorie();
     ft.vormen = [];
     ft.selectie = -1;
     ftTekenAlles(); ftWerkKnoppenBij();
   });
   el('ft-opslaan').addEventListener('click', () => { ftOpslaan().catch(err => { console.error(err); alert('Opslaan van de tekening mislukt: ' + err.message); }); });
-  el('ft-annuleer').addEventListener('click', () => {
-    if(ft.historie.length && !confirm('Deze tekening weggooien?')) return;
+  el('ft-annuleer').addEventListener('click', async () => {
+    if(ft.historie.length && !(await casVraag('Deze tekening weggooien?'))) return;
     sluitFotoTekenen();
   });
   {
@@ -38451,8 +38548,8 @@ window.CaCalcApp = {
       if(!undoStack.length) return;
       ctx.putImageData(undoStack.pop(), 0, 0);
     });
-    el('schets-wis-btn').addEventListener('click', () => {
-      if(!confirm('Alle schetslijnen op dit plan wissen? Het plan zelf blijft staan.')) return;
+    el('schets-wis-btn').addEventListener('click', async () => {
+      if(!(await casVraag('Alle schetslijnen op dit plan wissen? Het plan zelf blijft staan.'))) return;
       undoStack.length = 0;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, breedte, hoogte);
@@ -38784,8 +38881,8 @@ window.CaCalcApp = {
     if(!rij || !rij.updated_at || rij.updated_at === geladen) return true;
     if(rij.bijgewerkt_door && rij.bijgewerkt_door === huidigeGebruikerLabel()) return true;
     const d = new Date(rij.updated_at);
-    const ok = confirm(naamModule + ' van dit project werd om ' + d.toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' }) +
-      ' aangepast door ' + (rij.bijgewerkt_door || 'iemand anders') + '.\n\nOK = jouw versie bewaren (overschrijft hun wijzigingen)\nAnnuleren = hun versie laden (jouw laatste wijzigingen gaan verloren)');
+    const ok = (await casVraag(naamModule + ' van dit project werd om ' + d.toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' }) +
+      ' aangepast door ' + (rij.bijgewerkt_door || 'iemand anders') + '.\n\nOK = jouw versie bewaren (overschrijft hun wijzigingen)\nAnnuleren = hun versie laden (jouw laatste wijzigingen gaan verloren)'));
     if(ok) return true;
     moduleGeladenOp[soort].delete(key);
     if(soort === 'cados'){ cadosCurrentProjectId = ''; if(actiefTabblad() === 'cados') loadCadosDossier(key); }
@@ -40483,10 +40580,10 @@ window.CaCalcApp = {
     kladSessie.index++;
     kladTeken(); kladBewaarLokaal();
   });
-  el('klad-wis-blad').addEventListener('click', () => {
+  el('klad-wis-blad').addEventListener('click', async () => {
     const blad = kladSessie.bladen[kladSessie.index];
     if(kladBladLeeg(blad)) return;
-    if(!confirm('Dit blad helemaal leegmaken?')) return;
+    if(!(await casVraag('Dit blad helemaal leegmaken?'))) return;
     blad.lijnen = []; kladTeken(); kladBewaarLokaal();
   });
 
@@ -40859,7 +40956,7 @@ window.CaCalcApp = {
 
   async function luisterStartOpname(){
     if(!navigator.mediaDevices || !window.MediaRecorder){ alert('Dit toestel of deze browser kan niet opnemen. Probeer het via Safari (iPhone) of Chrome (Android).'); return; }
-    if(!confirm('Laat je de aanwezigen weten dat er opgenomen wordt?\n\nDe opname zelf wordt niet bewaard: enkel de tekst komt bij het verslag.')) return;
+    if(!(await casVraag('Laat je de aanwezigen weten dat er opgenomen wordt?\n\nDe opname zelf wordt niet bewaard: enkel de tekst komt bij het verslag.'))) return;
     try{
       luisterStroom = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     }catch(err){
@@ -40970,7 +41067,7 @@ window.CaCalcApp = {
       await new Promise(r => setTimeout(r, 1500));
     }
     const ontbreekt = luisterStukken.filter(s => s.tekst == null).length;
-    if(ontbreekt && !confirm(ontbreekt + ' van de ' + luisterStukken.length + ' opnamestukken kon(den) niet omgezet worden (geen verbinding of limiet bij Google).\n\nToch verdergaan met wat er al is? Kies Annuleren om straks opnieuw te proberen.')){
+    if(ontbreekt && !(await casVraag(ontbreekt + ' van de ' + luisterStukken.length + ' opnamestukken kon(den) niet omgezet worden (geen verbinding of limiet bij Google).\n\nToch verdergaan met wat er al is? Kies Annuleren om straks opnieuw te proberen.'))){
       luisterZetStaat('pauze');
       el('luister-hint').textContent = 'Tik op Einde om het opnieuw te proberen.';
       return;
@@ -41080,8 +41177,8 @@ window.CaCalcApp = {
   el('luister-review-lijst').addEventListener('input', luisterReviewVeld);
   el('luister-review-lijst').addEventListener('change', luisterReviewVeld);
   el('luister-afgewerkt-lijst').addEventListener('change', luisterReviewVeld);
-  el('luister-review-sluiten').addEventListener('click', () => {
-    if(!confirm('De punten uit deze vergadering niet overnemen? De opname is al gewist.')) return;
+  el('luister-review-sluiten').addEventListener('click', async () => {
+    if(!(await casVraag('De punten uit deze vergadering niet overnemen? De opname is al gewist.'))) return;
     el('luister-review-modal').style.display = 'none';
     luisterSluit(true);
   });
@@ -41135,8 +41232,8 @@ window.CaCalcApp = {
     document.body.style.overflow = '';
     if(gedaan){ luisterStukken = []; luisterSterren = []; luisterWisLokaal(); }
   }
-  el('luister-sluiten').addEventListener('click', () => {
-    if((luisterStaat === 'opname' || luisterStaat === 'pauze') && !confirm('De opname stoppen en weggooien? Wat al opgenomen is, gaat verloren.')) return;
+  el('luister-sluiten').addEventListener('click', async () => {
+    if((luisterStaat === 'opname' || luisterStaat === 'pauze') && !(await casVraag('De opname stoppen en weggooien? Wat al opgenomen is, gaat verloren.'))) return;
     luisterSluit(true);
   });
   el('luister-start').addEventListener('click', luisterStartOpname);
@@ -42693,7 +42790,7 @@ window.CaCalcApp = {
   // Gemeenschappelijk pad voor een projectkeuze in de header (ook na het aanmaken van een vrije invoer).
   // Staat er een opgeslagen verslag open op het Werfverslag-tabblad, dan wijzigt dit het project VAN DAT
   // verslag (zoals voorheen via het formulierveld) -- eerst bevestigen, bij annuleren picker terugzetten.
-  function kiesGlobaalProject(waarde, opts){
+  async function kiesGlobaalProject(waarde, opts){
     setTimeout(() => { try{ aanwezigheidTik(); }catch(e){} }, 800); // fase 2: "wie heeft dit open"
     const sel = el('global-project-select');
     const vorige = state.globalProjectId ? String(state.globalProjectId) : '';
@@ -42715,7 +42812,7 @@ window.CaCalcApp = {
       if(el('f-actief-project').value !== nieuwKey){
         const p = waarde ? state.projects.find(x => String(x.id) === String(waarde)) : null;
         const naam = p ? (p.naam || '(naamloos project)') : 'geen project';
-        if(!confirm('Project van dit verslag wijzigen naar "' + naam + '"?')){
+        if(!(await casVraag('Project van dit verslag wijzigen naar "' + naam + '"?'))){
           sel.value = vorige;
           return false;
         }
@@ -42746,7 +42843,7 @@ window.CaCalcApp = {
     }
     if(sel.value === VRIJE_INVOER_WAARDE){
       // Eerst bevestigen (vóór er iets aangemaakt wordt) als dit het project van een opgeslagen verslag wijzigt.
-      if(verslagFormOpen() && state.currentVerslagId && !confirm('Project van dit verslag wijzigen naar een nieuwe vrije invoer?')){
+      if(verslagFormOpen() && state.currentVerslagId && !(await casVraag('Project van dit verslag wijzigen naar een nieuwe vrije invoer?'))){
         sel.value = vorige;
         return;
       }
@@ -42963,7 +43060,7 @@ window.CaCalcApp = {
       if(conceptDossier) doelDossier = await dbGetCadosDossier(doelId);
     }catch(err){ throw new Error('CaDos-dossiers nakijken mislukt: ' + err.message); }
     if(conceptDossier && doelDossier){
-      vervangDossier = confirm('Het project "' + (doel.naam || '') + '" heeft al een CaDos-dossier.\n\nOK = vervangen door dat van de vrije invoer.\nAnnuleren = het bestaande behouden (het dossier van de vrije invoer vervalt).');
+      vervangDossier = (await casVraag('Het project "' + (doel.naam || '') + '" heeft al een CaDos-dossier.\n\nOK = vervangen door dat van de vrije invoer.\nAnnuleren = het bestaande behouden (het dossier van de vrije invoer vervalt).'));
     }
     // Ronde 51 — Fix 2: zelfde keuze, nu voor CaCalc's eigen berekening (project_cacalc_data).
     // BELANGRIJK: project_cacalc_data.project_id heeft `on delete cascade` -- zonder deze stap zou
@@ -42979,7 +43076,7 @@ window.CaCalcApp = {
       }
     }catch(err){ throw new Error('CaCalc-berekening nakijken mislukt: ' + err.message); }
     if(conceptCacalc && doelCacalc && Array.isArray(doelCacalc.data && doelCacalc.data.boards) && doelCacalc.data.boards.length){
-      vervangCacalc = confirm('Het project "' + (doel.naam || '') + '" heeft al een CaCalc-berekening.\n\nOK = vervangen door die van de vrije invoer.\nAnnuleren = de bestaande behouden (de berekening van de vrije invoer vervalt).');
+      vervangCacalc = (await casVraag('Het project "' + (doel.naam || '') + '" heeft al een CaCalc-berekening.\n\nOK = vervangen door die van de vrije invoer.\nAnnuleren = de bestaande behouden (de berekening van de vrije invoer vervalt).'));
     }
     const stap = async (naam, fn) => {
       try{ await fn(); }
@@ -44004,7 +44101,7 @@ window.CaCalcApp = {
   }
   async function matArtikelVerwijder(){
     if(!matArtEdit || !matMagBeheren()) return;
-    if(!confirm(`"${matArtEdit.omschrijving}" verwijderen? Ook de leverancierscodes en de volledige prijshistoriek van dit artikel verdwijnen. Dit kan niet ongedaan gemaakt worden.`)) return;
+    if(!(await casVraag(`"${matArtEdit.omschrijving}" verwijderen? Ook de leverancierscodes en de volledige prijshistoriek van dit artikel verdwijnen. Dit kan niet ongedaan gemaakt worden.`))) return;
     const { error } = await sb.from('artikelen').delete().eq('id', matArtEdit.id);
     if(error){ matToast('Verwijderen mislukt: ' + error.message, true); return; }
     el('mat-artikel-modal').style.display = 'none';
@@ -44067,8 +44164,8 @@ window.CaCalcApp = {
        ${shops.some(l => l.oci_url) ? `<div class="mat-blok-titel">3. Via OCI-koppeling</div><div class="mat-shops">${shops.filter(l => l.oci_url).map(l => `<button type="button" class="mat-shop" data-mat-oci="${escapeHtml(l.id)}"><b>${escapeHtml(l.naam)}</b><small>OCI-punchout</small></button>`).join('')}</div>` : ''}`;
     el('mat-import-modal').style.display = 'flex';
   }
-  function matOpenShop(l){
-    let url = l ? l.webshop_url : prompt('Adres van de webshop (bv. https://www.bol.com):', 'https://');
+  async function matOpenShop(l){
+    let url = l ? l.webshop_url : (await casInvoer('Adres van de webshop (bv. https://www.bol.com):', 'https://'));
     if(!url) return;
     if(!/^https?:\/\//i.test(url)) url = 'https://' + url;
     window.open(url, '_blank', 'noopener');
@@ -44222,7 +44319,7 @@ window.CaCalcApp = {
     }
     let lev = matLevVoorHost(host);
     if(!lev){
-      const naam = prompt(`De webshop ${host} is nog geen leverancier in CaSuite. Onder welke naam wil je hem toevoegen?`, host);
+      const naam = (await casInvoer(`De webshop ${host} is nog geen leverancier in CaSuite. Onder welke naam wil je hem toevoegen?`, host));
       if(!naam) return;
       const { data, error } = await sb.from('leveranciers').insert({ code: matNorm(host).toLowerCase().slice(0, 40) + '-' + Date.now().toString(36), naam: naam.trim(), webshop_url: bron.url ? new URL(bron.url).origin + '/' : null, domeinen: [host], adapter: bron.adapter || 'algemeen', volgorde: 50 }).select().single();
       if(error){ matToast('Leverancier aanmaken mislukt: ' + error.message, true); return; }
@@ -44383,7 +44480,7 @@ window.CaCalcApp = {
   }
   async function matReviewAnnuleer(){
     const R = mat.review;
-    if(!confirm('Deze import annuleren? Er wordt niets in de databank opgeslagen.')) return;
+    if(!(await casVraag('Deze import annuleren? Er wordt niets in de databank opgeslagen.'))) return;
     await sb.from('imports').update({ status: 'geannuleerd' }).eq('id', R.imp.id);
     el('mat-review-modal').style.display = 'none'; mat.review = null;
     matTelImports(); if(mat.sub === 'imports') matRenderImports();
@@ -44779,7 +44876,7 @@ window.CaCalcApp = {
   });
   el('cafin-search').addEventListener('input', e => { state.cafinFilter.search = e.target.value; renderCafinTab(); });
   el('cafin-status-filter').addEventListener('change', e => { state.cafinFilter.status = e.target.value; renderCafinTab(); });
-  el('cafin-list').addEventListener('click', e => {
+  el('cafin-list').addEventListener('click', async e => {
     const btn = e.target.closest('button[data-id]'); if(!btn) return;
     const id = btn.dataset.id;
     const factuur = (state.cafinFacturen || []).find(f => String(f.id) === String(id));
@@ -44788,13 +44885,13 @@ window.CaCalcApp = {
     else if(btn.classList.contains('cafin-act-naar-goedkeuring')) cafinZetStatus(id, 'in_goedkeuring');
     else if(btn.classList.contains('cafin-act-goedkeuren')) cafinZetStatus(id, 'goedgekeurd', { goedgekeurd_door: getCurrentUserNaam() || '', goedgekeurd_op: new Date().toISOString(), afgekeurd_reden: null });
     else if(btn.classList.contains('cafin-act-afkeuren')){
-      const reden = prompt('Reden van afkeuring (optioneel):') || null;
+      const reden = (await casInvoer('Reden van afkeuring (optioneel):')) || null;
       cafinZetStatus(id, 'afgekeurd', { afgekeurd_reden: reden });
     }
     else if(btn.classList.contains('cafin-act-betaald')) cafinZetStatus(id, 'betaald');
     else if(btn.classList.contains('cafin-act-heropenen')) cafinZetStatus(id, 'in_goedkeuring', { afgekeurd_reden: null });
     else if(btn.classList.contains('cafin-act-verwijderen')){
-      if(!confirm('Deze factuur definitief verwijderen?')) return;
+      if(!(await casVraag('Deze factuur definitief verwijderen?'))) return;
       dbDeleteCafinFactuur(id).then(refreshCafinTab).catch(e2 => alert('Verwijderen mislukt: ' + e2.message));
     }
   });
@@ -44882,14 +44979,14 @@ window.CaCalcApp = {
   el('ip-med-cancel').addEventListener('click', closeIpMededelingModal);
   el('ip-mededeling-modal').addEventListener('click', (e) => { if(e.target.id === 'ip-mededeling-modal') closeIpMededelingModal(); });
   el('ip-med-save').addEventListener('click', saveIpMededeling);
-  el('ip-mededelingen-list').addEventListener('click', e => {
+  el('ip-mededelingen-list').addEventListener('click', async e => {
     const btn = e.target.closest('button[data-id]'); if(!btn) return;
     const id = btn.dataset.id;
     const med = (state.ipMededelingen || []).find(m => String(m.id) === String(id));
     if(!med) return;
     if(btn.classList.contains('ip-med-edit')) openIpMededelingModal(med);
     else if(btn.classList.contains('ip-med-verwijderen')){
-      if(!confirm('Deze mededeling definitief verwijderen?')) return;
+      if(!(await casVraag('Deze mededeling definitief verwijderen?'))) return;
       dbDeleteSchermMededeling(id).then(refreshIpMededelingenTab).catch(e2 => alert('Verwijderen mislukt: ' + e2.message));
     }
   });
@@ -45027,7 +45124,7 @@ window.CaCalcApp = {
   // (maakt de vorige link ongeldig) die niet per ongeluk zou mogen wachten op/meegenomen worden
   // door een niet-gerelateerde formulierwijziging elders op deze pagina.
   el('btn-scherm-genereer').addEventListener('click', async () => {
-    if(state.company.scherm_token && !confirm('Een nieuwe link maakt de huidige meteen ongeldig. Doorgaan?')) return;
+    if(state.company.scherm_token && !(await casVraag('Een nieuwe link maakt de huidige meteen ongeldig. Doorgaan?'))) return;
     const token = (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2))).replace(/-/g, '');
     try{
       await dbSaveBedrijf({ scherm_token: token });
@@ -45980,7 +46077,7 @@ window.CaCalcApp = {
   // ---------- Bestaande foto's eenmalig verkleinen ----------
   el('btn-fotos-verkleinen').addEventListener('click', async () => {
     const btn = el('btn-fotos-verkleinen');
-    if(!confirm('Alle foto\'s die groter zijn dan nodig worden verkleind naar max. 1600 px.\n\nDe verslagen blijven naar dezelfde foto verwijzen. Dit kan enkele minuten duren — laat dit scherm open staan.\n\nDoorgaan?')) return;
+    if(!(await casVraag('Alle foto\'s die groter zijn dan nodig worden verkleind naar max. 1600 px.\n\nDe verslagen blijven naar dezelfde foto verwijzen. Dit kan enkele minuten duren — laat dit scherm open staan.\n\nDoorgaan?'))) return;
     btn.disabled = true;
     try{
       const bestanden = (await opslagBestanden()).filter(f => f.bucket === 'foto-verslagpunten' && f.grootte > 500 * 1024);
@@ -46018,7 +46115,7 @@ window.CaCalcApp = {
     try{
       const dagen = backupHerinneringTonen();
       if(dagen == null || dagen > 7){
-        if(!confirm('Je laatste back-up is ' + (dagen == null ? 'er nog niet' : dagen + ' dagen oud') + '.\n\nDe foto\'s worden definitief uit de opslag verwijderd — enkel de kopie in je back-up blijft dan over.\n\nToch doorgaan?')) return;
+        if(!(await casVraag('Je laatste back-up is ' + (dagen == null ? 'er nog niet' : dagen + ' dagen oud') + '.\n\nDe foto\'s worden definitief uit de opslag verwijderd — enkel de kopie in je back-up blijft dan over.\n\nToch doorgaan?'))) return;
       }
       const afgewerkt = (state.projects || []).filter(p => p.id && p.planning_status === 'afgewerkt');
       if(!afgewerkt.length){ alert('Geen projecten met status "Afgewerkt". Zet een project eerst op die status bij Projecten.'); return; }
@@ -46034,7 +46131,7 @@ window.CaCalcApp = {
       const metFoto = (punten || []).filter(p => p.foto_url || (Array.isArray(p.foto_urls_extra) && p.foto_urls_extra.length));
       if(!metFoto.length){ opslagStatus('Bij die projecten staan geen foto\'s meer.'); btn.disabled = false; return; }
       const aantalFotos = metFoto.reduce((s, p) => s + (p.foto_url ? 1 : 0) + (Array.isArray(p.foto_urls_extra) ? p.foto_urls_extra.length : 0), 0);
-      if(!confirm(`${aantalFotos} foto's van ${afgewerkt.length} afgewerkt${afgewerkt.length === 1 ? ' project' : 'e projecten'} worden uit de opslag verwijderd.\n\nDe verslagen en punten blijven volledig bestaan; bij het punt komt "foto opgeruimd op ${new Date().toLocaleDateString('nl-BE')}".\n\nDefinitief doorgaan?`)) { btn.disabled = false; return; }
+      if(!(await casVraag(`${aantalFotos} foto's van ${afgewerkt.length} afgewerkt${afgewerkt.length === 1 ? ' project' : 'e projecten'} worden uit de opslag verwijderd.\n\nDe verslagen en punten blijven volledig bestaan; bij het punt komt "foto opgeruimd op ${new Date().toLocaleDateString('nl-BE')}".\n\nDefinitief doorgaan?`))) { btn.disabled = false; return; }
       const perBucket = new Map();
       metFoto.forEach(p => {
         [p.foto_url].concat(Array.isArray(p.foto_urls_extra) ? p.foto_urls_extra : []).forEach(u => {
@@ -46305,13 +46402,13 @@ window.CaCalcApp = {
     // cascade) -- zonder prullenbak. Daarom: enkel een beheerder mag nog definitief verwijderen;
     // iedereen anders archiveert (= het bestaande Actief/Inactief, alles blijft bewaard).
     if(p.id && !isCurrentUserBeheerder()){
-      if(!confirm(`Project "${p.naam || ''}" archiveren?\n\nHet verdwijnt uit de actieve lijsten, maar alle verslagen, planning, uren en het dossier blijven bewaard. Terughalen kan via "Toon inactieve projecten".`)) return;
+      if(!(await casVraag(`Project "${p.naam || ''}" archiveren?\n\nHet verdwijnt uit de actieve lijsten, maar alle verslagen, planning, uren en het dossier blijven bewaard. Terughalen kan via "Toon inactieve projecten".`))) return;
       await toggleProjectActief(p, false, null);
       return;
     }
     if(p.id){
-      if(!confirm(`Project "${p.naam || ''}" DEFINITIEF verwijderen?\n\nDit wist ook de volledige planning, alle geregistreerde uren, het CaDos-dossier, de kabelberekening, de plannen en de notities van dit project. Dit kan niet ongedaan gemaakt worden.\n\nTip: kies "Annuleren" en zet het project gewoon op inactief om alles te bewaren.`)) return;
-      if(!confirm('Laatste bevestiging: project + alle gekoppelde gegevens definitief verwijderen?')) return;
+      if(!(await casVraag(`Project "${p.naam || ''}" DEFINITIEF verwijderen?\n\nDit wist ook de volledige planning, alle geregistreerde uren, het CaDos-dossier, de kabelberekening, de plannen en de notities van dit project. Dit kan niet ongedaan gemaakt worden.\n\nTip: kies "Annuleren" en zet het project gewoon op inactief om alles te bewaren.`))) return;
+      if(!(await casVraag('Laatste bevestiging: project + alle gekoppelde gegevens definitief verwijderen?'))) return;
       try{ await dbDeleteProject(p.id); }
       catch(err){ alert('Verwijderen mislukt: ' + err.message); return; }
     }
@@ -47127,8 +47224,8 @@ window.CaCalcApp = {
       tr.querySelector('.ca-naam').addEventListener('change', e => { a.naam = e.target.value; dbUpdateCatalogArmatuur(a.id, { naam: a.naam }).catch(err => alert('Kon niet bewaren: ' + err.message)); });
       tr.querySelector('.ca-wattage').addEventListener('input', e => { a.wattage = parseFloat(e.target.value) || 0; dbUpdateCatalogArmatuur(a.id, { wattage: a.wattage }).catch(err => alert('Kon niet bewaren: ' + err.message)); });
       tr.querySelector('.ca-info').addEventListener('input', e => { a.info = e.target.value; dbUpdateCatalogArmatuur(a.id, { info: a.info }).catch(err => alert('Kon niet bewaren: ' + err.message)); });
-      tr.querySelector('.ca-del').addEventListener('click', () => {
-        if(!confirm(`"${a.naam}" verwijderen uit de Catalogus? Projecten die deze armatuur al gebruiken, behouden hun eigen kopie in de Driverkast.`)) return;
+      tr.querySelector('.ca-del').addEventListener('click', async () => {
+        if(!(await casVraag(`"${a.naam}" verwijderen uit de Catalogus? Projecten die deze armatuur al gebruiken, behouden hun eigen kopie in de Driverkast.`))) return;
         dbDeleteCatalogArmatuur(a.id).then(() => { catalogusData.armaturen = catalogusData.armaturen.filter(x => x.id !== a.id); renderCatalogusArmatenTable(); }).catch(err => alert('Kon niet verwijderen: ' + err.message));
       });
       tbody.appendChild(tr);
@@ -47161,8 +47258,8 @@ window.CaCalcApp = {
       tr.querySelector('.cd-max').addEventListener('input', e => { d.max = parseFloat(e.target.value) || 0; dbUpdateCatalogDriver(d.id, { max: d.max }).catch(err => alert('Kon niet bewaren: ' + err.message)); });
       tr.querySelector('.cd-info').addEventListener('input', e => { d.info = e.target.value; dbUpdateCatalogDriver(d.id, { info: d.info }).catch(err => alert('Kon niet bewaren: ' + err.message)); });
       tr.querySelector('.cd-sturing').addEventListener('change', e => { d.sturing = e.target.value; dbUpdateCatalogDriver(d.id, { sturing: d.sturing }).catch(err => alert('Kon niet bewaren: ' + err.message)); });
-      tr.querySelector('.cd-del').addEventListener('click', () => {
-        if(!confirm(`"${d.naam}" verwijderen uit de Catalogus? Projecten die deze driver al gebruiken, behouden hun eigen kopie in de Driverkast.`)) return;
+      tr.querySelector('.cd-del').addEventListener('click', async () => {
+        if(!(await casVraag(`"${d.naam}" verwijderen uit de Catalogus? Projecten die deze driver al gebruiken, behouden hun eigen kopie in de Driverkast.`))) return;
         dbDeleteCatalogDriver(d.id).then(() => { catalogusData.drivers = catalogusData.drivers.filter(x => x.id !== d.id); renderCatalogusDriversTable(); }).catch(err => alert('Kon niet verwijderen: ' + err.message));
       });
       tbody.appendChild(tr);
@@ -47185,7 +47282,7 @@ window.CaCalcApp = {
       dbAddCatalogDriver({ naam: 'Nieuwe driver', min: 0, max: 0, info: '', sturing: 'DALI' }).then(row => { catalogusData.drivers.push(row); renderCatalogusDriversTable(); }).catch(err => alert('Kon niet toevoegen: ' + err.message));
     });
     el('catalogus-resync').addEventListener('click', async () => {
-      if(!confirm('Opnieuw alle armaturen/drivers uit je projecten samenvoegen in de Catalogus? Bestaande Catalogus-items blijven staan; enkel nieuwe (nog niet aanwezige) namen worden toegevoegd.')) return;
+      if(!(await casVraag('Opnieuw alle armaturen/drivers uit je projecten samenvoegen in de Catalogus? Bestaande Catalogus-items blijven staan; enkel nieuwe (nog niet aanwezige) namen worden toegevoegd.'))) return;
       try{
         const res = await migreerArmaturenDriversNaarCatalogus();
         await reloadCatalogusData();
@@ -47238,8 +47335,8 @@ window.CaCalcApp = {
         <td data-label=""><button type="button" class="btn btn-ghost btn-sm ct-edit">Bewerken</button> <button type="button" class="btn btn-ghost btn-sm ct-del" title="Verwijderen">✕</button></td>
       `;
       tr.querySelector('.ct-edit').addEventListener('click', () => openChecklistTmplDetail(t));
-      tr.querySelector('.ct-del').addEventListener('click', () => {
-        if(!confirm(`Template "${t.naam || '(naamloos)'}" verwijderen?`)) return;
+      tr.querySelector('.ct-del').addEventListener('click', async () => {
+        if(!(await casVraag(`Template "${t.naam || '(naamloos)'}" verwijderen?`))) return;
         dbDeleteChecklistTemplate(t.id).then(() => {
           checklistTemplatesData = checklistTemplatesData.filter(x => x.id !== t.id);
           renderChecklistTmplLijst();
@@ -47488,7 +47585,7 @@ window.CaCalcApp = {
       const fouten = (err) => { fout.textContent = (err && err.message) || String(err); fout.style.display = ''; };
       knop(r ? 'Pincode wijzigen' : 'Pincode instellen', async () => {
         const voorstel = String(Math.floor(100000 + Math.random() * 900000));
-        const pin = prompt(`Pincode (6 cijfers) voor ${p.naam || email}:`, voorstel);
+        const pin = (await casInvoer(`Pincode (6 cijfers) voor ${p.naam || email}:`, voorstel));
         if(pin == null) return;
         if(!/^[0-9]{6}$/.test(pin.trim())){ alert('De pincode moet uit precies 6 cijfers bestaan.'); return; }
         try{
@@ -47503,10 +47600,10 @@ window.CaCalcApp = {
       if(r){
         knop('Link kopiëren', async () => {
           const link = autoLink(r.token);
-          try{ await navigator.clipboard.writeText(link); showStatus('Link gekopieerd'); }catch(e){ prompt('Kopieer de link:', link); }
+          try{ await navigator.clipboard.writeText(link); showStatus('Link gekopieerd'); }catch(e){ casInvoer('Kopieer de link:', link); }
         });
         knop('Nieuwe link', async () => {
-          if(!confirm('De huidige link werkt meteen niet meer (bv. auto verkocht of in de garage). Doorgaan?')) return;
+          if(!(await casVraag('De huidige link werkt meteen niet meer (bv. auto verkocht of in de garage). Doorgaan?'))) return;
           try{
             const { data: token, error } = await sb.rpc('auto_beheer_zet', { p_email: email, p_pin: null, p_nieuwe_link: true });
             if(error) throw error;
@@ -47521,7 +47618,7 @@ window.CaCalcApp = {
           catch(err){ fouten(err); }
         });
         knop('Verwijderen', async () => {
-          if(!confirm(`Aanmelden in de auto voor ${p.naam || email} verwijderen (link en pincode)?`)) return;
+          if(!(await casVraag(`Aanmelden in de auto voor ${p.naam || email} verwijderen (link en pincode)?`))) return;
           try{ const { error } = await sb.rpc('auto_beheer_verwijder', { p_email: email }); if(error) throw error; renderBeheerAuto(); }
           catch(err){ fouten(err); }
         });
@@ -48889,10 +48986,10 @@ window.CaCalcApp = {
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(
         () => showStatus('Tekst gekopieerd'),
-        () => window.prompt('Kopieer manueel:', text)
+        () => casInvoer('Kopieer manueel:', text)
       );
     } else {
-      window.prompt('Kopieer manueel:', text);
+      casInvoer('Kopieer manueel:', text);
     }
   });
 
@@ -48977,10 +49074,10 @@ window.CaCalcApp = {
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(
         () => showStatus('Tekst gekopieerd'),
-        () => window.prompt('Kopieer manueel:', text)
+        () => casInvoer('Kopieer manueel:', text)
       );
     } else {
-      window.prompt('Kopieer manueel:', text);
+      casInvoer('Kopieer manueel:', text);
     }
   });
 
@@ -49006,10 +49103,10 @@ window.CaCalcApp = {
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(
         () => showStatus('Samenvatting gekopieerd'),
-        () => window.prompt('Kopieer manueel:', text)
+        () => casInvoer('Kopieer manueel:', text)
       );
     } else {
-      window.prompt('Kopieer manueel:', text);
+      casInvoer('Kopieer manueel:', text);
     }
   });
 
@@ -49512,7 +49609,7 @@ window.CaCalcApp = {
     try{
       const voorstel = await voorstelVerslagnrVoorProject(p);
       if(voorstel && voorstel !== oudNr){
-        if(confirm('Verslagnummer aanpassen aan dit project?\n\nNu: ' + (oudNr || '(leeg)') + '\nVoorstel: ' + voorstel + '\n\nKies "Annuleren" om het huidige nummer te houden.')){
+        if((await casVraag('Verslagnummer aanpassen aan dit project?\n\nNu: ' + (oudNr || '(leeg)') + '\nVoorstel: ' + voorstel + '\n\nKies "Annuleren" om het huidige nummer te houden.'))){
           el('f-verslagnr').value = voorstel;
         }
       }
@@ -49537,9 +49634,9 @@ window.CaCalcApp = {
   // onopgeslagen inhoud in een NIEUW (nog niet bewaard) verslag staat; een AL OPGESLAGEN verslag
   // verlaten vraagt bewust geen bevestiging meer (niets verloren, het verslag blijft gewoon bewaard
   // -- op vraag van Peter, bevestigd ontwerpbeslissing bij dit herontwerp).
-  el('btn-terug-naar-start').addEventListener('click', () => {
+  el('btn-terug-naar-start').addEventListener('click', async () => {
     if(!state.currentVerslagId && (state.items.length || el('f-project').value)){
-      if(!confirm('Huidig verslag in het formulier verlaten zonder op te slaan?')) return;
+      if(!(await casVraag('Huidig verslag in het formulier verlaten zonder op te slaan?'))) return;
     }
     resetVerslagEditor();
     gaNaarVerslagKeuzescherm();
@@ -49635,7 +49732,7 @@ window.CaCalcApp = {
   el('btn-markeer-verstuurd').addEventListener('click', () => markeerVerslagVerstuurd());
   el('verslag-conflict-laden').addEventListener('click', async () => {
     if(!state.currentVerslagId) return;
-    if(!confirm('Hun versie laden? Je eigen niet-bewaarde wijzigingen in dit verslag gaan dan verloren.')) return;
+    if(!(await casVraag('Hun versie laden? Je eigen niet-bewaarde wijzigingen in dit verslag gaan dan verloren.'))) return;
     verbergVerslagConflict();
     await openVerslag(state.currentVerslagId);
   });
@@ -50095,7 +50192,7 @@ window.CaCalcApp = {
       const msg = pendingEntry.verslagId
         ? 'Enkel de nog niet gesynchroniseerde wijzigingen aan dit verslag ongedaan maken? Het laatst gesynchroniseerde verslag zelf blijft bestaan.'
         : 'Dit nog niet gesynchroniseerde verslag definitief verwijderen? Dit kan niet ongedaan gemaakt worden.';
-      if(!confirm(msg)) return;
+      if(!(await casVraag(msg))) return;
       try{
         await offlineQueueRemove(id);
         // Ronde 71: was dit het open verslag, dan is er na verwijderen geen "open verslag" meer --
@@ -50107,7 +50204,7 @@ window.CaCalcApp = {
       }catch(err){ alert('Verwijderen mislukt: ' + err.message); }
       return;
     }
-    if(!confirm('Dit werfverslag definitief verwijderen? Dit kan niet ongedaan gemaakt worden.')) return;
+    if(!(await casVraag('Dit werfverslag definitief verwijderen? Dit kan niet ongedaan gemaakt worden.'))) return;
     try{
       await dbDeleteVerslag(id);
       if(state.currentVerslagId === id){ resetVerslagEditor(); gaNaarVerslagKeuzescherm(); }
@@ -50389,7 +50486,7 @@ window.CaCalcApp = {
 
   // Eén reactie (gezien/akkoord) aan-/uitvinken voor de ingelogde gebruiker op één actiepunt.
   async function toggleActiepuntReactie(puntUid, type){
-    const naam = getCurrentUserNaam() || window.prompt('Onder welke naam wil je reageren?', '');
+    const naam = getCurrentUserNaam() || (await casInvoer('Onder welke naam wil je reageren?', ''));
     if(!naam) return;
     try{
       await dbToggleReactie(puntUid, type, naam);
@@ -50412,7 +50509,7 @@ window.CaCalcApp = {
   async function submitActiepuntOpmerking(puntUid, tekst, inputEl){
     tekst = (tekst || '').trim();
     if(!tekst) return;
-    const naam = getCurrentUserNaam() || window.prompt('Onder welke naam wil je reageren?', '');
+    const naam = getCurrentUserNaam() || (await casInvoer('Onder welke naam wil je reageren?', ''));
     if(!naam) return;
     try{
       const row = await dbAddOpmerking(puntUid, naam, tekst);
@@ -50717,10 +50814,10 @@ window.CaCalcApp = {
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(
         () => showStatus('Lijst gekopieerd — plak op je werkbon'),
-        () => window.prompt('Kopieer manueel:', text)
+        () => casInvoer('Kopieer manueel:', text)
       );
     } else {
-      window.prompt('Kopieer manueel:', text);
+      casInvoer('Kopieer manueel:', text);
     }
   });
 
@@ -50892,7 +50989,7 @@ window.CaCalcApp = {
     }catch(err){ alert('Kon uren niet registreren: ' + err.message); }
   }
   async function verwijderUrenRegistratie(id){
-    if(!confirm('Deze registratie verwijderen?')) return;
+    if(!(await casVraag('Deze registratie verwijderen?'))) return;
     try{
       await dbDeleteUrenRegistratie(id);
       state.urenRegistraties = state.urenRegistraties.filter(r => String(r.id) !== String(id));
@@ -51022,10 +51119,10 @@ window.CaCalcApp = {
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(
         () => showStatus('Samenvatting gekopieerd'),
-        () => window.prompt('Kopieer manueel:', text)
+        () => casInvoer('Kopieer manueel:', text)
       );
     } else {
-      window.prompt('Kopieer manueel:', text);
+      casInvoer('Kopieer manueel:', text);
     }
   });
   el('btn-pl-ai-summary-agenda').addEventListener('click', async () => {
@@ -51430,7 +51527,7 @@ window.CaCalcApp = {
   async function exportPDF(){
     const data = collectVerslagState();
     if(!data.project.naam){
-      if(!confirm('Er is nog geen projectnaam ingevuld. Toch doorgaan met exporteren?')) return;
+      if(!(await casVraag('Er is nog geen projectnaam ingevuld. Toch doorgaan met exporteren?'))) return;
     }
     const activeProject = state.projects.find(p => p.id === state.activeProjectId);
     await buildAndSavePdf(data, activeProject);
@@ -51600,7 +51697,7 @@ window.CaCalcApp = {
         .flatMap(it => responsibleNames(it.responsible))
     )).sort((a, b) => a.localeCompare(b));
     if(!namen.length){ alert('Geen actiepunten met een verantwoordelijke gevonden in dit verslag.'); return; }
-    if(!confirm(`Dit maakt ${namen.length} apart${namen.length === 1 ? '' : 'e'} rapport${namen.length === 1 ? '' : 'en'} (één per persoon), telkens met een eigen bewaar-/downloadstap na elkaar. Doorgaan?`)) return;
+    if(!(await casVraag(`Dit maakt ${namen.length} apart${namen.length === 1 ? '' : 'e'} rapport${namen.length === 1 ? '' : 'en'} (één per persoon), telkens met een eigen bewaar-/downloadstap na elkaar. Doorgaan?`))) return;
     try{
       for(let i = 0; i < namen.length; i++){
         const naam = namen[i];
@@ -54043,7 +54140,7 @@ window.CaCalcApp = {
       }
     });
   }, { passive: true });
-  el('ip-grid').addEventListener('click', e => {
+  el('ip-grid').addEventListener('click', async e => {
     // Ronde 59: buiten de dienstperiode (zie isPersoonInDienst()/renderIpGrid() hierboven) -- deze
     // grijze cel is bewust nergens klikbaar, zelfs niet voor een vastgepinde verplaatsing/kopie
     // (anders zou je iemand via een omweg tóch buiten zijn dienstperiode kunnen inplannen).
@@ -54060,7 +54157,7 @@ window.CaCalcApp = {
       const entryId = actionBtn.dataset.entry;
       const action = actionBtn.dataset.action;
       if(action === 'delete'){
-        if(confirm('Deze afspraak verwijderen?')) ipDeleteEntry(entryId);
+        if((await casVraag('Deze afspraak verwijderen?'))) ipDeleteEntry(entryId);
         return;
       }
       // 🕘 geschiedenis (ronde 70) -- opent meteen de tijdlijn-modal, geen pendingAction-vastpin-
