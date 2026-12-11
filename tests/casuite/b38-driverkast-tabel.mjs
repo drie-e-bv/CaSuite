@@ -63,6 +63,18 @@ await p.click('.dk-weergave button[data-w="blok"]'); await p.waitForTimeout(400)
 ok(await p.$$eval('.rackitem.cat-driver', x=> x.length) >= 2 && !(await p.$('.dk-tab-rij')), 'Blokjes blijft beschikbaar');
 await p.click('.dk-weergave button[data-w="tabel"]'); await p.waitForTimeout(400);
 
+// subkamer kiezen: een subkamer in een andere kast geeft geen melding "verspreid"
+await p.evaluate(()=> window.__cdEval(`
+  state.kamers = ['Master','Dressing']; state.kamerOuder = {Dressing:'Master'}; state.driverkast.verspreidOk = {}; dkOverzicht = true; dkAlleSel = null;
+  state.driverkast.kasten.forEach(k=> k.items.forEach(d=> (d.armaturen||[]).forEach(a=> a.ruimte = 'Master')));
+  save(); selectTab('driverkast');`)); await p.waitForTimeout(600);
+ok(/verspreid/.test(await p.textContent('#panel-driverkast')), 'Master in 2 kasten: melding "verspreid"');
+const inK2 = await p.evaluate(()=> window.__cdEval('state.driverkast.kasten[1].items[0].id'));
+ok(await p.$$eval(`.dk-tab-rij[data-id="${inK2}"] .dk-kamer-keuze option`, os=> os.map(o=> o.textContent.trim()).join('|')).then(t=> t.includes('› Dressing')), 'kamerkeuze toont de subkamer (› Dressing)');
+await p.selectOption(`.dk-tab-rij[data-id="${inK2}"] .dk-kamer-keuze`, 'Dressing'); await p.waitForTimeout(700);
+ok(await p.evaluate(()=> window.__cdEval("state.driverkast.kasten[1].items[0].armaturen.every(a=> a.ruimte==='Dressing')")), 'subkamer gezet bij de armaturen van de driver');
+ok(!/kamer\(s\) verspreid/.test(await p.textContent('#panel-driverkast')), 'subkamer in een andere kast: geen melding meer');
+
 // lege kasten: aanvinken kan, en "Lege kasten verwijderen" ruimt ze op
 await p.evaluate(()=> window.__cdEval(`state.driverkast.kasten.push(newDriverKast(), newDriverKast()); save(); selectTab('driverkast');`)); await p.waitForTimeout(600);
 const nK = await p.evaluate(()=> window.__cdEval('state.driverkast.kasten.length'));

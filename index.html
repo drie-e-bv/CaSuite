@@ -12417,6 +12417,22 @@ function dkDriverTabel(kasten, codes){
 // verdieping, voedende automaat, sturing, + driver, kast verwijderen), per driver: kast, automaat,
 // ▲▼, kopie (meteen eronder), armatuur koppelen, naar 230V, nummer gereserveerd (○/↺), verwijderen,
 // aantikken = editor; per armatuur: aantal −/+, ▲▼, kopie, ontkoppelen, aantikken = editor.
+// 11/12/2026 (Peter: "daar graag de subkamers willen kunnen selecteren"): kamer van een driver kiezen, met subkamers.
+// De kamer van een driver = de ruimte van zijn armaturen (dkKamerVanDriver) -- kiezen zet die bij al zijn armaturen.
+// Een subkamer is een eigen naam: zit ze in een andere driverkast dan de rest van de hoofdruimte, dan geeft dat
+// geen melding "verspreid" (enkel een subkamer/kamer die zelf over kasten verspreid zit).
+function dkKamerKeuzeHtml(driver){
+  const nu = dkKamerVanDriver(driver) || "";
+  const meer = dkDriverKamers(driver).length > 1;
+  if(!(driver.armaturen||[]).length) return `<span class="hint" title="koppel eerst een armatuur (↳＋); de kamer hoort bij de armatuur">${escapeHtml(nu || "—")}</span>`;
+  const lijst = kamersGeordend();
+  const opties = (nu && !lijst.includes(nu) ? [nu] : []).concat(lijst);
+  return `<select class="dk-kamer-keuze" title="${meer ? "Deze driver heeft armaturen in meerdere kamers — kiezen zet ze allemaal in dezelfde kamer" : "kamer of subkamer van deze driver (zet de ruimte van zijn armaturen)"}">
+    <option value="">— kamer —</option>${opties.map(k=> `<option value="${escapeHtml(k)}" ${k===nu?"selected":""}>${kamerHoofd(k) ? "\u00a0\u00a0› " + escapeHtml(k) : escapeHtml(k)}</option>`).join("")}</select>${meer ? ` <span class="hint" title="${escapeHtml(dkDriverKamers(driver).join(", "))}">+${dkDriverKamers(driver).length-1}</span>` : ""}`;
+}
+function dkZetKamer(driver, kamer){
+  (driver.armaturen||[]).forEach(a=>{ a.ruimte = kamer; });
+}
 function dkDriverTabelBewerk(zichtbaar, codes, rebuildAll, editingId, selectItem){
   const wrap = el(`<div class="dk-tabel-wrap"></div>`);
   const fk = dkFysiekeKasten();
@@ -12497,7 +12513,7 @@ function dkDriverTabelBewerk(zichtbaar, codes, rebuildAll, editingId, selectItem
       const ander = !driver.leeg && elders[driver.id];
       const tr = el(`<tr class="dk-tab-rij ${editingId===driver.id?"selected":""} ${driver.leeg?"is-leeg":""} ${ander?"kamer-elders":""}" data-id="${driver.id}" ${ander?`title="${escapeHtml("Andere kast dan de rest van de kamer")}"`:""}>
         <td><b>${escapeHtml(code)}</b></td>
-        <td>${driver.leeg ? "" : escapeHtml(dkKamerVanDriver(driver)||"—")}</td>
+        <td>${driver.leeg ? "" : dkKamerKeuzeHtml(driver)}</td>
         <td class="dk-tab-driver">${driver.leeg ? `<i>Leeg (nummer gereserveerd)</i>` : `<b>${escapeHtml(driver.naam || "Driver")}</b><div class="hint">${escapeHtml(driverItemSpecText(driver) || "nog in te vullen")}</div>`}</td>
         <td class="dk-tab-arms"></td>
         ${fk.length>1 ? `<td>${driver.leeg ? "" : `<select class="rb-kast" title="naar een andere driverkast verplaatsen">${fk.map(x=> `<option value="${x.id}" ${x===hier?"selected":""}>${escapeHtml(dkFysiekNaam(x))}</option>`).join("")}</select>`}</td>` : ""}
@@ -12552,9 +12568,12 @@ function dkDriverTabelBewerk(zichtbaar, codes, rebuildAll, editingId, selectItem
         onDeleteDriver(); save(); rebuildAll();
       }));
       const bKast = tr.querySelector(".rb-kast");
-      if(bKast) bKast.addEventListener("change", e=>{ if(dkVerplaatsDriver(driver, e.target.value)){ save(); toast("Driver verplaatst naar " + dkFysiekNaam(dkFysiekeKasten().find(x=> x.id===e.target.value))); } rebuildAll(); });
+      if(bKast) bKast.addEventListener("change", e=>{ if(dkVerplaatsDriver(driver, e.target.value)){ save(); toast("Driver verplaatst naar " + dkFysiekNaam(dkFysiekeKasten().find(x=> x.id===e.target.value))); } const y = window.scrollY; selectTab("driverkast"); requestAnimationFrame(()=> window.scrollTo(0, y)); });
       const bAut = tr.querySelector(".rb-aut");
       if(bAut) bAut.addEventListener("change", e=>{ driver.zekeringModuleId = e.target.value; save(); rebuildAll(); });
+      const bKam = tr.querySelector(".dk-kamer-keuze");
+      // volledig opnieuw tekenen (ook de melding "kamers verspreid"), op dezelfde scrollpositie
+      if(bKam) bKam.addEventListener("change", e=>{ dkZetKamer(driver, e.target.value); save(); const y = window.scrollY; selectTab("driverkast"); requestAnimationFrame(()=> window.scrollTo(0, y)); });
       tr.addEventListener("click", ()=> selectItem(driver.id));
       tbody.appendChild(tr);
       // editor onder de rij (zoals in Blokjes)
