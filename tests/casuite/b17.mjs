@@ -53,10 +53,10 @@ ok(await p.evaluate(()=> document.getElementById('main-nav-btn-cadraw').classLis
 await p.click('#main-nav-btn-cados'); await p.waitForTimeout(1500);
 // ---- 3. Printcentrum
 ok(!(await p.$('#btnPrint')), 'geen Printcentrum-knop bovenaan');
-await p.click('#tabbar button[data-id="driverkast"]').catch(async()=>{ await p.click('#tabgroups button[data-grp="Elektro"]'); await p.click('#tabbar button[data-id="driverkast"]'); }); await p.waitForTimeout(800);
+await p.click('#tabbar button[data-id="driverkast"]').catch(async()=>{ await p.$eval('#tabgroups button[data-grp="Elektro"]', b=>b.click()); await p.click('#tabbar button[data-id="driverkast"]'); }); await p.waitForTimeout(800);
 ok(!(await p.$$eval('#panel-driverkast button, #topbar button', bs=> bs.some(b=>/Printcentrum/.test(b.textContent)))), 'Driverkast: geen Printcentrum-knop');
 ok(!!(await p.$('#tabgroups button[data-grp="Printcentrum"]')), 'Printcentrum vaste hoofdgroep');
-await p.click('#tabgroups button[data-grp="Printcentrum"]'); await p.waitForTimeout(900);
+await p.$eval('#tabgroups button[data-grp="Printcentrum"]', b=>b.click()); await p.waitForTimeout(900);
 ok(await E("currentTab")==='export' && (await p.$$('.pc-groep')).length>=2, 'Printcentrum gegroepeerd per hoofdgroep');
 await p.evaluate(()=>{ window.__pr=0; window.print=()=>{window.__pr++;}; });
 await p.click('#expGeen'); await p.click('.exp-lijst[data-key="kringen"]'); await p.click('#exportSelectie'); await p.waitForTimeout(600);

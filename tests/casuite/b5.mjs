@@ -51,7 +51,7 @@ await p.evaluate(()=>{ const m=[...document.querySelectorAll('#kastwrap .module,
 console.log('P9 selectiemodus: select weg:', !(await p.$('.zk-sel-diff')), '| knoppen:', await p.$$eval('#moveBanner button',bs=>bs.map(b=>b.textContent).join(' | ')));
 await p.click('#toggleSelect').catch(()=>{});
 // punt 24: Kringen
-await p.click('#tabgroups button[data-grp="Domotica"]'); await p.waitForTimeout(300);
+await p.$eval('#tabgroups button[data-grp="Domotica"]', b=>b.click()); await p.waitForTimeout(300);
 await p.click('#tabbar button[data-id="kringen"]'); await p.waitForTimeout(600);
 const n1=await p.$$eval('#krOverzicht .ov-automaat',x=>x.length);
 await p.selectOption('#krOverzicht .ov-automaat >> nth=0', {index:3}); await p.waitForTimeout(300);
@@ -59,7 +59,7 @@ const gekozen=await p.$eval('#krOverzicht .ov-automaat',x=>x.value); await p.wai
 console.log('P24 kringen: selects', n1, '| bewaard:', await p.evaluate((v)=>{const d=__DB.project_elektro_dossiers[__DB.project_elektro_dossiers.length-1].data;return d.kringen.items.filter(k=>!k.leeg)[0].zekeringModuleId===v},gekozen));
 await p.click('#tabbar button[data-id="knoppen"]'); await p.waitForTimeout(600);
 console.log('P24 knoppen: kolom', await p.$$eval('table.grid thead th',ths=>ths.some(t=>/Automaat \(kring\)/.test(t.textContent))), '| selects', await p.$$eval('.ov-kring-auto select',x=>x.length), '| zonder kring', await p.$$eval('.ov-kring-auto .hint',x=>x.length));
-await p.click('#tabgroups button[data-grp="Elektro"]'); await p.waitForTimeout(300);
+await p.$eval('#tabgroups button[data-grp="Elektro"]', b=>b.click()); await p.waitForTimeout(300);
 await p.click('#tabbar button[data-id="laadpalen"]'); await p.waitForTimeout(600);
 console.log('P24 laadpalen: selects', await p.$$eval('.ov-automaat',x=>x.length));
 console.log(errs.join('\n')||'no errors');await b.close();

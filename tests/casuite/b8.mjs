@@ -28,14 +28,14 @@ await p.click('#dl-modal .dl-annul'); await p.waitForTimeout(300);
 const n0=await p.evaluate(()=>__DB.project_elektro_dossiers.slice(-1)[0].data.kringen.items.length);
 console.log('P21 annuleren → dossier intact, kringen', n0);
 // punt 15
-await p.click('#tabgroups button[data-grp="Domotica"]'); await p.waitForTimeout(300);
+await p.$eval('#tabgroups button[data-grp="Domotica"]', b=>b.click()); await p.waitForTimeout(300);
 await p.click('#tabbar button[data-id="kringen"]'); await p.waitForTimeout(600);
 console.log('P15 knop op Kringen weg:', !(await p.$('#exportKringen')));
-await p.click('#tabgroups button[data-grp="Elektro"]'); await p.waitForTimeout(300);
+await p.$eval('#tabgroups button[data-grp="Elektro"]', b=>b.click()); await p.waitForTimeout(300);
 await p.click('#tabbar button[data-id="zekeringen"]'); await p.waitForTimeout(500);
 await p.click('.zk-weergaven button[data-w="zktekening"]'); await p.waitForTimeout(800);
 console.log('P15 Tekening-knoppen:', await p.$$eval('details[data-sec="afdruk"] button',bs=>bs.map(b=>b.textContent.trim()).join(' | ')));
 console.log('P15 Uitvoering heeft Afdrukken…:', !!(await p.$('.uv-afdruk'))); console.log('P15 geen #btnPrint:', !(await p.$('#btnPrint')));
-await p.click('#tabgroups button[data-grp="Printcentrum"]'); await p.waitForTimeout(600);
+await p.$eval('#tabgroups button[data-grp="Printcentrum"]', b=>b.click()); await p.waitForTimeout(600);
 console.log('P15 op Printcentrum zelf → alles:', await p.$$eval('#exportChecklijst input:checked',x=>x.length), 'vinkjes');
 console.log(errs.join('\n')||'no errors');await b.close();

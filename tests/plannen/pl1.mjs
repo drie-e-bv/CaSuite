@@ -19,7 +19,7 @@ if(await p.$('.dq-ok')) await p.click('.dq-ok');
 await p.waitForSelector('#of-modal #of-verder',{timeout:20000});
 await p.evaluate(()=>document.getElementById('of-modal').remove()); await p.waitForTimeout(500);
 // punt 12: plannen opladen in het tabblad Plannen (met verdieping), daarna Plannen inlezen
-await p.click('#tabgroups button[data-grp="Project"]'); await p.waitForTimeout(300);
+await p.$eval('#tabgroups button[data-grp="Project"]', b=>b.click()); await p.waitForTimeout(300);
 await p.click('#tabbar button[data-id="plannen"]'); await p.waitForSelector('.plan-add-kaart');
 for(const [pag,vd] of [[1,'G'],[5,'V1']]){
   await p.fill('.plan-nieuwe-naam','Plan '+vd); await p.selectOption('.plan-nieuwe-vd',vd);

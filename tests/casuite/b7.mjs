@@ -23,7 +23,7 @@ if(await p.$eval('#zkw-verder',x=>x.disabled)) await p.check('#zkw-negeer');
 await p.click('#zkw-verder'); await p.waitForTimeout(1500); await p.click('#zkw-sluit');
 await p.waitForSelector('#kv-modal'); await p.click('#kv-modal .kv-annul'); await p.waitForTimeout(800);
 // plan G opladen
-await p.click('#tabgroups button[data-grp="Project"]'); await p.waitForTimeout(300);
+await p.$eval('#tabgroups button[data-grp="Project"]', b=>b.click()); await p.waitForTimeout(300);
 await p.click('#tabbar button[data-id="plannen"]'); await p.waitForSelector('.plan-add-kaart');
 await p.fill('.plan-nieuwe-naam','Gelijkvloers'); await p.selectOption('.plan-nieuwe-vd','G');
 await p.setInputFiles('.plan-add-kaart input[type=file]','deja-plan.pdf');
@@ -58,7 +58,7 @@ console.log('P16 na Naar CaMat: tab', await p.evaluate(()=>document.body.dataset
 console.log('P16 eerste rij:', await p.$eval('#mat-project-zone .mat-omschrijving',x=>x.value).catch(()=>'?'));
 // CaDos materiaal-tab
 await p.click('#main-nav-btn-cados'); await p.waitForTimeout(800);
-await p.click('#tabgroups button[data-grp="Project"]'); await p.waitForTimeout(300);
+await p.$eval('#tabgroups button[data-grp="Project"]', b=>b.click()); await p.waitForTimeout(300);
 await p.click('#tabbar button[data-id="materialen"]'); await p.waitForTimeout(500);
 console.log('P16 CaDos Materiaal:', await p.$eval('#cados-app #panel-materialen .card-body',x=>x.innerText.replace(/\s+/g,' ')), '| tabel weg', !(await p.$('#cados-app #panel-materialen #materialenBody')));
 console.log(errs.join('\n')||'no errors');await b.close();

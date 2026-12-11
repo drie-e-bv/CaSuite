@@ -18,12 +18,12 @@ if(vp.width>=720){
   console.log(naam,'Elektro tabs:',await tabs());
 
   await p.click('#tabbar button[data-id="driverkast"]'); await p.waitForTimeout(300);
-  await p.click('#tabgroups button[data-grp="Domotica"]'); await p.waitForTimeout(300);
+  await p.$eval('#tabgroups button[data-grp="Domotica"]', b=>b.click()); await p.waitForTimeout(300);
   console.log(naam,'Domotica tabs:',await tabs());
   await p.click('#tabbar button[data-id="ets-voorbereiding"]'); await p.waitForTimeout(300);
-  await p.click('#tabgroups button[data-grp="Elektro"]'); await p.waitForTimeout(300);
+  await p.$eval('#tabgroups button[data-grp="Elektro"]', b=>b.click()); await p.waitForTimeout(300);
   console.log(naam,'terug Elektro (verwacht Driverkast), actief:',await p.$eval('#tabbar button.active',b=>b.textContent));
-  await p.click('#tabgroups button[data-grp="Domotica"]'); await p.waitForTimeout(300);
+  await p.$eval('#tabgroups button[data-grp="Domotica"]', b=>b.click()); await p.waitForTimeout(300);
   console.log(naam,'terug Domotica, actief:',await p.$eval('#tabbar button.active',b=>b.textContent));
   await p.screenshot({path:'/tmp/b2-pc.png',clip:{x:0,y:0,width:1300,height:330}});
 }else{

@@ -27,16 +27,16 @@ console.log('P14 plan: panel', !!(await p.$('#panel-driverplan')), '| tab actief
 await p.click('#tabbar button[data-id="zekeringen"]'); await p.waitForTimeout(600);
 await p.click('#tabbar button[data-id="driverkast"]'); await p.waitForTimeout(1200);
 console.log('P14 terug → onthoudt Plan:', !!(await p.$('#panel-driverplan')));
-await p.click('#tabgroups button[data-grp="Domotica"]'); await p.waitForTimeout(500);
+await p.$eval('#tabgroups button[data-grp="Domotica"]', b=>b.click()); await p.waitForTimeout(500);
 console.log('Domotica:', await tabs());
 await p.evaluate(()=>selectTab('kringen')); await p.waitForTimeout(600);
 console.log('P17 kringen balk:', await balk());
 await p.evaluate(()=>selectTab('verlichting')); await p.waitForTimeout(600);
 console.log('P17 230V: panel', !!(await p.$('#panel-verlichting')), '| tab actief', await p.$eval('#tabbar button.active',b=>b.textContent), '| groep', await p.$eval('#tabgroups button.active',b=>b.dataset.grp));
-await p.click('#tabgroups button[data-grp="Data & sturing"]'); await p.waitForTimeout(500);
+await p.$eval('#tabgroups button[data-grp="Data & sturing"]', b=>b.click()); await p.waitForTimeout(500);
 console.log('Data & sturing:', await tabs());
 // Rijgklemmen
-await p.click('#tabgroups button[data-grp="Elektro"]'); await p.waitForTimeout(300);
+await p.$eval('#tabgroups button[data-grp="Elektro"]', b=>b.click()); await p.waitForTimeout(300);
 await p.click('#tabbar button[data-id="interlex"]'); await p.waitForTimeout(600);
 console.log('P11 snelmodus bronnen:', await p.$$eval('#smBronType option',os=>os.map(o=>o.textContent).join(', ')));
 // Kringen uit -> Verlichting eigen tab

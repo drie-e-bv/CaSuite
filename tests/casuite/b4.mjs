@@ -63,9 +63,9 @@ await p.click('.zk-weergaven button[data-w="zekeringen"]'); await p.waitForTimeo
 await p.screenshot({path:'/tmp/b4-opb.png'});
 await p.click('.zk-weergaven button[data-w="uitvoering"]'); await p.waitForTimeout(800);
 console.log('A3 kop-link:', await p.$eval('.uv-naar-layout',a=>a.textContent), '| hint:', await p.$eval('.uv-sidebody .hint, .card .hint',h=>h.textContent).catch(()=>'-'));
-await p.click('#tabgroups button[data-grp="Printcentrum"]'); await p.waitForTimeout(500);
+await p.$eval('#tabgroups button[data-grp="Printcentrum"]', b=>b.click()); await p.waitForTimeout(500);
 console.log('A11 printcentrum:', await p.$$eval('#exportChecklijst .pc-rij > div:first-child',t=>t.map(x=>x.textContent.replace(/\(nog leeg\)/,'').trim()).filter(x=>/Uitvoering/.test(x)).join(',')));
-await p.click('#tabgroups button[data-grp="Domotica"]'); await p.waitForTimeout(300); await p.click('#tabbar button[data-id="kringen"]'); await p.waitForTimeout(500);
+await p.$eval('#tabgroups button[data-grp="Domotica"]', b=>b.click()); await p.waitForTimeout(300); await p.click('#tabbar button[data-id="kringen"]'); await p.waitForTimeout(500);
 await p.evaluate(()=>selectTab('verlichting')); await p.waitForTimeout(500);
 console.log('A12 titel:', await p.$eval('#panel-verlichting h2',h=>h.textContent), '| filter:', await p.$eval('.zk-weergaven button.actief',b=>b.textContent));
 await p.click('#main-nav-btn-cacalc'); await p.waitForTimeout(2000);
