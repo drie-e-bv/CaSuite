@@ -12661,6 +12661,7 @@ function renderDriverkast(){
           <div class="dk-keuze" id="dkKeuze"></div>
           <button class="addbtn" id="addDriverkast">+ Kast toevoegen</button>
           <button class="btn" id="dkVerdeel" title="Drivers per kamer naar een andere (nieuwe) kast verplaatsen">⇄ Verdelen over kasten</button>
+          <button class="btn" id="dkLegeWeg" title="alle driverkasten zonder drivers in één keer verwijderen" hidden>Lege kasten verwijderen</button>
           <button class="btn" id="dkHerreken" title="Alle drivers opnieuw over de kasten verdelen (max. aantal per kast)">⟳ Herrekenen</button>
           <button class="btn" id="dkKoppel" title="Armaturen zonder match koppelen aan de catalogus">🔗 Armaturen koppelen${(()=>{ const n = akOngekoppeld().length; return n ? ` <span class="ak-badge">${n}</span>` : ""; })()}</button>
         </div>
@@ -12863,6 +12864,27 @@ function renderDriverkast(){
   wrap.querySelector("#dkKoppel").addEventListener("click", ()=> akOpen());
   akBadgeVers("driverkast");
   wrap.querySelector("#dkVerdeel").addEventListener("click", ()=> dkVerdeelOpen());
+  // 11/12/2026: alle lege driverkasten in één keer weg (kasten zonder drivers en zonder gesplitste delen)
+  { const legeKasten = ()=> state.driverkast.kasten.filter(k=> !(k.items||[]).length && !(k.planDelen||[]).length);
+    const b = wrap.querySelector("#dkLegeWeg");
+    const n = legeKasten().length;
+    if(n && state.driverkast.kasten.length > 1){ b.hidden = false; b.textContent = `Lege kasten verwijderen (${n})`; }
+    b.addEventListener("click", async ()=>{
+      const leeg = legeKasten(); if(!leeg.length) return;
+      const namen = leeg.map(k=> dkFysiekNaam(dkFysiekeKasten().find(v=> v._bron===k) || {})).filter(Boolean);
+      if(!(await casVraag(`${leeg.length} lege driverkast(en) verwijderen?\n\n${namen.join(", ")}\n\nDe nummering van de andere kasten schuift op.`))) return;
+      const weg = new Set(leeg);
+      state.driverkast.kasten = state.driverkast.kasten.filter(k=> !weg.has(k));
+      if(!state.driverkast.kasten.length) state.driverkast.kasten.push(newDriverKast());
+      const wegIds = new Set(leeg.map(k=> k.id));
+      state.patchkast.kasten.forEach(pk=> pk.items.forEach(it=>{
+        if(it.categorie==="DALI-controller") it.koppelingen = (it.koppelingen||[]).filter(k=> !(k.type==="driverkast" && wegIds.has(k.targetId)));
+      }));
+      if(dkAlleSel) dkAlleSel = new Set([...dkAlleSel].filter(id=> !wegIds.has(id)));
+      if(wegIds.has(dkHuidigId)){ dkOverzicht = true; dkAlleSel = null; }
+      save(); selectTab("driverkast"); toast(`${leeg.length} lege kast(en) verwijderd`);
+    });
+  }
 
   return wrap;
 }
@@ -24742,7 +24764,9 @@ let dkOverzicht = false;
 let dkAlleSel = null;
 function dkVinkAan(id){ return dkOverzicht ? (!dkAlleSel || dkAlleSel.has(id)) : id === dkHuidigId; }
 function dkVinkKast(id, aan){
-  const alle = dkFysiekeKasten().filter(k=> dkDrivers(k).length).map(k=> k.id);
+  // 11/12/2026 (Peter: "nu kan ik geen vinkjes meer zetten om de lege kasten te verwijderen"): ook lege kasten
+  // kunnen aangevinkt worden (het Plan slaat lege kasten zelf over).
+  const alle = dkFysiekeKasten().map(k=> k.id);
   const sel = new Set(dkOverzicht ? (dkAlleSel ? [...dkAlleSel] : alle) : [dkHuidigId]);
   if(aan) sel.add(id); else sel.delete(id);
   const lijst = alle.filter(x=> sel.has(x));

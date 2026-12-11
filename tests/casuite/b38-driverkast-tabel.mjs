@@ -62,6 +62,21 @@ ok((await ids()).length === voor - 1, 'driver verwijderen');
 await p.click('.dk-weergave button[data-w="blok"]'); await p.waitForTimeout(400);
 ok(await p.$$eval('.rackitem.cat-driver', x=> x.length) >= 2 && !(await p.$('.dk-tab-rij')), 'Blokjes blijft beschikbaar');
 await p.click('.dk-weergave button[data-w="tabel"]'); await p.waitForTimeout(400);
+
+// lege kasten: aanvinken kan, en "Lege kasten verwijderen" ruimt ze op
+await p.evaluate(()=> window.__cdEval(`state.driverkast.kasten.push(newDriverKast(), newDriverKast()); save(); selectTab('driverkast');`)); await p.waitForTimeout(600);
+const nK = await p.evaluate(()=> window.__cdEval('state.driverkast.kasten.length'));
+const legeVink = await p.$$eval('#dkKeuze input[data-v]', cs=> cs.map(c=> c.dataset.v));
+await p.evaluate(()=>{ const b=[...document.querySelectorAll('#dkKeuze button[data-k]')].find(x=> x.dataset.k==='__alle'); if(b) b.click(); }); await p.waitForTimeout(300);
+const laatste = legeVink[legeVink.length-1];
+await p.click(`#dkKeuze input[data-v="${laatste}"]`); await p.waitForTimeout(300);
+ok(!(await p.$eval(`#dkKeuze input[data-v="${laatste}"]`, c=> c.checked)), 'lege kast kan uitgevinkt worden');
+await p.click(`#dkKeuze input[data-v="${laatste}"]`); await p.waitForTimeout(300);
+ok(await p.$eval(`#dkKeuze input[data-v="${laatste}"]`, c=> c.checked), 'lege kast kan (terug) aangevinkt worden');
+ok(await p.isVisible('#dkLegeWeg') && (await p.textContent('#dkLegeWeg')).includes('('), 'knop "Lege kasten verwijderen (n)" zichtbaar');
+await p.click('#dkLegeWeg'); await p.waitForTimeout(600);
+const nNa = await p.evaluate(()=> window.__cdEval('state.driverkast.kasten.length'));
+ok(nNa < nK && await p.evaluate(()=> window.__cdEval('state.driverkast.kasten.every(k=> k.items.length)')), 'lege kasten verwijderd (' + nK + ' → ' + nNa + ')');
 await p.screenshot({path:'/tmp/cd/dk-tabel.png'});
 ok(errs.length === 0, 'geen JS-fouten ' + errs.slice(0,3).join(' | '));
 await b.close();
