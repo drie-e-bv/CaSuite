@@ -9786,6 +9786,8 @@ function renderZekeringen(){
   state.zekeringen.kasten.forEach(k=>{
     const n = k.rijen.reduce((t, r)=> t + r.items.filter(m=> m.categorie!=="Leeg").length, 0);
     const btn = el(`<button type="button" class="${k.id===kast.id?'actief':''}">${escapeHtml(k.naam)}${k.kamer ? " · " + escapeHtml(k.kamer) : ""} <span class="hint">${n}</span></button>`);
+    btn.dataset.kastId = k.id;
+    if(k.id !== kast.id) btn.title = "Sleep een module hierop om ze naar " + (k.naam || "deze kast") + " te verplaatsen";
     btn.addEventListener("click", ()=>{ zekeringHuidigeKastId = k.id; selectTab("zekeringen"); });
     kastTabbar.appendChild(btn);
   });
@@ -9865,6 +9867,7 @@ function renderZekeringen(){
     breedte: ()=> kast.rijen.flatMap(r=> r.items).filter(x=> selectedIds.has(x.id)).reduce((t, x)=> t + moduleBreedte(x), 0),
     kies: (id)=>{ if(!selectMode){ selectMode = true; selectedIds = new Set(); movingRef = null; editingId = null; } zkGroepIds(id).forEach(x=> selectedIds.add(x)); rebuild(); },
     tilOp: ()=> startMovingSelectie(),
+    naarKast: (kastId)=> naarAndereKast(kastId),
     stop: ()=>{ if(selectMode){ selectMode = false; selectedIds = new Set(); } }
   };
 
@@ -9903,6 +9906,31 @@ function renderZekeringen(){
   // 11/12/2026: bij verplaatsen de modules enkel van hun oude plaats halen -- NIET ontkoppelen
   // (vroeger liep dit via de verwijder-functie: kringen/drivers/... verloren hun automaat), en uit élke rij
   // (vroeger bleef een module bij "+" tussen modules in een andere rij ook op zijn oude plaats staan = dubbel).
+  // 11/12/2026 (punt 5): de opgetilde module(s) naar een andere zekeringkast -- achteraan in de eerste rij
+  // met plaats (of een nieuwe rij), samen en in volgorde; koppelingen blijven, de groepskoppeling aan een
+  // differentieel van de oude kast vervalt (die bestaat daar niet).
+  function naarAndereKast(kastId){
+    const doel = state.zekeringen.kasten.find(k=> k.id === kastId);
+    if(!movingRef || !doel || doel.id === kast.id) return false;
+    const items = movingItems();
+    const nieuwGeplaatst = !!(stagingItem && items.includes(stagingItem));
+    const snap = zkMomentopname();
+    const proef = JSON.stringify(state.zekeringen);
+    haalBronWeg();
+    let vorige = null, ok = true;
+    try{
+      items.forEach(m=>{
+        if(m.linkedDiffId && !doel.rijen.some(r=> r.items.some(x=> x.id === m.linkedDiffId))) m.linkedDiffId = null;
+        uvPlaatsInKast(doel, m, vorige ? vorige.id : null); vorige = m;
+      });
+    }catch(e){ ok = false; state.zekeringen = JSON.parse(proef); alert(e && e.message ? e.message : "Dit past niet in " + (doel.naam || "die kast") + "."); }
+    movingRef = null; selectMode = false; selectedIds = new Set();
+    if(!ok){ selectTab("zekeringen"); return false; }
+    if(nieuwGeplaatst){ try{ uvSyncEnOpruimen(doel); }catch(e){} }
+    save(); rebuild();
+    zkOngedaanAanbieden(snap, (items.length > 1 ? items.length + " modules" : "Module") + " naar " + (doel.naam || "andere kast"));
+    return true;
+  }
   function haalBronWeg(){
     const items = movingItems();
     if(stagingItem && items.includes(stagingItem)){ movingRef.removeFromSource(); return; }
@@ -9927,7 +9955,7 @@ function renderZekeringen(){
   }
   function placeInto(targetRij, slotOffset){
     if(!movingRef) return;
-    const snap = zkMomentopname();
+    const snap = zkMomentopname(); const nieuwGeplaatst = !!(stagingItem && movingItems().includes(stagingItem));
     slotOffset = slotOffset || 0;
     const items = movingItems();
     const idSet = new Set(items.map(it=>it.id));
@@ -9957,7 +9985,7 @@ function renderZekeringen(){
     if(wasEditing) editingId = null;
     save();
     rebuild();
-    zkOngedaanAanbieden(snap, nVerpl > 1 ? nVerpl + " modules verplaatst" : "Module verplaatst");
+    if(nieuwGeplaatst){ try{ uvSyncEnOpruimen(kast); }catch(e){} } zkOngedaanAanbieden(snap, nieuwGeplaatst ? "Module geplaatst" : nVerpl > 1 ? nVerpl + " modules verplaatst" : "Module verplaatst");
   }
 
   // Plaatst de "opgetilde" module(s) rechtstreeks tússen twee bestaande, strak
@@ -9966,7 +9994,7 @@ function renderZekeringen(){
   // automatisch op, want die worden toch bij elke render vers herberekend.
   function placeAtArrayIndex(targetRij, targetIdx){
     if(!movingRef) return;
-    const snap = zkMomentopname();
+    const snap = zkMomentopname(); const nieuwGeplaatst = !!(stagingItem && movingItems().includes(stagingItem));
     const items = movingItems();
     const idSet = new Set(items.map(it=>it.id));
     const used = targetRij.items.reduce((s,it)=> s + (idSet.has(it.id)?0:moduleBreedte(it)), 0);
@@ -9985,7 +10013,7 @@ function renderZekeringen(){
     let idx = anker && targetRij.items.indexOf(anker) >= 0 ? targetRij.items.indexOf(anker) : targetIdx;
     if(anker && targetRij.items.indexOf(anker) >= 0){ targetRij.items.splice(idx, 0, ...items); pruneLeegZekering(targetRij);
       const wasEditing = editingId && idSet.has(editingId); const nVerpl = items.length; movingRef = null; if(wasEditing) editingId = null;
-      save(); rebuild(); zkOngedaanAanbieden(snap, nVerpl > 1 ? nVerpl + " modules verplaatst" : "Module verplaatst"); return; }
+      save(); rebuild(); if(nieuwGeplaatst){ try{ uvSyncEnOpruimen(kast); }catch(e){} } zkOngedaanAanbieden(snap, nieuwGeplaatst ? "Module geplaatst" : nVerpl > 1 ? nVerpl + " modules verplaatst" : "Module verplaatst"); return; }
     const verschovenVoor = origIdx.filter(i=> i!==-1 && i<targetIdx).length;
     idx = Math.max(0, idx - verschovenVoor);
     idx = Math.min(idx, targetRij.items.length);
@@ -9997,14 +10025,14 @@ function renderZekeringen(){
     if(wasEditing) editingId = null;
     save();
     rebuild();
-    zkOngedaanAanbieden(snap, nVerpl > 1 ? nVerpl + " modules verplaatst" : "Module verplaatst");
+    if(nieuwGeplaatst){ try{ uvSyncEnOpruimen(kast); }catch(e){} } zkOngedaanAanbieden(snap, nieuwGeplaatst ? "Module geplaatst" : nVerpl > 1 ? nVerpl + " modules verplaatst" : "Module verplaatst");
   }
 
   // Plaatst de "opgetilde" module(s) ergens middenin een bestaand Leeg-vulstuk
   // (splitst dat Leeg-stuk automatisch op in een stukje ervoor/erna, als dat nodig is).
   function placeIntoLeegSplit(targetRij, leegItem, subIndex){
     if(!movingRef) return;
-    const snap = zkMomentopname();
+    const snap = zkMomentopname(); const nieuwGeplaatst = !!(stagingItem && movingItems().includes(stagingItem));
     const items = movingItems();
     const idSet = new Set(items.map(it=>it.id));
     const totalW = moduleBreedte(leegItem);
@@ -10037,7 +10065,7 @@ function renderZekeringen(){
     if(wasEditing) editingId = null;
     save();
     rebuild();
-    zkOngedaanAanbieden(snap, nVerpl > 1 ? nVerpl + " modules verplaatst" : "Module verplaatst");
+    if(nieuwGeplaatst){ try{ uvSyncEnOpruimen(kast); }catch(e){} } zkOngedaanAanbieden(snap, nieuwGeplaatst ? "Module geplaatst" : nVerpl > 1 ? nVerpl + " modules verplaatst" : "Module verplaatst");
   }
 
   function rebuild(){
@@ -10065,7 +10093,7 @@ function renderZekeringen(){
         if(movingRef && movingRef.item===stagingItem) movingRef = null;
         stagingItem = null;
         if(wasEditing) editingId = null;
-      }));
+      }, ()=>{ if(!stagingItem) return; selectMode = false; selectedIds = new Set(); movingRef = {item: stagingItem, removeFromSource: ()=>{ stagingItem = null; }}; rebuild(); }));
       if(!rebuild.__stagingGetoond || rebuild.__stagingGetoond!==stagingItem.id){
         rebuild.__stagingGetoond = stagingItem.id;
         requestAnimationFrame(()=>{ const r = stagingSlot.getBoundingClientRect(); if(r.top < 0 || r.top > window.innerHeight - 120) stagingSlot.scrollIntoView({block:"start", behavior:"smooth"}); });
@@ -10121,13 +10149,14 @@ function renderZekeringen(){
   // punt 19/10: één knop Koppelen -> venster met tabs Open lijst / Voorstel
   wrap.querySelector("#addModuleBib").addEventListener("click", ()=>{
     const kastNu = huidigeZekeringKast();
+    // 11/12/2026 (Peter: "kies een toestel en sleep het naar de kast"): het gekozen toestel komt klaar op de plank
+    // rechts (zoals "+ Module toevoegen") -- slepen of een vakje aantikken plaatst het waar je wil.
     openModuleBibliotheek({ plaats: (row)=>{
       const m = uvNieuweModuleUitBib(row);
-      let plek = 0;
-      if(!zkMetFormaat(kastNu, ()=>{ plek = uvPlaatsInKast(kastNu, m, null); })) return;
-      save(); uvSyncEnOpruimen(kastNu);
-      toast(`${row.naam} geplaatst in rij ${plek + 1}.`);
-      selectTab("zekeringen");
+      stagingItem = m; selectMode = false; selectedIds = new Set(); editingId = null;
+      movingRef = {item: m, removeFromSource: ()=>{ stagingItem = null; }};
+      rebuild(); toast(`${row.naam}: sleep het naar de kast of tik op een vakje.`, 3000);
+      void kastNu;
     }, naSluiten: ()=>{ uvSyncEnOpruimen(kastNu); } });
   });
   wrap.querySelector("#zkHerschik").addEventListener("click", ()=> zkGroepenVenster(()=> selectTab("zekeringen")));
@@ -10155,16 +10184,16 @@ function renderZekeringen(){
   return wrap;
 }
 
-function renderStagingArea(item, rebuildAll, selectModule, editingId, clearStaging){
+function renderStagingArea(item, rebuildAll, selectModule, editingId, clearStaging, startStagingMove){
   const box = el(`<div class="staging-box">
-    <div class="staging-label">📍 <b>Tik nu op een leeg vakje</b> in een rij om deze module te plaatsen — soort en specs kan je hieronder nog aanpassen (niet nodig om de module zelf aan te tikken).</div>
+    <div class="staging-label">📍 <b>Sleep deze module naar de kast</b> (of tik op een leeg vakje) om ze te plaatsen — soort en specs kan je hieronder nog aanpassen (niet nodig om de module zelf aan te tikken).</div>
     ${(()=>{ try{ const k = huidigeZekeringKast(); const vrij = k.rijen.some(r=> r.items.reduce((t,m)=> t + moduleBreedte(m), 0) < (k.maat||36)); return vrij ? "" : `<div class="hint" style="color:#a35a00;margin:4px 0;">Alle rijen zijn vol — voeg eerst een rij toe met "+ Rij hierboven" of "+ Rij hierna".</div>`; }catch(_e){ return ""; } })()}
     <div class="staging-rail"><div class="rail-grid" id="staginggrid"></div></div>
     <div class="staging-quick" id="stagingQuick"></div>
   </div>`);
   const grid = box.querySelector(".rail-grid");
   const codes = {}; // een niet-geplaatste module heeft nog geen code
-  grid.appendChild(renderModuleChip(item, null, grid, rebuildAll, "", editingId===item.id, selectModule, clearStaging));
+  grid.appendChild(renderModuleChip(item, null, grid, rebuildAll, "", editingId===item.id, selectModule, clearStaging, startStagingMove || null));
   box.querySelector("#stagingQuick").appendChild(renderQuickStagingControls(item, rebuildAll));
   // 04/12/2026 (Peter): rijgklemmenmodule meteen vullen met de klemmen van deze kast
   if(item.categorie==="Rijgklemmenmodule"){
@@ -10497,7 +10526,7 @@ function renderModuleChip(m, rij, grid, rebuildAll, code, selected, selectModule
     chip.querySelector(".chip-add.right").addEventListener("click", stopAndRun(()=>duplicate(1)));
   }
   makeDraggable(chip, m, onDelete, rebuildAll, ()=>selectModule(m.id),
-    (!isStaging && startMoving) ? ()=>startMoving(m, onDelete) : null);
+    startMoving ? ()=>startMoving(m, onDelete) : null);
   return chip;
 }
 
@@ -10626,6 +10655,7 @@ function renderModuleEditor(m, codes, rebuildAll, selectModule, onDelete, rij, s
       <span class="hint" style="margin:0;">Codes kunnen mee verschuiven (volgorde in de kast).</span></div>` : ""}
     <div class="me-acties">
       ${startMoving ? `<button class="btn small me-move">Verplaatsen</button>` : ""}
+      ${startMoving && state.zekeringen.kasten.length > 1 ? `<select class="me-naarkast" title="deze module naar een andere zekeringkast verplaatsen"><option value="">Naar kast…</option>${state.zekeringen.kasten.filter(k=> !k.rijen.some(r=> r.items.includes(m))).map(k=> `<option value="${k.id}">${escapeHtml(k.naam || "Kast")}</option>`).join("")}</select>` : ""}
       <button class="btn small me-delete">Module verwijderen</button>
       <button class="btn small me-close">Sluiten</button>
     </div>
@@ -10633,6 +10663,8 @@ function renderModuleEditor(m, codes, rebuildAll, selectModule, onDelete, rij, s
 
   const moveBtn = box.querySelector(".me-move");
   if(moveBtn) moveBtn.addEventListener("click", ()=> startMoving());
+  const naarKastSel = box.querySelector(".me-naarkast");
+  if(naarKastSel) naarKastSel.addEventListener("change", ()=>{ const id = naarKastSel.value; if(!id || !zkSelApi) return; zkSelApi.stop(); startMoving(); zkSelApi.naarKast(id); });
   { const dgN = box.querySelector(".me-dg-nieuw"), dgR = box.querySelector(".me-dg-rij");
     const doe = (doel)=>{ const kast = huidigeZekeringKast(); const snapG = zkMomentopname(); const r = zkVerplaatsDiffGroep(kast, m, doel);
       if(!r.ok){ toast("⚠️ " + r.reden); if(dgR) dgR.value = ""; return; }
@@ -11077,15 +11109,31 @@ function zkSleepGhost(chip, aantal, breedte){
 // Volgt de aanwijzer tot loslaten; loslaten op een vakje (.slot-target) of op een module plaatst daar.
 // naLangIndrukken: op een touchscherm na lang indrukken -- zonder te bewegen loslaten laat de
 // verplaats-modus gewoon aan (dan kan je nog een vakje aantikken, zoals vroeger).
-function zkSleepNaar(ghost, startEv, pointerId, naLangIndrukken){
+function zkSleepNaar(ghost, startEv, pointerId, naLangIndrukken, lijst){
+  // lijst = {root}: verticale lijsten (patchkast, drivers, knoppen, kringen, ...) -- vakjes .slot-target binnen root,
+  // op een blok: bovenste helft = ervoor, onderste helft = erna.
   let doel = null, bewogen = !naLangIndrukken;
   const sx = startEv.clientX, sy = startEv.clientY;
   document.body.classList.add("zk-slepen");
+  if(lijst) document.body.classList.add("lijst-slepen");
   const zet = (x, y)=>{ ghost.style.left = (x - ghost.__dx) + "px"; ghost.style.top = (y - ghost.__dy) + "px"; };
   zet(sx, sy);
   const zoekDoel = (x, y)=>{
     const onder = document.elementFromPoint(x, y);
     if(!onder) return null;
+    if(lijst){
+      const root = lijst.root && lijst.root.isConnected ? lijst.root : document;
+      const v = onder.closest(".slot-target");
+      if(v && root.contains(v)) return v;
+      const blok = onder.closest(".rackitem[data-id]");
+      if(!blok || !root.contains(blok)) return null;
+      const rb = blok.getBoundingClientRect();
+      if(y < rb.top + rb.height / 2){ let q = blok.previousElementSibling; while(q && !q.classList.contains("slot-target") && !q.matches(".rackitem[data-id]")) q = q.previousElementSibling; return q && q.classList.contains("slot-target") ? q : null; }
+      let q = blok.nextElementSibling; while(q && !q.classList.contains("slot-target")) q = q.nextElementSibling;
+      return q;
+    }
+    const pil = onder.closest("#kastTabbar button[data-kast-id]");
+    if(pil && !pil.classList.contains("actief")) return pil;
     const vak = onder.closest("#kastwrap .slot-target");
     if(vak) return vak;
     const mod = onder.closest("#kastwrap .modchip[data-id]");
@@ -11106,6 +11154,7 @@ function zkSleepNaar(ghost, startEv, pointerId, naLangIndrukken){
     doel = d;
     if(!doel) return;
     doel.classList.add("zk-sleep-doel");
+    if(lijst) return;
     // tussen twee modules: de "+"-vakjes zijn tijdens het slepen verborgen -- toon een invoeglijn op de module erna
     if(doel.classList.contains("insert-point") && doel.nextElementSibling) doel.nextElementSibling.classList.add("zk-invoeg-voor");
     // een vrij vakje: ook de volgende vakjes tonen die de module inneemt
@@ -11130,7 +11179,7 @@ function zkSleepNaar(ghost, startEv, pointerId, naLangIndrukken){
     document.removeEventListener("pointerup", stop);
     document.removeEventListener("pointercancel", stop);
     document.removeEventListener("touchmove", geenScroll);
-    document.body.classList.remove("zk-slepen");
+    document.body.classList.remove("zk-slepen", "lijst-slepen");
     ghost.remove();
     const d = doel; markeer(null);
     // de klik die de browser na het loslaten nog stuurt, mag niets anders openen
@@ -11140,8 +11189,11 @@ function zkSleepNaar(ghost, startEv, pointerId, naLangIndrukken){
       setTimeout(()=> document.removeEventListener("click", slik, true), 250);
       return;
     }
-    if(d && ev && ev.type === "pointerup") d.click();
-    else { const annuleer = document.querySelector("#moveBanner .move-banner button.ghost"); if(annuleer) annuleer.click(); }
+    if(d && ev && ev.type === "pointerup"){
+      if(d.dataset && d.dataset.kastId){ if(zkSelApi) zkSelApi.naarKast(d.dataset.kastId); }
+      else d.click();
+    }
+    else { const annuleer = document.querySelector(lijst ? ".move-banner button.ghost" : "#moveBanner .move-banner button.ghost"); if(annuleer) annuleer.click(); }
     document.addEventListener("click", slik, {capture:true, once:true});
     setTimeout(()=> document.removeEventListener("click", slik, true), 250);
   };
@@ -11388,6 +11440,12 @@ function renderPatchkast(){
     rebuild();
   }
   function cancelMoving(){ movingRef = null; rebuild(); }
+  // 11/12/2026: bij verplaatsen het component enkel van zijn oude plaats halen, NIET ontkoppelen
+  // (vroeger liep dit via de verwijder-functie: camera's/UPS/... verloren hun koppeling aan dit toestel).
+  function pkHaalBronWeg(item, removeFromSource){
+    if(stagingItem && item === stagingItem){ removeFromSource(); return; }
+    state.patchkast.kasten.forEach(k=>{ const i = k.items.indexOf(item); if(i >= 0){ k.items.splice(i, 1); pruneLeegPatch(k); } });
+  }
   function placeInto(targetKast, slotOffset){
     if(!movingRef) return;
     slotOffset = slotOffset || 0;
@@ -11398,7 +11456,7 @@ function renderPatchkast(){
       alert(`Deze kast heeft daar geen ${item.hoogte}U vrije ruimte meer${slotOffset?` op die positie (${slotOffset}U leegte ervoor)`:''}.`);
       return;
     }
-    removeFromSource();
+    pkHaalBronWeg(item, removeFromSource);
     // De exacte, getikte plaats respecteren i.p.v. altijd naast het
     // dichtstbijzijnde component te schuiven.
     if(slotOffset > 0){
@@ -11423,7 +11481,7 @@ function renderPatchkast(){
       return;
     }
     const wasIndex = targetKast.items.indexOf(item);
-    removeFromSource();
+    pkHaalBronWeg(item, removeFromSource);
     let idx = targetIdx;
     if(wasIndex !== -1 && wasIndex < targetIdx) idx = targetIdx - 1;
     idx = Math.min(Math.max(0, idx), targetKast.items.length);
@@ -11448,7 +11506,7 @@ function renderPatchkast(){
       alert(`Deze lege zone is op die plaats niet hoog genoeg voor ${hoogte}U.`);
       return;
     }
-    removeFromSource();
+    pkHaalBronWeg(item, removeFromSource);
     const idx = targetKast.items.indexOf(leegItem);
     if(idx===-1){ movingRef=null; rebuild(); return; }
     const vervanging = [];
@@ -12108,21 +12166,33 @@ function renderPatchEditor(it, codes, rebuildAll, selectItem, onDelete, kast, st
 function makeDraggableVertical(block, item, removeFromSource, rebuildAll, onTap, findKast, getItemsArr, onLongPress){
   let tapHandledAt = 0;
   const safeTap = ()=>{ tapHandledAt = Date.now(); onTap(); };
-  // Enige interactie: gewoon tikken (open de editor) of lang indrukken
-  // (ga meteen in verplaats-modus). Plaatsen gebeurt via het tikken op een
-  // vakje (zie placeInto), niet meer via continu slepen en loslaten.
+  // Tikken = editor openen. 11/12/2026 (punt 6): zelfde slepen als in de zekeringkast -- met de muis meteen slepen,
+  // op een touchscherm ingedrukt houden en dan slepen (zonder slepen loslaten = verplaats-modus, vakje aantikken).
+  // Loslaten op een "+"-vakje of op een blok (bovenste helft = ervoor, onderste = erna).
+  const kanSlepen = onLongPress || block.classList.contains("staging-chip");
+  let root = null;
   block.addEventListener("click", ()=>{
     if(Date.now() - tapHandledAt > 400) safeTap();
   });
   block.addEventListener("pointerdown", (e)=>{
     if(block.classList.contains("cat-vrij")) return;
     if(e.button && e.button !== 0) return;
+    if(e.target.closest("button, input, select, textarea, a")) return;
+    root = block.closest(".panel") || block.closest(".tab-section") || null;
     const startX = e.clientX, startY = e.clientY;
+    const muis = e.pointerType === "mouse" || e.pointerType === "pen";
     let cancelled = false;
+    const start = (ev, naLang)=>{
+      tapHandledAt = Date.now();
+      const ghost = zkSleepGhost(block);
+      if(onLongPress) onLongPress();
+      zkSleepNaar(ghost, ev, e.pointerId, naLang, {root});
+    };
     const onMove = (ev)=>{
-      if(Math.abs(ev.clientX-startX)>10 || Math.abs(ev.clientY-startY)>10){
-        cancelled = true;
+      if(Math.abs(ev.clientX-startX)>6 || Math.abs(ev.clientY-startY)>6){
         cleanup();
+        if(muis && kanSlepen){ start(ev, false); return; }
+        cancelled = true;
       }
     };
     const cleanup = ()=>{
@@ -12132,12 +12202,11 @@ function makeDraggableVertical(block, item, removeFromSource, rebuildAll, onTap,
       document.removeEventListener("pointercancel", onUp);
     };
     const onUp = ()=>{ cleanup(); };
-    const longPressTimer = onLongPress ? setTimeout(()=>{
+    const longPressTimer = (onLongPress && !muis) ? setTimeout(()=>{
       if(cancelled) return;
       cleanup();
-      tapHandledAt = Date.now();
       try{ navigator.vibrate && navigator.vibrate(35); }catch(err){}
-      onLongPress();
+      start({clientX:startX, clientY:startY}, true);
     }, 450) : null;
     document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerup", onUp);
@@ -21502,7 +21571,7 @@ async function toonBibLijst(ctx){
   const cats = Object.keys(MODULE_CATEGORIEEN).filter(k=> k!=="Leeg");
   ctx.tab = "modules";
   ctx.body.innerHTML = bibTabsHtml(ctx) + `
-    <p class="mbib-hint">Gedeeld over alle projecten. Elke module heeft zijn (zelf getekende) tekening en aansluitklemmen — die gebruikt het Uitvoeringsplan om de bedrading te tekenen.${ctx.opts.kies ? " <strong>Tik op \"Kiezen\" om de module aan je zekering te koppelen.</strong>" : (ctx.opts.plaats ? " <strong>Tik op \"＋ In kast plaatsen\" om een module in de zekeringkast te zetten. Staat hij er nog niet in? Maak hem eerst aan met \"+ Nieuwe module\".</strong>" : "")}</p>
+    <p class="mbib-hint">Gedeeld over alle projecten. Elke module heeft zijn (zelf getekende) tekening en aansluitklemmen — die gebruikt het Uitvoeringsplan om de bedrading te tekenen.${ctx.opts.kies ? " <strong>Tik op \"Kiezen\" om de module aan je zekering te koppelen.</strong>" : (ctx.opts.plaats ? " <strong>Tik op \"＋ Naar de kast\": de module komt op de plank naast de kast en je sleept ze naar de juiste plaats. Staat hij er nog niet in? Maak hem eerst aan met \"+ Nieuwe module\".</strong>" : "")}</p>
     <div class="mbib-filter">
       <input type="search" class="mbib-q" placeholder="Zoek op merk, type, artikelnummer…" value="${escapeHtml(ctx.filter.q)}">
       <select class="mbib-cat"><option value="">Alle soorten</option>${cats.map(c=>`<option value="${c}" ${ctx.filter.cat===c?"selected":""}>${escapeHtml(MODULE_CATEGORIEEN[c].label)}</option>`).join("")}</select>
@@ -21556,7 +21625,7 @@ async function toonBibLijst(ctx){
         <div class="mbib-card-body"><div class="mbib-card-naam">${escapeHtml(r.naam)}</div>
         <div class="mbib-card-spec">${escapeHtml(bibSpecTekst(r))}</div>
         <div class="mbib-card-spec dim">${(r.klemmen||[]).length} klemmen${r.tekening_url ? " · met foto" : " · zelf getekend"}</div>
-        <div class="mbib-card-acties">${ctx.opts.kies ? `<button type="button" class="mbib-btn primary mbib-kies">Kiezen</button>` : ""}${!ctx.opts.kies && ctx.opts.plaats ? `<button type="button" class="mbib-btn primary mbib-plaats" title="nieuwe module in de kast zetten">＋ In kast plaatsen</button>` : ""}
+        <div class="mbib-card-acties">${ctx.opts.kies ? `<button type="button" class="mbib-btn primary mbib-kies">Kiezen</button>` : ""}${!ctx.opts.kies && ctx.opts.plaats ? `<button type="button" class="mbib-btn primary mbib-plaats" title="klaarzetten om naar de kast te slepen">＋ Naar de kast</button>` : ""}
           <button type="button" class="mbib-btn ghost mbib-edit">Bewerken</button>
           <button type="button" class="mbib-btn ghost mbib-del" title="verwijderen">🗑</button></div></div>`;
       const kb = card.querySelector(".mbib-kies");
@@ -54874,6 +54943,7 @@ input[type=checkbox], input[type=radio]{accent-color:var(--brand);}
 .zk-ghost-n{position:absolute;top:-9px;right:-9px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--brand);color:#FFFFFF;font:600 12px/22px "Jost","Century Gothic",sans-serif;text-align:center;}
 #cados-app .modchip.group-selected{outline:2px solid var(--brand);outline-offset:1px;background:var(--brand-soft);}
 body.zk-slepen, body.zk-slepen *{cursor:grabbing !important;user-select:none !important;-webkit-user-select:none !important;}
+#kastTabbar button.zk-sleep-doel{background:var(--brand) !important;color:#FFFFFF !important;border-color:var(--brand) !important;}
 #kastwrap .slot-target.zk-sleep-doel, #kastwrap .slot-target.zk-sleep-doel-mee{background:var(--brand) !important;border-color:var(--brand) !important;color:#FFFFFF !important;}
 /* tijdens het slepen geen "+"-vakjes tussen de modules (de rail verspringt dan niet); invoegen = linker-/rechterhelft van een module */
 body.zk-slepen #kastwrap .slot-target.insert-point{display:none !important;}
@@ -54884,7 +54954,8 @@ body.zk-slepen #kastwrap .slot-target.insert-point{display:none !important;}
 #zk-ongedaan button{font:inherit;font-weight:500;border:0;border-radius:999px;background:#FFFFFF;color:#000000;padding:6px 14px;cursor:pointer;}
 @media (max-width:720px){ #zk-ongedaan{bottom:84px;} }
 @media (prefers-reduced-motion:reduce){ #zk-ongedaan{transition:none;} }
-@media (hover:hover){ #kastwrap .modchip[data-id]:not(.cat-vrij){cursor:grab;} }
+@media (hover:hover){ #kastwrap .modchip[data-id]:not(.cat-vrij){cursor:grab;} #cados-app .rackitem[data-id]:not(.cat-vrij){cursor:grab;} }
+#cados-app .rackitem.slot-target.zk-sleep-doel{background:var(--brand) !important;border-color:var(--brand) !important;color:#FFFFFF !important;}
 /* Lijst / Plan / Uitvoering als schakelaar */
 #cados-app .zk-weergaven{background:var(--bol-3);border-radius:999px;padding:3px;gap:0;flex-wrap:nowrap;}
 #cados-app .zk-weergaven button{min-height:32px;border:0;border-radius:999px;background:none;color:var(--ink-soft);font-size:15px;font-weight:400;padding:0 16px;}
