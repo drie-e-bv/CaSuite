@@ -7688,7 +7688,7 @@ function renderComponentenOverzicht(codes, rebuildAll, openEditor){
     <div class="card-head"><h3>Overzicht componenten</h3><button type="button" class="btn small ov-rk-update" title="Ontbrekende klemmen aanmaken (Op klemmen ✓) en alle klemmen van deze kast op de rijgklemmenmodule zetten">↻ Rijgklemmen bijwerken</button><span class="hint">${rijen.length} stuk(s) · pas benoeming, ampère, klemmen en kabel hier aan · code aantikken = module-editor · Enter = volgende rij</span></div>
     <div class="card-body" style="padding:0;overflow-x:auto;">
       <table class="grid ov-tabel">
-        <thead><tr><th>Code</th><th>Type</th><th>Specs</th><th>Benoeming</th><th>Ampère</th><th>Op klemmen</th><th>Aantal kabels</th><th>Type kabel</th></tr></thead>
+        <thead><tr><th>Code</th><th title="Positie vast: de code blijft bij ⇅ Opnieuw sorteren (al op plan gezet of geplaatst)">🔒 Vast</th><th>Type</th><th>Specs</th><th>Benoeming</th><th>Ampère</th><th>Op klemmen</th><th>Aantal kabels</th><th>Type kabel</th></tr></thead>
         <tbody></tbody>
       </table>
       <datalist id="ov-kabels">${OV_KABEL_SUGGESTIES.map(k=>`<option value="${k}">`).join("")}</datalist>
@@ -7696,9 +7696,14 @@ function renderComponentenOverzicht(codes, rebuildAll, openEditor){
   </div>`);
   const tbody = wrap.querySelector("tbody");
   if(rijen.length===0){
-    tbody.appendChild(el(`<tr class="emptyrow"><td colspan="8">Nog geen componenten geplaatst.</td></tr>`));
+    tbody.appendChild(el(`<tr class="emptyrow"><td colspan="9">Nog geen componenten geplaatst.</td></tr>`));
   }
   const herbouw = (id, veld)=>{ ovFocus = ovVolgende || {id, veld}; ovVolgende = null; rebuildAll(); };
+  const vastKnop = el(`<span class="ov-vast-knoppen" style="display:inline-flex;gap:6px;margin-left:auto;margin-right:8px;"><button type="button" class="btn small ov-alles-vast" title="Alle automaten van deze kast vastzetten (bv. als de kast al op plan staat)">🔒 Alles vast</button><button type="button" class="btn small ov-alles-los">Alles los</button></span>`);
+  wrap.querySelector(".card-head").insertBefore(vastKnop, wrap.querySelector(".ov-rk-update"));
+  const zetAlles = (aan)=>{ rijen.forEach(m=>{ if(m.categorie==="Automaat" && !m.isRem){ if(aan) m.codeVast = true; else delete m.codeVast; } }); save(); rebuildAll(); toast(aan ? "Alle automaten van deze kast staan vast" : "Geen vaste posities meer in deze kast"); };
+  vastKnop.querySelector(".ov-alles-vast").addEventListener("click", ()=> zetAlles(true));
+  vastKnop.querySelector(".ov-alles-los").addEventListener("click", ()=> zetAlles(false));
   wrap.querySelector(".ov-rk-update").addEventListener("click", ()=>{
     const r = zkRijgklemmenBijwerken();
     if(!r.module){ toast("Er staat nog geen rijgklemmenmodule in deze kast — voeg er een toe (Rijgklemmenmodule) en tik daar op ↻ Update"); return; }
@@ -7715,6 +7720,7 @@ function renderComponentenOverzicht(codes, rebuildAll, openEditor){
     const ok = !!m.kabelOpKlemmen;
     const tr = el(`<tr data-id="${m.id}">
       <td class="codecell ov-open" tabindex="-1" title="Module-editor openen">${escapeHtml(code)}</td>
+      <td style="text-align:center;">${cat==="Automaat" && !m.isRem ? `<input type="checkbox" class="ov-vast" ${m.codeVast?"checked":""} title="Positie vast: ${escapeHtml(code)} blijft staan bij Opnieuw sorteren">` : ""}</td>
       <td class="ov-open" title="Module-editor openen">${escapeHtml(label)}</td>
       <td>${escapeHtml(specs || "—")}</td>
       <td><input class="ov-in ov-naam" data-veld="naam" value="${escapeHtml(m.naam||"")}" placeholder="benoeming"></td>
@@ -7724,6 +7730,8 @@ function renderComponentenOverzicht(codes, rebuildAll, openEditor){
       <td>${metKabel ? `<input class="ov-in ov-kabel" data-veld="kabel" list="ov-kabels" value="${escapeHtml(m.kabelType||"")}" placeholder="${ok?"bv. "+ovStandaardKabel(m):"—"}" ${ok?"":"disabled"}>` : ""}</td>
     </tr>`);
     tr.querySelectorAll(".ov-open").forEach(td=> td.addEventListener("click", ()=>{ if(openEditor) openEditor(m.id); }));
+    const vast = tr.querySelector(".ov-vast");
+    if(vast) vast.addEventListener("change", ()=>{ if(vast.checked) m.codeVast = true; else delete m.codeVast; save(); });
     const naam = tr.querySelector(".ov-naam");
     naam.addEventListener("change", ()=>{ if(naam.value.trim()===(m.naam||"")) return; m.naam = naam.value.trim(); save(); try{ autoZekeringKlemmen(); }catch(_e){} herbouw(m.id, "naam"); });
     const a = tr.querySelector(".ov-a");
@@ -7989,17 +7997,22 @@ function zkSorteerUitvoeren(kast, keuze){
   const aut = flat.filter(x=> x.categorie==="Automaat" && !x.isRem);
   const leden = id=> aut.filter(x=> x.linkedDiffId===id);
   const zetten = [], nietGepast = [];
+  // 11/12/2026 (Peter: "een vinkje dat de positie vast is … moet vast staan en niet ingenomen worden door herschikken"):
+  // een automaat met codeVast blijft in zijn groep op dezelfde plaats; niets anders wordt erop gezet.
+  const isVast = m=> !!m.codeVast;
+  const vastIdx = new Map();
+  aut.filter(isVast).forEach(m=>{ if(m.linkedDiffId) vastIdx.set(m, leden(m.linkedDiffId).indexOf(m)); });
   const drivers = keuze.drv ? aut.filter(isDrv).filter(m=> !meerpolig(m.polen)).map((m, i)=> [m, i]).sort((a, b)=> nrVan(a[0]) - nrVan(b[0]) || a[1] - b[1]).map(x=> x[0]) : [];
   const rang = new Map(); // gewenste volgorde van de driverkasten binnen hun groep
   if(doelGroepen.length){
     drivers.forEach((m, i)=>{
       const doel = doelGroepen[i % doelGroepen.length];
       rang.set(m, Math.floor(i / doelGroepen.length));
-      if(m.linkedDiffId===doel.id) return;
+      if(isVast(m) || m.linkedDiffId===doel.id) return;
       const van = m.linkedDiffId || "";
       const vanIs30 = isDoel(van) || diffs.some(d=> d.id===van && !d.isHoofd && is30(d));
       if(leden(doel.id).length >= MAX_AUTOMATEN_PER_GROEPDIFF){
-        const kand = leden(doel.id).filter(x=> !drivers.includes(x));
+        const kand = leden(doel.id).filter(x=> !drivers.includes(x) && !isVast(x));
         const ruil = [...kand].reverse().find(zkIsReserveMod) || (vanIs30 ? [...kand].reverse().find(x=> !meerpolig(x.polen)) : null);
         if(!ruil){ nietGepast.push({m, reden: "groep " + (doel.naam||"") + " is vol"}); return; }
         ruil.linkedDiffId = van; if(!van) delete ruil.linkedDiffId;
@@ -8014,7 +8027,7 @@ function zkSorteerUitvoeren(kast, keuze){
     const resDiffs = diffs.filter(d=> !d.isHoofd && /reserve/i.test(d.naam||"") && flat.indexOf(d) > hoofdIdx);
     diffs.filter(d=> !d.isHoofd && is30(d)).forEach(d=>{
       let teVeel = leden(d.id).length - MAX_AUTOMATEN_PER_GROEPDIFF;
-      [...leden(d.id)].reverse().filter(zkIsReserveMod).forEach(m=>{
+      [...leden(d.id)].reverse().filter(m=> zkIsReserveMod(m) && !isVast(m)).forEach(m=>{
         if(teVeel <= 0) return;
         const naar = [...resDiffs, ...doelGroepen].find(g=> g.id!==d.id && meerpolig(g.polen)===meerpolig(m.polen) && leden(g.id).length < MAX_AUTOMATEN_PER_GROEPDIFF);
         if(!naar) return;
@@ -8032,9 +8045,17 @@ function zkSorteerUitvoeren(kast, keuze){
     nieuw.push(m);
     if(m.categorie==="Differentieel"){
       flat.filter(x=> x.categorie==="Automaat" && x.isRem && x.linkedDiffId===m.id && !nieuw.includes(x)).forEach(x=> nieuw.push(x));
-      flat.filter(x=> lid(x) && x.linkedDiffId===m.id).map((x, i)=> [x, i])
+      const groep = flat.filter(x=> lid(x) && x.linkedDiffId===m.id);
+      const los = groep.filter(x=> !(isVast(x) && vastIdx.has(x))).map((x, i)=> [x, i])
         .sort((a, b)=> sleutel(a[0], m.id) - sleutel(b[0], m.id) || (rang.has(a[0]) && rang.has(b[0]) ? nrVan(a[0]) - nrVan(b[0]) : 0) || a[1] - b[1])
-        .forEach(([x])=> nieuw.push(x));
+        .map(([x])=> x);
+      // vaste automaten op hun oude plaats, de rest vult de vrije plaatsen in volgorde
+      const plaatsen = new Array(groep.length).fill(null), teLaat = [];
+      groep.filter(x=> isVast(x) && vastIdx.has(x)).sort((a, b)=> vastIdx.get(a) - vastIdx.get(b)).forEach(x=>{
+        const k = vastIdx.get(x); if(k < plaatsen.length && !plaatsen[k]) plaatsen[k] = x; else teLaat.push(x); });
+      let li = 0;
+      for(let k = 0; k < plaatsen.length; k++) if(!plaatsen[k]) plaatsen[k] = li < los.length ? los[li++] : teLaat.shift();
+      plaatsen.filter(Boolean).forEach(x=> nieuw.push(x));
     }
   });
   for(let i = nieuw.length - 1; i >= 0; i--) if(nieuw.indexOf(nieuw[i]) !== i) nieuw.splice(i, 1);
@@ -8059,8 +8080,8 @@ function zkSorteerVoorbeeld(kast, keuze){
   }
   if(fout) return {fout};
   const dIds = new Set(r.zetten.map(z=> z.m.id));
-  const lijst = alle.filter(m=> m.categorie==="Automaat" && voor[m.id] !== na[m.id]).map(m=> ({naam: m.naam || "(zonder naam)", van: voor[m.id] || "", naar: na[m.id] || "", groepWissel: dIds.has(m.id)}));
-  return {...r, lijst};
+  const lijst = alle.filter(m=> m.categorie==="Automaat" && voor[m.id] !== na[m.id]).map(m=> ({naam: m.naam || "(zonder naam)", van: voor[m.id] || "", naar: na[m.id] || "", groepWissel: dIds.has(m.id), vast: !!m.codeVast}));
+  return {...r, lijst, nVast: alle.filter(m=> m.codeVast).length};
 }
 function zkSorteerVenster(naKlaar){
   const kast = huidigeZekeringKast(); if(!kast) return;
@@ -8092,6 +8113,8 @@ function zkSorteerVenster(naKlaar){
     el.innerHTML = (keuze.drv ? `<div>${v.drivers} driverkast(en) over ${v.groepen} groep(en) van 30 mA.</div>` : "")
       + (wissel.length ? `<div><strong>Naar een ander differentieel (${wissel.length})</strong></div><ul>${wissel.map(x=> `<li><strong>${escapeHtml(x.van)} → ${escapeHtml(x.naar)}</strong> ${escapeHtml(x.naam)}</li>`).join("")}</ul>` : `<div>Geen automaten naar een ander differentieel.</div>`)
       + (ander ? `<div class="zks-nee">${ander} andere automaat/automaten krijgen een andere code door de nieuwe volgorde.</div>` : "")
+      + (v.nVast ? `<div>🔒 ${v.nVast} automaat/automaten met vaste positie blijven staan.</div>` : `<div class="zks-nee">Geen vaste posities. Zet het vinkje 🔒 in het overzicht onderaan bij automaten die al op plan staan of geplaatst zijn.</div>`)
+      + (v.lijst.some(x=> x.vast) ? `<div><strong>Let op:</strong> deze vaste code(s) verschuiven toch omdat er ervoor automaten uit de groep weggaan:</div><ul>${v.lijst.filter(x=> x.vast).map(x=> `<li>🔒 ${escapeHtml(x.van)} → ${escapeHtml(x.naar)} ${escapeHtml(x.naam)}</li>`).join("")}</ul>` : "")
       + (v.nietGepast.length ? `<div class="zks-nee">Blijven staan:</div><ul class="zks-nee">${v.nietGepast.map(n=> `<li>${escapeHtml(n.m.naam||"")} — ${escapeHtml(n.reden)}</li>`).join("")}</ul>` : "");
   };
   ov.querySelectorAll("input").forEach(x=> x.addEventListener("change", voorbeeld));

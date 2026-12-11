@@ -49,5 +49,19 @@ ok(R.rijen === 3 && R.n === 19, 'zelfde aantal rijen en modules');
 ok(await p.$eval('#zk-ongedaan', e=> getComputedStyle(e).display !== 'none' && /gesorteerd/i.test(e.innerText)).catch(()=> false), 'balk "Ongedaan maken" verschijnt');
 await p.keyboard.press('Control+z'); await p.waitForTimeout(600);
 ok(await p.evaluate(()=> window.__cdEval(`state.zekeringen.kasten[0].rijen.flatMap(r=> r.items).find(x=> x.id==='DK1').linkedDiffId`)) === 'D2', 'ongedaan maken zet alles terug');
+
+// vaste positie (🔒 in het overzicht): STOPCONTACTEN KEUKEN blijft op BA, driverkasten nemen die plaats niet in
+const vinkjes = await p.$$eval('.ov-tabel tr', trs=> trs.filter(tr=> tr.querySelector('.ov-vast')).map(tr=> tr.querySelector('td').innerText));
+ok(vinkjes.length >= 11, 'vinkje Vast bij elke automaat in het overzicht (' + vinkjes.length + ')');
+const keukenCode = await p.evaluate(()=> window.__cdEval(`(()=>{ const f = huidigeZekeringKast().rijen.flatMap(r=> r.items); const m = f.find(x=> x.naam==='STOPCONTACTEN KEUKEN'); return computeZekeringCodes()[m.id] + '|' + m.id; })()`));
+const [kc, kid] = keukenCode.split('|');
+await p.click(`.ov-tabel tr[data-id="${kid}"] .ov-vast`); await p.waitForTimeout(300);
+ok(await p.evaluate((id)=> window.__cdEval(`!!huidigeZekeringKast().rijen.flatMap(r=> r.items).find(x=> x.id==='${id}').codeVast`), kid), 'vinkje zet codeVast (' + kc + ')');
+await p.click('#zkSorteer'); await p.waitForTimeout(400);
+ok(/🔒 1 automaat/.test(await p.$eval('#zks-modal .zks-voorbeeld', e=> e.innerText)), 'voorbeeld meldt 1 vaste positie');
+await p.click('#zks-modal .zks-ok'); await p.waitForTimeout(800);
+const C2 = JSON.parse(await p.evaluate(()=> window.__cdEval(`(()=>{ const c = computeZekeringCodes(), f = huidigeZekeringKast().rijen.flatMap(r=> r.items), o = {}; f.forEach(x=> o[x.naam + (x.id.length < 4 ? x.id : '')] = c[x.id]); return JSON.stringify(o); })()`)));
+ok(C2['STOPCONTACTEN KEUKEN'] === kc, 'vaste automaat houdt zijn code ' + kc + ' (nu ' + C2['STOPCONTACTEN KEUKEN'] + ')');
+ok(C2['DRIVERKAST 1DK1'] === 'BB' && C2['DRIVERKAST 3DK3'] === 'BC' && C2['DRIVERKAST 2DK2'] === 'CA', 'driverkasten schuiven op naast de vaste plaats (' + [C2['DRIVERKAST 1DK1'], C2['DRIVERKAST 3DK3'], C2['DRIVERKAST 2DK2']] + ')');
 ok(!errs.length, 'geen fouten ' + errs.join(' | '));
 await b.close();
