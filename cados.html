@@ -4340,30 +4340,30 @@ body.automodus #btn-delete-verslag, body.automodus #btn-backup-zip, body.automod
       <p class="hint">Kies hieronder hoe je wilt starten. Je kan via "← Terug naar start" altijd naar dit scherm terugkeren.</p>
       <div class="vk-tiles">
         <button type="button" class="vk-tile" id="vk-nieuw-los">
-          <span class="vk-tile-ico" aria-hidden="true">＋</span>
+          <span class="vk-tile-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
           <span class="vk-tile-txt"><span class="vk-tile-lbl">Nieuw niet-gekoppeld verslag</span><span class="vk-tile-sub">Vrije invoer, geen project</span></span>
         </button>
         <button type="button" class="vk-tile" id="vk-nieuw-gekoppeld">
-          <span class="vk-tile-ico" aria-hidden="true">🔗</span>
+          <span class="vk-tile-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg></span>
           <span class="vk-tile-txt"><span class="vk-tile-lbl">Nieuw gekoppeld verslag</span><span class="vk-tile-sub">Eerst een project kiezen</span></span>
         </button>
         <button type="button" class="vk-tile" id="vk-klad">
-          <span class="vk-tile-ico" aria-hidden="true">✍️</span>
+          <span class="vk-tile-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg></span>
           <span class="vk-tile-txt"><span class="vk-tile-lbl">Kladversie</span><span class="vk-tile-sub">Schrijf met stylus, AI maakt de punten</span></span>
         </button>
         <button type="button" class="vk-tile" id="vk-luister">
-          <span class="vk-tile-ico" aria-hidden="true">🎙️</span>
+          <span class="vk-tile-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
           <span class="vk-tile-txt"><span class="vk-tile-lbl">Meeluisteren</span><span class="vk-tile-sub">Gsm luistert mee, AI maakt de punten</span></span>
         </button>
         <!-- Transcriptie inlezen (2026-12-08, op vraag van Peter): hij kreeg een los opnametoestel
              (Pocket AI) dat zelf een transcript maakt. Die tekst hier plakken of als bestand kiezen
              geeft exact dezelfde punten als Meeluisteren -- zelfde AI-taak, zelfde nakijkscherm. -->
         <button type="button" class="vk-tile" id="vk-tekst">
-          <span class="vk-tile-ico" aria-hidden="true">📋</span>
+          <span class="vk-tile-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/></svg></span>
           <span class="vk-tile-txt"><span class="vk-tile-lbl">Transcriptie inlezen</span><span class="vk-tile-sub">Tekst uit een opnametoestel, AI maakt de punten</span></span>
         </button>
         <button type="button" class="vk-tile" id="vk-bewerken">
-          <span class="vk-tile-ico" aria-hidden="true">📂</span>
+          <span class="vk-tile-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l2 2h10v10H3z"/></svg></span>
           <span class="vk-tile-txt"><span class="vk-tile-lbl">Verslag bewerken</span><span class="vk-tile-sub">Een bestaand verslag openen</span></span>
         </button>
       </div>
@@ -4522,9 +4522,9 @@ body.automodus #btn-delete-verslag, body.automodus #btn-backup-zip, body.automod
         <!-- Kladversie (2026-10-15): wit blad om met stylus te schrijven, AI maakt er punten van. -->
         <button type="button" class="btn btn-secondary btn-sm" id="btn-kladblad" style="flex:0 0 auto;">✍️ Kladblad</button>
         <!-- Meeluisteren (2026-10-15): de gsm luistert de vergadering mee, de AI maakt er punten van. -->
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-meeluisteren" style="flex:0 0 auto;">🎙️ Meeluisteren</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-meeluisteren" style="flex:0 0 auto;">Meeluisteren</button>
         <!-- Transcriptie inlezen (2026-12-08): tekst uit een los opnametoestel of opname-app. -->
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-transcriptie" style="flex:0 0 auto;">📋 Transcriptie inlezen</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-transcriptie" style="flex:0 0 auto;">Transcriptie inlezen</button>
       </div>
       <div class="kladbladen-strip" id="kladbladen-strip" style="display:none;"></div>
       <div class="kladbladen-strip" id="transcripties-strip" style="display:none;"></div>
@@ -36838,7 +36838,7 @@ window.CaCalcApp = {
      script. -->
 <div class="modal-overlay" id="tekst-overlay" style="display:none;">
   <div class="modal-box" style="max-width:760px;">
-    <div class="cp-kop"><h2 id="tekst-titel">📋 Transcriptie inlezen</h2><button class="btn btn-ghost btn-sm" id="tekst-sluiten" type="button">Annuleren</button></div>
+    <div class="cp-kop"><h2 id="tekst-titel">Transcriptie inlezen</h2><button class="btn btn-ghost btn-sm" id="tekst-sluiten" type="button">Annuleren</button></div>
     <div class="modal-body">
       <p class="hint">Plak de tekst uit je opnametoestel of opname-app, of kies het geëxporteerde tekstbestand. De AI maakt er dezelfde verslagpunten van als bij Meeluisteren — jij vinkt daarna aan wat in het verslag komt.</p>
       <div class="tekst-kiesrij">
@@ -54473,7 +54473,17 @@ input, select, textarea{border-radius:var(--r-sm);}
 .klad-spinner{border-color:var(--bol-3);border-top-color:var(--brand);}
 .badge-verstuurd{background:var(--brand-soft);color:var(--brand);}
 input[type=checkbox], input[type=radio]{accent-color:var(--brand);}
-
+/* Fase 2 (11/12/2026): op pc en tablet loopt de app-navigatie door in de zwarte kopbalk, zodat kop en
+   apps één zwart blok vormen en de witte balk eronder enkel nog de onderdelen van de app toont. */
+@media (min-width:721px){
+  #main-nav{background:var(--cas-zwart);border-image-source:linear-gradient(var(--cas-zwart), var(--cas-zwart));}
+  #main-nav .tab-btn{color:var(--bol-2);min-height:46px;}
+  #main-nav .tab-btn:hover{color:#FFFFFF;}
+  #main-nav .tab-btn.active{color:#FFFFFF;border-bottom-color:#FFFFFF;}
+  header.top{padding-bottom:2px;}
+}
+.vk-tile-ico{color:var(--ink-soft);}
+.menu-apps .menu-app.active{background:var(--brand-soft);color:var(--ink);}
 </style>
 </body>
 </html>
