@@ -75,6 +75,25 @@ await p.selectOption(`.dk-tab-rij[data-id="${inK2}"] .dk-kamer-keuze`, 'Dressing
 ok(await p.evaluate(()=> window.__cdEval("state.driverkast.kasten[1].items[0].armaturen.every(a=> a.ruimte==='Dressing')")), 'subkamer gezet bij de armaturen van de driver');
 ok(!/kamer\(s\) verspreid/.test(await p.textContent('#panel-driverkast')), 'subkamer in een andere kast: geen melding meer');
 
+// plaats van de driverkast: kamer (met subkamer) + info, ook in de afdruk
+await p.evaluate(()=> window.__cdEval(`dkOverzicht = true; dkAlleSel = null; selectTab('driverkast');`)); await p.waitForTimeout(500);
+await p.selectOption('.dk-tab-kast .dk-plaats-kamer >> nth=0', 'Dressing'); await p.waitForTimeout(500);
+await p.fill('.dk-tab-kast .dk-plaats-info >> nth=0', 'boven toilet'); await p.waitForTimeout(200);
+ok(await p.evaluate(()=> window.__cdEval("JSON.stringify(dkPlaats(dkFysiekeKasten()[0]))")) === JSON.stringify({kamer:'Dressing', info:'boven toilet'}), 'plaats bewaard (Dressing — boven toilet)');
+const afdruk = await p.evaluate(()=> window.__cdEval("crDriverRapport ? 1 : 0").catch?0:0).catch(()=>0);
+const pagina = await p.evaluate(()=> window.__cdEval(`(()=>{ const v = dkFysiekeKasten()[0]; const f = Object.keys(window).length; return dkPlaatsTekst(v); })()`));
+ok(pagina === 'Master › Dressing — boven toilet', 'plaatstekst voor de afdruk: ' + pagina);
+
+// plaats van de driverkast: kamer (met subkamer) + info, ook in de afdruk
+await p.evaluate(()=> window.__cdEval(`dkOverzicht = true; dkAlleSel = null; selectTab('driverkast');`)); await p.waitForTimeout(500);
+await p.selectOption('.dk-tab-kast .dk-plaats-kamer >> nth=0', 'Dressing'); await p.waitForTimeout(500);
+await p.fill('.dk-tab-kast .dk-plaats-info >> nth=0', 'boven toilet'); await p.waitForTimeout(200);
+ok(await p.evaluate(()=> window.__cdEval("JSON.stringify(dkPlaats(dkFysiekeKasten()[0]))")) === JSON.stringify({kamer:'Dressing', info:'boven toilet'}), 'plaats bewaard (Dressing — boven toilet)');
+const afdrukTekst = await p.evaluate(()=> window.__cdEval("crDriverRapport(dkFysiekeKasten()[0], {fmt:'A4'}).map(x=> x.textContent).join(' ')"));
+ok(afdrukTekst.includes('Master › Dressing — boven toilet'), 'plaats staat op de afdruk (plan en componentenlijst)');
+await p.evaluate(()=> window.__cdEval(`dkOverzicht = false; dkHuidigId = dkFysiekeKasten()[0].id; selectTab('driverplan')`)).catch(e=> console.log('x', e.message)); await p.waitForTimeout(1500);
+ok(await p.$eval('#panel-driverplan .dk-plaats-zij .dk-plaats-kamer', s=> s.value).catch(()=> 'geen') === 'Dressing', 'plaats ook in de zijkolom van het Plan');
+
 // lege kasten: aanvinken kan, en "Lege kasten verwijderen" ruimt ze op
 await p.evaluate(()=> window.__cdEval(`state.driverkast.kasten.push(newDriverKast(), newDriverKast()); save(); selectTab('driverkast');`)); await p.waitForTimeout(600);
 const nK = await p.evaluate(()=> window.__cdEval('state.driverkast.kasten.length'));

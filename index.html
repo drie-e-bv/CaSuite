@@ -9025,11 +9025,12 @@ function crDriverRapport(v, o){
   const kastTekst = pl.kast ? `Rittal ${pl.kast.naam} · ${pl.kast.b} × ${pl.kast.h} × ${pl.kast.d} mm` : (pl.breedte ? `montageplaat ${pl.breedte} × ${pl.hoogte} mm` : "");
   const titel = dkFysiekNaam(v);
   const kamers = [...new Set(drivers.map(d=> dkKamerVanDriver(d)).filter(Boolean))];
+  const plaats = dkPlaatsTekst(v);
   const plan = crPlanPagina({soort: "Driverkast", titel, svg, fmt: o.fmt, richting: o.richting, info: [
-    ["Afmetingen kast", kastTekst], ["Voedende automaat", voed], ["Sturing", v.sturing || ""], ["Drivers", drivers.length],
+    ["Plaats", plaats], ["Afmetingen kast", kastTekst], ["Voedende automaat", voed], ["Sturing", v.sturing || ""], ["Drivers", drivers.length],
     ["Kamers", kamers.length > 4 ? kamers.slice(0, 4).join(", ") + " …" : kamers.join(", ")]]});
   const lijst = crLijstPagina({soort: "Driverkast", titel: "Componentenlijst — " + titel, fmt: o.fmt,
-    sub: [voed ? "Voedende automaat: " + voed : "", v.sturing ? "sturing " + v.sturing : "", "volgorde zoals in de kast (kolom · plaats van boven)"].filter(Boolean).join(" · "),
+    sub: [plaats ? "Plaats: " + plaats : "", voed ? "Voedende automaat: " + voed : "", v.sturing ? "sturing " + v.sturing : "", "volgorde zoals in de kast (kolom · plaats van boven)"].filter(Boolean).join(" · "),
     kolommen: [{t: "Pos.", b: "7%", cls: "cr-mono"}, {t: "Kabel", b: "7%", cls: "cr-code"}, {t: "Kamer", b: "12%"}, {t: "Driver (merk / type)", b: "19%"}, {t: "Toepassing", b: "13%"},
       {t: "Verm.", b: "8%", cls: "cr-num"}, {t: "Armaturen", b: "18%"}, {t: "Kring", b: "6%", cls: "cr-mono"}, {t: "Automaat", b: "10%"}],
     rijen, leeg: "Geen drivers in deze kast."});
@@ -12448,7 +12449,8 @@ function dkDriverTabelBewerk(zichtbaar, codes, rebuildAll, editingId, selectItem
     const sec = el(`<div class="card dk-tab-kast" style="border-left:6px solid ${kleur};">
       <div class="dk-tab-kop">
         <div class="dk-tab-titel"><span class="dk-tab-kleur" style="background:${kleur};"></span>${escapeHtml(dkFysiekNaam(v))}</div>
-        <input class="kast-kamer" list="dl-kamers" placeholder="Kamer" value="${escapeHtml(bron.kamer||"")}" title="kamer waar de kast hangt">
+        <input class="kast-kamer" placeholder="Naam kast" value="${escapeHtml(bron.kamer||"")}" title="naam van de kast (bv. DRIVER MASTER) — verschijnt achter het kastnummer">
+        ${dkPlaatsVeldenHtml(v)}
         ${verdiepingSelectHtml(bron.verdieping, "kast-verdieping")}
         ${automaatKeuzeHtml(dkPlan(bron).voedingZek||"", "dk-kast-aut", "Automaat: — kies —").replace('<select ', '<select title="voedende automaat van deze driverkast (uit de zekeringkast)" ')}
         <label class="dk-tab-sturing">Sturing <select class="dk-sturing"><option ${bron.sturing==="DALI"?"selected":""}>DALI</option><option ${bron.sturing==="PUSH"?"selected":""}>PUSH</option></select></label>
@@ -12469,6 +12471,7 @@ function dkDriverTabelBewerk(zichtbaar, codes, rebuildAll, editingId, selectItem
     const kolommen = fk.length > 1 ? 7 : 6;
     // kastinstellingen (zelfde als de kaart in Blokjes)
     sec.querySelector(".kast-kamer").addEventListener("input", e=>{ bron.kamer = e.target.value; save(); });
+    dkPlaatsVeldenKoppel(sec, v);
     sec.querySelector(".kast-verdieping").addEventListener("change", e=>{ bron.verdieping = e.target.value; save(); });
     sec.querySelector(".dk-kast-aut").addEventListener("change", e=>{
       const val = e.target.value;
@@ -12967,7 +12970,8 @@ function renderDriverKastCard(kast, ki, rebuildAll, editingId, selectItem, codes
     <div class="rij-head">
       <div class="rij-title"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${kleur};margin-right:6px;vertical-align:-1px;"></span>Kast ${ki+1}</div>
       <div class="kast-locatie">
-        <input class="kast-kamer" list="dl-kamers" placeholder="Kamer" value="${escapeHtml(kast.kamer||"")}">
+        <input class="kast-kamer" placeholder="Naam kast" value="${escapeHtml(kast.kamer||"")}" title="naam van de kast (bv. DRIVER MASTER)">
+        ${dkPlaatsVeldenHtml(dkFysiekeKasten().find(x=> x.id === kast.id) || kast)}
         ${verdiepingSelectHtml(kast.verdieping, "kast-verdieping")}
         ${automaatKeuzeHtml(dkPlan(kast).voedingZek||"", "dk-kast-aut", "Automaat: — kies —").replace('<select ', '<select title="voedende automaat van deze driverkast (uit de zekeringkast)" ')}
       </div>
@@ -12996,6 +13000,7 @@ function renderDriverKastCard(kast, ki, rebuildAll, editingId, selectItem, codes
     save(); rebuildAll();
   });
   card.querySelector(".kast-kamer").addEventListener("input", e=>{ kast.kamer=e.target.value; save(); });
+  dkPlaatsVeldenKoppel(card, dkFysiekeKasten().find(x=> x.id === kast.id) || kast);
   card.querySelector(".kast-verdieping").addEventListener("change", e=>{ kast.verdieping=e.target.value; save(); });
   // 23/11/2026: voedende automaat van de kast = dezelfde als in Driverkast › Plan (plan.voedingZek), ook voor de opgesplitste delen
   card.querySelector(".dk-kast-aut").addEventListener("change", e=>{
@@ -23627,6 +23632,8 @@ const DK_DRIVER_MATEN = [
 ];
 // ruimte tussen de DIN-rail (zone van 48 mm) en de horizontale koker, instelbaar (Peter, 29/10)
 function dkRailKoker(p){ const v = parseFloat(p.railKoker); return v >= 0 && v <= 200 ? v : 6; }
+// 11/12/2026 (Peter): tussenafstand tussen de drivers instelbaar, standaard DK_TUSSEN_MM (10 mm)
+function dkTussen(p){ const v = parseFloat(p && p.tussenDrivers); return v >= 0 && v <= 100 ? v : DK_TUSSEN_MM; }
 // 26/11/2026 (Peter, memo F): spatie links/rechts (verticaal) of boven/onder (horizontaal) per koker instelbaar
 function dkKokerSpatieEigen(p, id){ const s = p.kokerSpatie && p.kokerSpatie[id]; return s && (isFinite(s.l) || isFinite(s.r)) ? s : null; }
 function dkKokerSpatie(p, id){
@@ -23730,6 +23737,23 @@ function dkFysiekeKasten(){
     });
   });
   return uit;
+}
+// 11/12/2026 (Peter: "aanduiden waar (in welke kamer) de driverkast zal komen. Ook belangrijk in de afdruk.
+// Eventueel met notitieveld (Badkamer gekozen + info: boven toilet)"): plaats per fysieke kast, bewaard in zijn plan
+// (plan.plaatsKamer, plan.plaatsInfo) -- elk gesplitst deel heeft dus zijn eigen plaats.
+function dkPlaats(v){ const pl = (v && v.plan) || {}; return {kamer: pl.plaatsKamer || "", info: pl.plaatsInfo || ""}; }
+function dkPlaatsTekst(v){ const x = dkPlaats(v); return [x.kamer ? kamerLabel(x.kamer) : "", x.info].filter(Boolean).join(" — "); }
+function dkPlaatsVeldenHtml(v){
+  const x = dkPlaats(v), lijst = kamersGeordend();
+  const opties = (x.kamer && !lijst.includes(x.kamer) ? [x.kamer] : []).concat(lijst);
+  return `<label class="dk-plaats" title="in welke kamer de driverkast komt (staat ook op de afdruk)">Plaats <select class="dk-plaats-kamer"><option value="">— kamer —</option>${opties.map(k=> `<option value="${escapeHtml(k)}" ${k===x.kamer?"selected":""}>${kamerHoofd(k) ? "\u00a0\u00a0› " + escapeHtml(k) : escapeHtml(k)}</option>`).join("")}</select></label>
+    <input class="dk-plaats-info" placeholder="info, bv. boven toilet" value="${escapeHtml(x.info)}" title="waar precies in de kamer (staat ook op de afdruk)">`;
+}
+function dkPlaatsVeldenKoppel(root, v, naWijziging){
+  const sel = root.querySelector(".dk-plaats-kamer"), inp = root.querySelector(".dk-plaats-info");
+  const pl = ()=> dkPlan(v);
+  if(sel) sel.addEventListener("change", e=>{ if(e.target.value) pl().plaatsKamer = e.target.value; else delete pl().plaatsKamer; save(); if(naWijziging) naWijziging(); });
+  if(inp) inp.addEventListener("input", e=>{ const t = e.target.value.trim(); if(t) pl().plaatsInfo = e.target.value; else delete pl().plaatsInfo; save(); });
 }
 function dkFysiekNr(v){ return dkFysiekeKasten().findIndex(x=> x.id === v.id) + 1; }
 // 27/11/2026: voedende automaat van een (gesplitste) kast — eigen keuze, anders die van de ontwerpkast waaruit hij gesplitst is
@@ -23951,7 +23975,7 @@ function dkPerKamer(drivers){
 // een groep die hoger is dan een kolom loopt door in de volgende. Bij te weinig kolommen gaat de rest in de laatste.
 function dkPerKolom(lijst, k, sleutel, p){
   const cols = Array.from({length: k}, ()=> []);
-  const hd = (d)=> dkDriverMaat(d).b + DK_TUSSEN_MM;
+  const hd = (d)=> dkDriverMaat(d).b + dkTussen(p);
   const zone = DK_RAND_MM + DK_RAIL_H_MM + dkRailKoker(p) + dkKokerMM(p, "H") + 8;
   const H = Math.max(100, (p.hoogte || 775) - zone - DK_RAND_MM);
   const groepen = [];
@@ -23972,7 +23996,7 @@ function dkVerdeel(drivers, k, p){
     const lijst = p.sorteer === "kamer" ? dkPerKamer(drivers) : dkPerModel(drivers);
     if(p.vulling === "kolom") return dkPerKolom(lijst, k, p.sorteer === "kamer" ? dkKamerSleutel : dkModelSleutel, p);
     const cols = Array.from({length: k}, ()=> []);
-    const hd = (d)=> dkDriverMaat(d).b + DK_TUSSEN_MM;
+    const hd = (d)=> dkDriverMaat(d).b + dkTussen(p);
     const totaal = lijst.reduce((t, d)=> t + hd(d), 0);
     let ci = 0, h = 0;
     lijst.forEach((d, i)=>{
@@ -23986,7 +24010,7 @@ function dkVerdeel(drivers, k, p){
   const midden = Math.floor((k-1)/2);
   // 19/11/2026 (Peter: "crash wanneer ik op driverkast ontwerp klik" bij 176 drivers): hoogtes
   // bijhouden i.p.v. bij elke vergelijking alle kolommen opnieuw op te tellen (was kubisch).
-  const hd = new Map(drivers.map(d=> [d, dkDriverMaat(d).b + DK_TUSSEN_MM]));
+  const hd = new Map(drivers.map(d=> [d, dkDriverMaat(d).b + dkTussen(p)]));
   const hts = cols.map(()=> 0);
   const laagste = (kand)=> kand.reduce((best, i)=> hts[i] < hts[best] ? i : best, kand[0]);
   const zet = (ci, d)=>{ cols[ci].push(d); hts[ci] += hd.get(d); };
@@ -24001,7 +24025,7 @@ function dkVerdeel(drivers, k, p){
 function dkMeetIndeling(dk, p, cols){
   const zone = DK_RAND_MM + DK_RAIL_H_MM + dkRailKoker(p) + dkKokerMM(p, "H") + 8;
   const kolB = cols.map(c=> Math.max(0, ...c.map(d=> dkDriverMaat(d).l)));
-  const kolH = cols.map(c=> c.reduce((t, d, i)=> t + dkDriverMaat(d).b + (i ? DK_TUSSEN_MM : 0), 0));
+  const kolH = cols.map(c=> c.reduce((t, d, i)=> t + dkDriverMaat(d).b + (i ? dkTussen(p) : 0), 0));
   const kokerSom = dkKokerPosities(p, cols).reduce((t, ci)=> t + dkKokerMM(p, "V" + ci) + 8, 0);
   return {
     breedte: DK_RAND_MM*2 + kolB.reduce((t, b)=> t + b, 0) + kokerSom,
@@ -24035,7 +24059,7 @@ function dkVulIndeling(dk, opnieuw){
   if(opnieuw || !p.kolommen.length){ p.kolommen = dkAutoKolommen(dk, p); return p; }
   p.kolommen = p.kolommen.map(c=> c.filter(id=> byId[id]));
   const geplaatst = new Set(p.kolommen.flat());
-  const h = (c)=> c.reduce((t, id)=> t + (byId[id] ? dkDriverMaat(byId[id]).b + DK_TUSSEN_MM : 0), 0);
+  const h = (c)=> c.reduce((t, id)=> t + (byId[id] ? dkDriverMaat(byId[id]).b + dkTussen(p) : 0), 0);
   drivers.forEach(d=>{
     if(geplaatst.has(d.id)) return;
     if(!p.kolommen.length) p.kolommen.push([]);
@@ -24192,10 +24216,10 @@ function dkPlanKast(dk){
       const m = {id: d.id, categorie: "Driver", naam: d.naam, breedte: 1, _dk: {soort: "driver", driver: d, maat, spanning: dkIsSpanning(d), kant, kolom: ci},
         klemmenEigen: dkDriverKlemmen(d, dk.sturing, kant)};
       mods.push({m, x: X0 + kx*PX, y: Y0 + yTop*PX, w: maat.l*PX, h: maat.b*PX, code: codes[d.id] || ""});
-      y += maat.b + DK_TUSSEN_MM;
+      y += maat.b + dkTussen(p);
     });
-    kolEind[ci] = c.length ? y - DK_TUSSEN_MM : ondY0;
-    hoogteNodig = Math.max(hoogteNodig, y - DK_TUSSEN_MM + DK_RAND_MM);
+    kolEind[ci] = c.length ? y - dkTussen(p) : ondY0;
+    hoogteNodig = Math.max(hoogteNodig, y - dkTussen(p) + DK_RAND_MM);
   });
   // onderaan centraal, tegen de rand tegenover de rail -- naast elkaar (één rij) of, 27/11/2026 (Peter: "die onderste
   // drivers moeten ook boven elkaar geplaatst kunnen worden ... die koker wordt dan ook ingekort om de plaat niet langer te
@@ -24211,17 +24235,17 @@ function dkPlanKast(dk){
     const vk = Object.entries(vKoker).map(([ci, v])=> Object.assign({ci: +ci}, v));
     // meest logische koker: die het dichtst bij het midden van de plaat
     const midKoker = vk.slice().sort((a, b)=> Math.abs((a.x0+a.x1)/2 - plaatB/2) - Math.abs((b.x0+b.x1)/2 - plaatB/2))[0] || null;
-    const blokB = stapel ? Math.max(...maten.map(m=> m.l)) : maten.reduce((t, m)=> t + m.l, 0) + DK_TUSSEN_MM*(maten.length - 1);
-    const blokH = stapel ? maten.reduce((t, m)=> t + m.b, 0) + DK_TUSSEN_MM*(maten.length - 1) : Math.max(...maten.map(m=> m.b));
+    const blokB = stapel ? Math.max(...maten.map(m=> m.l)) : maten.reduce((t, m)=> t + m.l, 0) + dkTussen(p)*(maten.length - 1);
+    const blokH = stapel ? maten.reduce((t, m)=> t + m.b, 0) + dkTussen(p)*(maten.length - 1) : Math.max(...maten.map(m=> m.b));
     const cxBlok = stapel && midKoker ? (midKoker.x0 + midKoker.x1)/2 : plaatB/2;
     const bx0 = Math.min(Math.max(DK_RAND_MM, cxBlok - blokB/2), Math.max(DK_RAND_MM, plaatB - DK_RAND_MM - blokB)), bx1 = bx0 + blokB;
     const overlapt = (a0, a1)=> a1 > bx0 - 1 && a0 < bx1 + 1;
     // einde van de kolommen die boven het blok liggen
-    let kolOnder = ondY0 - DK_TUSSEN_MM;
+    let kolOnder = ondY0 - dkTussen(p);
     cols.forEach((c, ci)=>{ if(kolX[ci] && c.length && overlapt(kolX[ci].x0, kolX[ci].x1)) kolOnder = Math.max(kolOnder, kolEind[ci]); });
-    const y0 = Math.max(kolOnder + DK_TUSSEN_MM, H - DK_RAND_MM - blokH);
+    const y0 = Math.max(kolOnder + dkTussen(p), H - DK_RAND_MM - blokH);
     const ingekort = new Set(vk.filter(v=> overlapt(v.x0, v.x1)).map(v=> v.ci));
-    onderBlok = {x0: bx0, x1: bx1, y0, y1: y0 + blokH, kokerEinde: y0 - DK_TUSSEN_MM, ingekort, stapel,
+    onderBlok = {x0: bx0, x1: bx1, y0, y1: y0 + blokH, kokerEinde: y0 - dkTussen(p), ingekort, stapel,
       koker: (midKoker && ingekort.has(midKoker.ci)) ? "V" + midKoker.ci : (vk.filter(v=> ingekort.has(v.ci))[0] ? "V" + vk.filter(v=> ingekort.has(v.ci))[0].ci : (midKoker ? "V" + midKoker.ci : ""))};
     const midden = (ci)=> kolX[ci] ? (kolX[ci].x0 + kolX[ci].x1)/2 : 0;
     let xo = bx0, yo = y0;
@@ -24238,7 +24262,7 @@ function dkPlanKast(dk){
       const m = {id: d.id, categorie: "Driver", naam: d.naam, breedte: 1, _dk: {soort: "driver", driver: d, maat, spanning: dkIsSpanning(d), kant, kolom: ci, onderaan: true, geroteerd: rot(d), stapel},
         klemmenEigen: klemmen};
       mods.push({m, x: X0 + xd*PX, y: Y0 + yTop*PX, w: maat.l*PX, h: maat.b*PX, code: codes[d.id] || ""});
-      xo += maat.l + DK_TUSSEN_MM; yo += maat.b + DK_TUSSEN_MM;
+      xo += maat.l + dkTussen(p); yo += maat.b + dkTussen(p);
     });
     hoogteNodig = Math.max(hoogteNodig, y0 + blokH + DK_RAND_MM);
     breedteNodig = Math.max(breedteNodig, blokB + 2*DK_RAND_MM);
@@ -24988,10 +25012,12 @@ const UV_CTX_DK = {
         <label class="uv-veld">Breedte (mm)<input type="number" min="200" step="5" class="dk-b" value="${p.breedte}" ${p.formaatVast?"disabled":""}></label>
         <label class="uv-veld">Hoogte (mm)<input type="number" min="200" step="5" class="dk-h" value="${p.hoogte}" ${p.formaatVast?"disabled":""}></label>
       </div>`}
+      <div class="uv-veld dk-plaats-zij">${(()=>{ try{ return dkPlaatsVeldenHtml((p._dk && !p._alle ? p._dk : (dkFysiekeKasten().find(x=> x.plan === p) || {plan: p}))); }catch(e){ return ""; } })()}</div>
       <div class="uv-rij2">
         <label class="uv-veld" title="standaard voor alle verticale kokers; klik op een koker in de tekening om hem apart in te stellen">Koker verticaal<select class="dk-kv">${DK_KOKERS.map(v=> `<option value="${v}" ${v===p.kokerV?"selected":""}>${v} mm</option>`).join("")}</select></label>
         <label class="uv-veld">Koker bij rail<select class="dk-kh">${DK_KOKERS.map(v=> `<option value="${v}" ${v===p.kokerH?"selected":""}>${v} mm</option>`).join("")}</select></label>
       </div>
+      <label class="uv-veld" title="vrije ruimte tussen twee drivers onder elkaar (en tussen de drivers onderaan); standaard 10 mm">Ruimte tussen drivers (mm)<input type="number" min="0" max="100" step="1" class="dk-tussen" value="${dkTussen(p)}"></label>
       <label class="uv-veld" title="vrije ruimte tussen de zone van de DIN-rail (48 mm) en de horizontale koker">Ruimte DIN-rail ↔ koker (mm)<input type="number" min="0" max="200" step="1" class="dk-rk" value="${dkRailKoker(p)}"></label>
       <label class="uv-veld">DIN-rail (schakelaar, verdeelblokken, rijgklemmen)<select class="dk-rkpos">
         <option value="boven" ${p.rkPositie!=="onder"?"selected":""}>Bovenaan</option>
@@ -25026,6 +25052,8 @@ const UV_CTX_DK = {
     if(ib){ ib.addEventListener("change", zet); box.querySelector(".dk-h").addEventListener("change", zet); }
     box.querySelector(".dk-kv").addEventListener("change", e=>{ p.kokerV = parseInt(e.target.value); save(); h.rerender(); });
     box.querySelector(".dk-kh").addEventListener("change", e=>{ p.kokerH = parseInt(e.target.value); save(); h.rerender(); });
+    { const zij = box.querySelector(".dk-plaats-zij"); if(zij) dkPlaatsVeldenKoppel(zij, (p._dk && !p._alle ? p._dk : (dkFysiekeKasten().find(x=> x.plan === p) || {plan: p}))); }
+    box.querySelector(".dk-tussen").addEventListener("change", e=>{ const v = parseFloat(String(e.target.value).replace(",", ".")); if(v >= 0 && v <= 100) p.tussenDrivers = v; else delete p.tussenDrivers; save(); h.rerender(); });
     box.querySelector(".dk-rk").addEventListener("change", e=>{ const v = parseFloat(e.target.value); p.railKoker = v >= 0 ? Math.min(200, v) : 6; save(); h.rerender(); });
     box.querySelector(".dk-rkpos").addEventListener("change", e=>{ p.rkPositie = e.target.value; save(); h.rerender(); });
     box.querySelector(".dk-dub").addEventListener("change", e=>{ p.rkDubbel = e.target.value==="1"; save(); h.rerender(); });
@@ -55170,6 +55198,9 @@ body.zk-slepen #kastwrap .slot-target.insert-point{display:none !important;}
 #cados-app .dk-tab-sturing{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-soft);}
 #cados-app .dk-tab-kop-rechts{margin-left:auto;display:flex;gap:8px;}
 #cados-app .dk-tab-kamers{padding:6px 14px;margin:0;}
+#cados-app .dk-plaats{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-soft);}
+#cados-app .dk-plaats-info{min-width:170px;}
+#cados-app .dk-plaats-zij{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
 #cados-app .dk-tabel-edit td{vertical-align:top;padding:7px 10px;}
 #cados-app .dk-tabel-edit th{position:sticky;top:0;}
 #cados-app .dk-tab-rij{cursor:pointer;}
