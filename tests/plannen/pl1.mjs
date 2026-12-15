@@ -15,7 +15,7 @@ const [fc]=await Promise.all([p.waitForEvent('filechooser'),p.click('#cados-aanm
 await fc.setFiles('a508e6fe-Offerte_2600124_v7_0006.pdf');
 await p.waitForSelector('#of-modal summary input',{timeout:20000});
 await p.click('#of-modal #of-ok');await p.waitForTimeout(800);
-if(await p.$('.dq-ok')) await p.click('.dq-ok');
+if(await p.$('#dki-modal .dki-auto')) await p.click('#dki-modal .dki-auto'); else if(await p.$('.dq-ok')) await p.click('.dq-ok');
 await p.waitForSelector('#of-modal #of-verder',{timeout:20000});
 await p.evaluate(()=>document.getElementById('of-modal').remove()); await p.waitForTimeout(500);
 // punt 12: plannen opladen in het tabblad Plannen (met verdieping), daarna Plannen inlezen

@@ -14,7 +14,7 @@ await p.click('#main-nav-btn-cados');await p.waitForTimeout(400);
 await p.locator('#cados-proj-list >> text=Leeg project').first().click();await p.waitForTimeout(700);
 let [fc]=await Promise.all([p.waitForEvent('filechooser'),p.click('#cados-aanmaken-offerte-btn')]);
 await fc.setFiles(PDF);await p.waitForSelector('#of-modal summary input',{timeout:15000});
-await p.click('#of-modal #of-ok');await p.locator('#dkvraag-modal .dq-ok').click({timeout:4000}).catch(()=>{});await p.waitForSelector('#of-modal #of-undo');await p.click('#of-modal #of-ok');await p.waitForTimeout(800);
+await p.click('#of-modal #of-ok');await p.locator('#dki-modal .dki-auto').click({timeout:4000}).catch(()=>{});await p.waitForSelector('#of-modal #of-undo');await p.click('#of-modal #of-ok');await p.waitForTimeout(800);
 let d=await D();
 const tr=d.driverkast.kasten.flatMap(k=>k.items).filter(x=>x.armaturen.some(a=>/Bronze track/.test(a.naam)));
 console.log('track-armaturen aantal:',tr.map(x=>x.armaturen.map(a=>a.aantal)).flat().join(','));

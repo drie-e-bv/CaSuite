@@ -6545,6 +6545,35 @@ body.automodus #btn-delete-verslag, body.automodus #btn-backup-zip, body.automod
 #cados-app .mod-editor .field-grid.me-compact{gap:8px 14px;}
 #cados-app .mod-editor .field-grid.me-compact .field label{margin-bottom:3px;}
 #cados-app .mod-editor .field-grid.me-compact .hint{font-size:12px;margin:2px 0 0;}
+/* 15/12/2026: module-editor compacter — kleine velden naast elkaar, zelden gebruikte velden onder "Meer…" */
+#cados-app .mod-editor .field-grid.me-compact{grid-template-columns:repeat(auto-fill, minmax(118px, 1fr));gap:6px 10px;}
+@media (min-width:900px){ #cados-app .mod-editor .field-grid.me-compact{grid-template-columns:repeat(auto-fill, minmax(118px, 1fr));gap:6px 10px;} }
+#cados-app .mod-editor .field-grid.me-compact .field{margin:0;min-width:0;}
+#cados-app .mod-editor .field-grid.me-compact .me-2{grid-column:span 2;}
+#cados-app .mod-editor .field-grid.me-compact .me-wijd{grid-column:1 / -1;}
+#cados-app .mod-editor .field-grid.me-compact .field label{font-size:12px;margin-bottom:2px;}
+#cados-app .mod-editor .field-grid.me-compact select,
+#cados-app .mod-editor .field-grid.me-compact input:not([type=checkbox]){min-height:32px;height:32px;padding:4px 8px;font-size:13px;}
+#cados-app .mod-editor .field-grid.me-compact .me-vink{display:flex;flex-direction:column;justify-content:flex-end;gap:2px;}
+#cados-app .mod-editor .field-grid.me-compact .me-vink label{display:flex;align-items:center;gap:6px;font-size:13px;margin:0;cursor:pointer;}
+#cados-app .mod-editor .field-grid.me-compact .me-vink input{width:auto;height:auto;min-height:0;}
+#cados-app .mod-editor .me-teller{font-size:12px;color:var(--ink-soft);}
+#cados-app .mod-editor .me-info{color:var(--ink-faint);font-weight:400;cursor:help;}
+#cados-app .mod-editor .me-head{margin-bottom:8px;}
+#cados-app .mod-editor .me-meer{margin:8px 0 2px;border-top:1px solid var(--line);padding-top:6px;}
+#cados-app .mod-editor .me-meer summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink-soft);list-style:revert;}
+#cados-app .mod-editor .me-meer .me-meer-sam{font-weight:400;color:var(--ink-faint);margin-left:6px;}
+#cados-app .mod-editor .me-meer[open] .me-meer-sam{display:none;}
+#cados-app .mod-editor .me-meer .field-grid{margin-top:6px;}
+#cados-app .mod-editor .field-grid.me-compact .me-vink label{white-space:normal;line-height:1.2;}
+#cados-app .mod-editor input[type=checkbox]{width:18px;height:18px;min-height:0;flex:0 0 auto;}
+#cados-app .mod-editor .me-kabelrij{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:8px;font-size:13px;}
+#cados-app .mod-editor .me-kabelrij label{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px;}
+#cados-app .mod-editor .me-kabeltype-veld{display:inline-flex;gap:10px;align-items:center;}
+#cados-app .mod-editor .me-kabelrij input:not([type=checkbox]){height:30px;min-height:30px;padding:3px 6px;font-size:13px;width:90px;}
+#cados-app .mod-editor .me-diffgroep{margin-top:8px !important;}
+#cados-app .mod-editor .me-diffgroep select{width:auto;min-width:120px;height:32px;min-height:32px;padding:3px 8px;font-size:13px;}
+#cados-app .mod-editor .me-acties{margin-top:8px;padding-top:8px;}
 #cados-app .mod-editor .code-badge{font-family:var(--mono);font-weight:800;font-size:13px;background:var(--copper);color:#fff;
   border-radius:var(--radius-sm);padding:3px 9px;}
 #cados-app .mod-editor .me-head strong{font-size:13px;flex:1;}
@@ -10764,6 +10793,9 @@ function zkVerplaatsDiffGroep(kast, diff, doel){
   if(!kast.formaatVast) kast.rijen = kast.rijen.filter((r, i)=> r.items.length || i === 0);
   return {ok:true, n: groep.length};
 }
+function zkEditorMeerOpen(waarde){
+  try{ if(waarde !== undefined) localStorage.setItem("cados_me_meer", waarde ? "1" : "0"); return localStorage.getItem("cados_me_meer") === "1"; }catch(e){ return false; }
+}
 function renderModuleEditor(m, codes, rebuildAll, selectModule, onDelete, rij, startMoving){
   const kastVoorEditor = rij ? kastVanRij(rij) : huidigeZekeringKast();
   const cat = m.categorie || "Overig";
@@ -10780,52 +10812,40 @@ function renderModuleEditor(m, codes, rebuildAll, selectModule, onDelete, rij, s
     </div>
     <div class="field-grid me-compact">
       <div class="field"><label>Categorie</label><select class="me-cat">${Object.entries(MODULE_CATEGORIEEN).map(([k,v])=>`<option value="${k}" ${k===cat?"selected":""}>${v.label}</option>`).join("")}</select></div>
-      ${velden.includes("polen") ? `<div class="field"><label>Aantal polen</label><select class="me-polen">${POLEN_OPTIES.map(p=>`<option ${m.polen===p?"selected":""}>${p}</option>`).join("")}</select></div>` : ""}
-      ${autoBreedte
-        ? (cat==="Rijgklemmenmodule"
-            ? `<div class="field"><label>Breedte</label><div class="breedte-auto">${m.breedte} module${m.breedte>1?'s':''} <span class="hint">(automatisch — 7 klemmen per 2 modules)</span></div></div>`
-            : `<div class="field"><label>Breedte (modules)</label><input type="number" min="1" max="${kastVoorEditor.maat}" class="me-breedte" value="${m.breedte}"><div class="hint" style="margin-top:3px;">standaard 1 per pool — aanpasbaar</div></div>`)
-        : (velden.includes("breedte") ? `<div class="field"><label>Breedte (modules)</label><input type="number" min="${cat==="Leeg"?0:1}" max="${kastVoorEditor.maat}" class="me-breedte" value="${m.breedte}"></div>` : "")}
-      ${velden.includes("A") ? `<div class="field"><label>Amperage (A)</label><select class="me-a">${A_OPTIES.map(v=>`<option value="${v}" ${m.A===v?"selected":""}>${v||"—"}</option>`).join("")}</select></div>` : ""}
-      ${velden.includes("mA") ? `<div class="field"><label>Gevoeligheid (mA)</label><select class="me-ma">${MA_OPTIES.map(v=>`<option value="${v}" ${m.mA===v?"selected":""}>${v||"—"}</option>`).join("")}</select></div>` : ""}
-      ${bibEditorVeldenHtml(m, cat)}
-      ${cat!=="Leeg" ? `<div class="field wide"><label>Merk / type</label><input class="me-type" list="typeSuggesties" value="${escapeHtml(m.type)}" placeholder="bv. C16 Hager"></div>` : ""}
-      <div class="field wide"><label>Benoeming</label><input class="me-naam" value="${escapeHtml(m.naam)}" placeholder="bv. Stopcontacten keuken"></div>
-      ${cat==="Differentieel" ? `<div class="field wide">
-        <label style="display:flex;align-items:center;gap:6px;">
-          <input type="checkbox" class="me-hoofd" ${m.isHoofd?"checked":""}> Hoofddifferentieel (onbeperkt automaten erna)
-        </label>
-        <div class="hint" style="margin-top:4px;">${m.isHoofd
-          ? `Automaten onder dit differentieel: ${countAutomatenInGroup(m)} (onbeperkt)`
-          : `Automaten onder dit differentieel: ${countAutomatenInGroup(m)} / ${MAX_AUTOMATEN_PER_GROEPDIFF}`}</div>
-      </div>` : ""}
-      ${(cat==="Differentieel" && !m.isHoofd) ? `<div class="field"><label>Aangesloten op fase</label>
+      ${velden.includes("polen") ? `<div class="field"><label>Polen</label><select class="me-polen">${POLEN_OPTIES.map(p=>`<option ${m.polen===p?"selected":""}>${p}</option>`).join("")}</select></div>` : ""}
+      ${velden.includes("A") ? `<div class="field"><label>Ampère</label><select class="me-a">${A_OPTIES.map(v=>`<option value="${v}" ${m.A===v?"selected":""}>${v||"—"}</option>`).join("")}</select></div>` : ""}
+      ${velden.includes("mA") ? `<div class="field"><label>mA</label><select class="me-ma">${MA_OPTIES.map(v=>`<option value="${v}" ${m.mA===v?"selected":""}>${v||"—"}</option>`).join("")}</select></div>` : ""}
+      ${bibEditorVeldenHtml(m, cat, "hoofd")}
+      ${cat==="Rijgklemmenmodule" ? `<div class="field"><label title="automatisch — 7 klemmen per 2 modules">Breedte <span class="me-info">ⓘ</span></label><div class="breedte-auto">${m.breedte} module${m.breedte>1?'s':''}</div></div>` : ""}
+      ${(!autoBreedte && velden.includes("breedte")) ? `<div class="field"><label>Breedte</label><input type="number" min="${cat==="Leeg"?0:1}" max="${kastVoorEditor.maat}" class="me-breedte" value="${m.breedte}"></div>` : ""}
+      <div class="field me-2"><label>Benoeming</label><input class="me-naam" value="${escapeHtml(m.naam)}" placeholder="bv. Stopcontacten keuken"></div>
+      ${(cat==="Differentieel" && !m.isHoofd) ? `<div class="field"><label>Fase</label>
         <select class="me-fase">${["", "L1","L2","L3","L1L2L3N"].map(f=>`<option value="${f}" ${(m.fase||"")===f?"selected":""}>${f||"—"}</option>`).join("")}</select></div>
-      <div class="field"><label>Gevoed door</label>
-        <select class="me-voeding"><option value="">Automatisch (REM als die er is, anders hoofddifferentieel)</option>${zkVoedingBronnen(kastVanModule(m.id)||huidigeZekeringKast()).map(b=>`<option value="${b.id}" ${m.voedingVan===b.id?"selected":""}>${escapeHtml(b.label)}</option>`).join("")}</select>
-        <div class="hint" style="margin-top:4px;">Staat in het uitvoeringsplan bij het differentieel (bv. "L2 ← REM"), zodat je weet waarop je het bekabelt.</div></div>` : ""}
-      ${cat==="Automaat" ? `<div class="field wide">
-        <label style="display:flex;align-items:center;gap:6px;">
-          <input type="checkbox" class="me-rem" ${m.isRem?"checked":""}> Remautomaat (hoofdvoeding, mag vóór het differentieel)
-        </label>
-      </div>` : ""}
-      ${(cat==="Automaat" && !m.isRem) ? `<div class="field wide">
-        <label>Naar differentieel</label>
+      <div class="field me-2"><label title="Staat in het uitvoeringsplan bij het differentieel (bv. &quot;L2 ← REM&quot;), zodat je weet waarop je het bekabelt.">Gevoed door <span class="me-info">ⓘ</span></label>
+        <select class="me-voeding"><option value="">Automatisch (REM, anders hoofddiff.)</option>${zkVoedingBronnen(kastVanModule(m.id)||huidigeZekeringKast()).map(b=>`<option value="${b.id}" ${m.voedingVan===b.id?"selected":""}>${escapeHtml(b.label)}</option>`).join("")}</select></div>` : ""}
+      ${(cat==="Automaat" && !m.isRem) ? `<div class="field me-2">
+        <label title="Kies een ander differentieel: de automaat verhuist op de rail mee naar die groep (achter de laatste automaat). Alles in één keer: ⇅ Opnieuw sorteren of ⇄ Herschikken in de werkbalk.">Naar differentieel <span class="me-info">ⓘ</span></label>
         <select class="me-linkdiff">
-          <option value="">Automatisch (volgt de plaats op de rail)</option>
+          <option value="">Automatisch (plaats op de rail)</option>
           ${allDifferentielen.map(d=>`<option value="${d.id}" ${m.linkedDiffId===d.id?"selected":""}>${escapeHtml(codes[d.id]||"?")}${d.isHoofd?" — hoofddifferentieel":""}${d.naam?" · "+escapeHtml(d.naam):""}</option>`).join("")}
         </select>
-        <div class="hint" style="margin-top:4px;">Kies een ander differentieel: de automaat verhuist op de rail mee naar die groep (achter de laatste automaat). Alles in één keer herschikken: "⇄ Herschikken" in de werkbalk.</div>
       </div>` : ""}
+      ${cat==="Differentieel" ? `<div class="field me-vink"><label><input type="checkbox" class="me-hoofd" ${m.isHoofd?"checked":""}> Hoofddifferentieel</label>
+        <span class="me-teller" title="${m.isHoofd ? "Onder een hoofddifferentieel mogen onbeperkt automaten." : "Max. " + MAX_AUTOMATEN_PER_GROEPDIFF + " automaten onder een 30 mA-differentieel."}">${countAutomatenInGroup(m)}${m.isHoofd ? "" : " / " + MAX_AUTOMATEN_PER_GROEPDIFF} automaten</span></div>` : ""}
+      ${cat==="Automaat" ? `<div class="field me-vink"><label title="hoofdvoeding, mag vóór het differentieel"><input type="checkbox" class="me-rem" ${m.isRem?"checked":""}> Remautomaat</label></div>` : ""}
     </div>
-    <div class="field wide"><label style="display:flex;align-items:center;gap:6px;font-weight:600;">
-      <input type="checkbox" class="me-kabelklemmen" ${m.kabelOpKlemmen?"checked":""} style="width:auto;"> Voedingskabel komt op klemmen
-    </label></div>
-    <div class="field wide me-kabeltype-veld" style="${m.kabelOpKlemmen?"":"display:none;"}">
-      <div class="field-grid">
-        <div class="field"><label>Aantal kabels naar deze zekering</label><input type="number" min="1" class="me-kabelaantal" value="${m.kabelAantal||1}"></div>
-        <div class="field"><label>Type kabel (elke kabel)</label><input class="me-kabeltype" value="${escapeHtml(m.kabelType)}" placeholder="bv. 5G1.5"></div>
+    ${cat!=="Leeg" ? `<details class="me-meer"${zkEditorMeerOpen() ? " open" : ""}><summary>Meer… <span class="me-meer-sam">${escapeHtml([autoBreedte && cat!=="Rijgklemmenmodule" ? m.breedte + " mod." : "", m.kA ? m.kA + " kA" : "", m.diffType || "", m.type || "", m.bibId ? "bibliotheek ✓" : ""].filter(Boolean).join(" · "))}</span></summary>
+      <div class="field-grid me-compact">
+        ${(autoBreedte && cat!=="Rijgklemmenmodule") ? `<div class="field"><label title="standaard 1 per pool — aanpasbaar">Breedte (mod.) <span class="me-info">ⓘ</span></label><input type="number" min="1" max="${kastVoorEditor.maat}" class="me-breedte" value="${m.breedte}"></div>` : ""}
+        ${(()=>{ const h = bibEditorVeldenHtml(m, cat, "meer").replace('class="field wide"', 'class="field me-wijd"'); const i = h.indexOf('<div class="field me-wijd">'); return i < 0 ? h : h.slice(0, i) + `<div class="field me-2"><label>Merk / type</label><input class="me-type" list="typeSuggesties" value="${escapeHtml(m.type)}" placeholder="bv. C16 Hager"></div>` + h.slice(i); })()}
       </div>
+    </details>` : ""}
+    <div class="me-kabelrij">
+      <label class="me-kabel-vink"><input type="checkbox" class="me-kabelklemmen" ${m.kabelOpKlemmen?"checked":""}> Voedingskabel op klemmen</label>
+      <span class="me-kabeltype-veld" style="${m.kabelOpKlemmen?"":"display:none;"}">
+        <label>Aantal <input type="number" min="1" class="me-kabelaantal" value="${m.kabelAantal||1}"></label>
+        <label>Type kabel <input class="me-kabeltype" value="${escapeHtml(m.kabelType)}" placeholder="bv. 5G1.5"></label>
+      </span>
     </div>
     ${velden.includes("uitgangen") ? `<div class="field wide" style="margin-top:2px;"><label>Gevoed door automaat</label>${automaatKeuzeHtml(m.zekeringModuleId||"", "me-relais-aut", "— geen —")}</div>
     <div class="field wide" style="margin-top:2px;">
@@ -10841,8 +10861,7 @@ function renderModuleEditor(m, codes, rebuildAll, selectModule, onDelete, rij, s
     ${m.categorie==="Differentieel" && startMoving ? `<div class="me-diffgroep" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px;">
       <b style="font-size:13px;">Met zijn automaten verplaatsen:</b>
       <button class="btn small me-dg-nieuw" type="button" title="differentieel + al zijn automaten naar een nieuwe rij onder deze rij">⤵ Naar nieuwe rij</button>
-      <select class="me-dg-rij" title="naar een bestaande rij (enkel als er plaats is)"><option value="">naar rij…</option>${huidigeZekeringKast().rijen.map((r,i)=>`<option value="${i}">Rij ${i+1}</option>`).join("")}</select>
-      <span class="hint" style="margin:0;">Codes kunnen mee verschuiven (volgorde in de kast).</span></div>` : ""}
+      <select class="me-dg-rij" title="naar een bestaande rij (enkel als er plaats is) — codes kunnen mee verschuiven"><option value="">naar rij…</option>${huidigeZekeringKast().rijen.map((r,i)=>`<option value="${i}">Rij ${i+1}</option>`).join("")}</select></div>` : ""}
     <div class="me-acties">
       ${startMoving ? `<button class="btn small me-move">Verplaatsen</button>` : ""}
       ${startMoving && state.zekeringen.kasten.length > 1 ? `<select class="me-naarkast" title="deze module naar een andere zekeringkast verplaatsen"><option value="">Naar kast…</option>${state.zekeringen.kasten.filter(k=> !k.rijen.some(r=> r.items.includes(m))).map(k=> `<option value="${k.id}">${escapeHtml(k.naam || "Kast")}</option>`).join("")}</select>` : ""}
@@ -10883,6 +10902,7 @@ function renderModuleEditor(m, codes, rebuildAll, selectModule, onDelete, rij, s
   if(faseSel) faseSel.addEventListener("change", e=>{ m.fase = e.target.value; save(); rebuildAll(); });
   const voedSel = box.querySelector(".me-voeding");
   if(voedSel) voedSel.addEventListener("change", e=>{ m.voedingVan = e.target.value || ""; save(); rebuildAll(); });
+  { const meer = box.querySelector(".me-meer"); if(meer) meer.addEventListener("toggle", ()=> zkEditorMeerOpen(meer.open)); }
   const hoofdChk = box.querySelector(".me-hoofd");
   if(hoofdChk) hoofdChk.addEventListener("change", e=>{
     if(e.target.checked) setAlsHoofd(m); else m.isHoofd = false;
@@ -12874,6 +12894,7 @@ function renderDriverkast(){
           <button class="addbtn" id="addDriverkast">+ Kast toevoegen</button>
           <button class="btn" id="dkVerdeel" title="Drivers per kamer naar een andere (nieuwe) kast verplaatsen">⇄ Verdelen over kasten</button>
           <button class="btn" id="dkLegeWeg" title="alle driverkasten zonder drivers in één keer verwijderen" hidden>Lege kasten verwijderen</button>
+          <button class="btn" id="dkIndelen" title="Kiezen hoeveel driverkasten, waar ze hangen en welke drivers erin komen">▦ Indelen…</button>
           <button class="btn" id="dkHerreken" title="Alle drivers opnieuw over de kasten verdelen (max. aantal per kast)">⟳ Herrekenen</button>
           <button class="btn" id="dkKoppel" title="Armaturen zonder match koppelen aan de catalogus">🔗 Armaturen koppelen${(()=>{ const n = akOngekoppeld().length; return n ? ` <span class="ak-badge">${n}</span>` : ""; })()}</button>
         </div>
@@ -13073,6 +13094,7 @@ function renderDriverkast(){
   // 19/11/2026: maximum drivers per kast
   if(!cadosInstGeladen) laadCadosInst().then(()=>{ if(currentTab==="driverkast" && dkMaxDrivers()) selectTab("driverkast"); }).catch(()=>{});
   wrap.querySelector("#dkHerreken").addEventListener("click", ()=> dkHerrekenOpen());
+  wrap.querySelector("#dkIndelen").addEventListener("click", ()=> dkIndelenOpen());
   wrap.querySelector("#dkKoppel").addEventListener("click", ()=> akOpen());
   akBadgeVers("driverkast");
   wrap.querySelector("#dkVerdeel").addEventListener("click", ()=> dkVerdeelOpen());
@@ -18991,10 +19013,16 @@ function fillBibSelect(sel, m){
   laadModuleBib().then(vul).catch(()=>{ sel.innerHTML = `<option value="">— bibliotheek niet bereikbaar —</option>`; });
 }
 // Extra velden in de module-editor van de Layout (zie renderModuleEditor).
-function bibEditorVeldenHtml(m, cat){
+function bibEditorVeldenHtml(m, cat, deel){
   if(cat==="Leeg") return "";
   let h = "";
-  if(cat==="Automaat" || cat==="Overig"){
+  // 15/12/2026: module-editor compacter (Peter: "kleiner, meer naast elkaar, minder witruimte"): deel "hoofd" = enkel
+  // de curve, deel "meer" = kortsluitvermogen, type differentieel en bibliotheekmodule (achter "Meer…").
+  if(deel === "hoofd"){
+    if(cat==="Automaat" || cat==="Overig") h += `<div class="field"><label>Curve</label><select class="me-curve">${CURVE_OPTIES.map(v=>`<option value="${v}" ${(m.curve||"")===v?"selected":""}>${v||"—"}</option>`).join("")}</select></div>`;
+    return h;
+  }
+  if((cat==="Automaat" || cat==="Overig") && deel !== "meer"){
     h += `<div class="field"><label>Curve</label><select class="me-curve">${CURVE_OPTIES.map(v=>`<option value="${v}" ${(m.curve||"")===v?"selected":""}>${v||"—"}</option>`).join("")}</select></div>`;
   }
   if(cat==="Automaat" || cat==="Differentieel" || cat==="Overig"){
@@ -19003,13 +19031,13 @@ function bibEditorVeldenHtml(m, cat){
   if(cat==="Differentieel"){
     h += `<div class="field"><label>Type differentieel</label><select class="me-difftype">${DIFF_TYPE_OPTIES.map(v=>`<option value="${v}" ${(m.diffType||"")===v?"selected":""}>${v||"—"}</option>`).join("")}</select></div>`;
   }
-  h += `<div class="field wide"><label>Bibliotheekmodule (tekening + aansluitklemmen)</label>
+  h += `<div class="field wide"><label${deel === "meer" ? ` title="Kies het exacte toestel: het Uitvoeringsplan gebruikt dan zijn technische tekening en klemmen. Niet gevonden? Voeg het toe via 🔌 Bibliotheek (de AI leest de tekening voor je)."` : ""}>Bibliotheekmodule (tekening + klemmen)${deel === "meer" ? ` <span class="me-info">ⓘ</span>` : ""}</label>
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
       <select class="me-bib" style="flex:1 1 220px;min-width:0;"></select>
       <button type="button" class="btn small ghost me-bib-open">🔌 Bibliotheek</button>
       <button type="button" class="btn small ghost me-ontwerp" title="tekening en aansluitklemmen van deze module aanpassen (Uitvoeringsplan)">✏️ Tekening &amp; klemmen</button>
     </div>
-    <div class="hint" style="margin-top:4px;">Kies het exacte toestel: het Uitvoeringsplan gebruikt dan zijn technische tekening en klemmen. Niet gevonden? Voeg het toe via 🔌 Bibliotheek (de AI leest de tekening voor je).</div>
+    ${deel === "meer" ? "" : `<div class="hint" style="margin-top:4px;">Kies het exacte toestel: het Uitvoeringsplan gebruikt dan zijn technische tekening en klemmen. Niet gevonden? Voeg het toe via 🔌 Bibliotheek (de AI leest de tekening voor je).</div>`}
   </div>`;
   return h;
 }
@@ -27045,17 +27073,22 @@ function ofPasToe(V, keuze){
     // max. drivers per kast (enkel bij import): de nieuwe drivers in bakken; de eerste bak gaat in
     // kast 1 als die nog leeg is, anders (en voor de volgende bakken) in nieuwe kasten
     const max = (typeof V.maxDrivers==="number") ? V.maxDrivers : dkMaxDrivers();
-    const bakken = dkBakken(O.driverkast.items, max);
+    // 15/12/2026: met een indeling uit het venster: zoveel kasten als gekozen, met naam/plaats/sturing
+    const bakken = V.indeling ? V.indeling.kasten.map(ki=> ki.drivers) : dkBakken(O.driverkast.items, max);
     const doelen = bakken.map((b, i)=>{
-      if(i===0 && (!max || !kast.items.filter(d=>!d.leeg).length)) return kast;
-      const k = newDriverKast(); k.sturing = kast.sturing; state.driverkast.kasten.push(k); return k;
+      let k;
+      if(i===0 && (V.indeling ? !kast.items.filter(d=>!d.leeg).length : (!max || !kast.items.filter(d=>!d.leeg).length))) k = kast;
+      else { k = newDriverKast(); k.sturing = kast.sturing; state.driverkast.kasten.push(k); }
+      if(V.indeling) dkIndelingOpKast(k, V.indeling.kasten[i]);
+      return k;
     });
     bakken.forEach((b, i)=> b.forEach(dr=>{
       doelen[i].items.push(dr); reg(dr);
       try{ dr.naam = computeDriverMatch(dr, doelen[i].sturing).naam; }catch(e){}
     }));
     gedaan.push(O.driverkast.items.length+" driver(s)");
-    if(max && doelen.length > 1) gedaan.push("drivers verdeeld over "+new Set(doelen).size+" kasten (max "+max+" per kast, enkel bij import)");
+    if(V.indeling) gedaan.push("ingedeeld in "+doelen.length+" driverkast(en)");
+    else if(max && doelen.length > 1) gedaan.push("drivers verdeeld over "+new Set(doelen).size+" kasten (max "+max+" per kast, enkel bij import)");
   }
   if(aan("verlichting")){ O.verlichting.items.forEach(it=>{ state.verlichting.items.push(it); reg(it); }); gedaan.push(O.verlichting.items.length+" lichtpunt(en) 230V"); }
   if(aan("knoppen")){ O.knoppen.items.forEach(k=>{ state.knoppen.items.push(k); reg(k); }); gedaan.push(O.knoppen.items.length+" knop(pen)/melder(s)"); }
@@ -27330,12 +27363,16 @@ function ofToonVoorstel(V, bestandsnaam){
     ov.querySelectorAll("summary input[data-key]").forEach(cb=>{ keuze[cb.dataset.key] = cb.checked && !cb.disabled; });
     if(!Object.values(keuze).some(Boolean)){ toast("Niets aangevinkt."); return; }
     if(keuze.driverkast && V.onderdelen.driverkast.items.length){
-      const m = await dkVraagMax("Drivers per kast",
-        `De offerte bevat ${V.onderdelen.driverkast.items.length} drivers. Hoeveel mogen er in één driverkast? Achteraf aanpassen kan altijd met "⟳ Herrekenen" in de Driverkast.`,
-        V.onderdelen.driverkast.items,
-        d=> (d.armaturen||[]).map(a=>a.ruimte).find(Boolean) || ((V.onderdelen.kringen.items.find(k=>k.id===d.kringId)||{}).kamer) || "");
-      if(m===null) return;
-      V.maxDrivers = m;
+      // 15/12/2026 (Peter): na het inlezen niet meer automatisch verdelen, maar zelf indelen (aantal, plaats, drivers)
+      const leegBestaand = state.driverkast.kasten.length === 1 && !state.driverkast.kasten[0].items.filter(d=> !d.leeg).length;
+      const r = await dkIndelenVenster({titel: "Driverkasten indelen",
+        uitleg: `De offerte bevat ${V.onderdelen.driverkast.items.length} drivers. Kies hoeveel driverkasten er komen, waar ze hangen en welke drivers erin zitten.${leegBestaand ? "" : " Ze komen bij in nieuwe kasten, naast de " + state.driverkast.kasten.length + " kast(en) die er al zijn."} Achteraf aanpassen kan altijd met "▦ Indelen…" in de Driverkast.`,
+        drivers: V.onderdelen.driverkast.items, metAuto: true, okTekst: "Indelen en verder",
+        sturing: (state.driverkast.kasten[0] || {}).sturing || "DALI",
+        kamers: V.kamers || [],
+        kamerVan: d=> (d.armaturen||[]).map(a=>a.ruimte).find(Boolean) || ((V.onderdelen.kringen.items.find(k=>k.id===d.kringId)||{}).kamer) || ""});
+      if(r===null) return;
+      if(r.auto !== undefined) V.maxDrivers = r.auto; else V.indeling = r;
     }
     const knop = ov.querySelector("#of-ok"); knop.disabled = true; knop.textContent = "Bezig…";
     try{ if(window.CaDosApp && window.CaDosApp.flushSave) await window.CaDosApp.flushSave(); }catch(e){}
@@ -30412,6 +30449,180 @@ async function dkHerrekenOpen(){
     `<button class="btn btn-ghost dq-undo">Ongedaan maken</button><button class="btn btn-primary dq-ok">Sluiten</button>`);
   ov.querySelector(".dq-ok").addEventListener("click", ()=> ov.remove());
   ov.querySelector(".dq-undo").addEventListener("click", ()=>{ state = JSON.parse(vorige); save(); ov.remove(); selectTab("driverkast"); toast("Herverdelen ongedaan gemaakt"); });
+}
+
+/* =========================================================================
+   DRIVERKASTEN INDELEN (15/12/2026, todo van Peter, 14/12: "Offerte en plan toevoegen is in feite maar een
+   optie. Maar nadat je dat hebt gedaan mogen driverkasten niet maar automatisch verdeeld worden. Dan moet er
+   een scherm komen zoals bij het herverdelen van de kasten. Waarbij je aangeeft hoeveel driverkasten je denkt
+   nodig te hebben, waarbij je de locatie van die kasten aangeeft en welke drivers die er in zullen zitten.")
+   dkIndelenVenster(opts) -> Promise met {kasten:[{naam, sturing, plaatsKamer, plaatsInfo, drivers:[...]}]} of null.
+   - Aantal kasten kiezen (voorstel: drivers / max. per kast), per kast naam, plaats (kamer/subkamer + info), sturing.
+   - Per kamer kiezen naar welke kast de drivers gaan (uitklappen = per driver). "↻ Voorstel": kamers die als plaats
+     van een kast gekozen zijn gaan naar die kast, de rest wordt in volgorde gelijk verdeeld (kamers blijven samen).
+   Gebruikt bij Offerte inlezen (i.p.v. automatisch verdelen) en via "▦ Indelen…" in de Driverkast.
+   ========================================================================= */
+function dkIndelenVenster(opts){
+  return new Promise(resolve=>{
+    const drivers = opts.drivers.slice();
+    const kamerVan = opts.kamerVan || dkKamerVanDriver;
+    const GEEN = "(geen kamer)";
+    const groepen = [];
+    drivers.forEach(d=>{ const k = kamerVan(d) || GEEN; let g = groepen.find(x=> x.kamer===k); if(!g){ g = {kamer:k, drivers:[]}; groepen.push(g); } g.drivers.push(d); });
+    const kamerLijst = [...new Set([...(kamersGeordend ? kamersGeordend() : []), ...(opts.kamers||[]), ...groepen.map(g=> g.kamer).filter(k=> k!==GEEN)])];
+    const hoofdVan = k=>{ try{ return kamerHoofd(k); }catch(e){ return ""; } };
+    const std = dkMaxDrivers() || 30;
+    const stdSturing = opts.sturing || "DALI";
+    const kasten = (opts.bestaande||[]).map(k=> Object.assign({naam:"", sturing:stdSturing, plaatsKamer:"", plaatsInfo:""}, k));
+    const toew = new Map();
+    if(opts.toewijzing) opts.toewijzing.forEach((v, d)=> toew.set(d, v));
+    const nieuweKast = ()=> ({naam:"", sturing: (kasten[0] && kasten[0].sturing) || stdSturing, plaatsKamer:"", plaatsInfo:""});
+    const zetAantal = n=>{
+      n = Math.max(1, Math.min(30, parseInt(n)||1));
+      while(kasten.length < n) kasten.push(nieuweKast());
+      kasten.length = n;
+      drivers.forEach(d=>{ if(!toew.has(d) || toew.get(d) >= n) toew.set(d, n-1); });
+    };
+    const voorstel = ()=>{
+      const n = kasten.length;
+      toew.clear();
+      const tel = new Array(n).fill(0);
+      const plaatsVan = new Map(); kasten.forEach((k, i)=>{ if(k.plaatsKamer && !plaatsVan.has(k.plaatsKamer)) plaatsVan.set(k.plaatsKamer, i); });
+      groepen.forEach(g=>{
+        const i = plaatsVan.has(g.kamer) ? plaatsVan.get(g.kamer) : (plaatsVan.has(hoofdVan(g.kamer)) ? plaatsVan.get(hoofdVan(g.kamer)) : -1);
+        if(i >= 0){ g.drivers.forEach(d=> toew.set(d, i)); tel[i] += g.drivers.length; }
+      });
+      const rest = drivers.filter(d=> !toew.has(d)).length;
+      const vrijeKasten = kasten.map((k, i)=> i).filter(i=> !tel[i]);
+      const lijst = vrijeKasten.length ? vrijeKasten : kasten.map((k, i)=> i);
+      const doel = Math.ceil((rest + lijst.reduce((t, i)=> t + tel[i], 0)) / lijst.length);
+      let p = 0;
+      groepen.forEach(g=>{
+        if(toew.has(g.drivers[0])) return;
+        while(p < lijst.length-1 && tel[lijst[p]] >= doel) p++;
+        if(p < lijst.length-1 && tel[lijst[p]] > 0 && tel[lijst[p]] + g.drivers.length > doel) p++;
+        g.drivers.forEach(d=> toew.set(d, lijst[p])); tel[lijst[p]] += g.drivers.length;
+      });
+    };
+    if(!kasten.length) zetAantal(opts.startAantal || Math.max(1, Math.ceil(drivers.length / std)));
+    if(!opts.toewijzing) voorstel(); else zetAantal(kasten.length);
+    const dc = (()=>{ try{ return computeDriverCodes(); }catch(e){ return {}; } })();
+    const kamerOpties = (gekozen)=> `<option value="">— kamer —</option>` + (gekozen && !kamerLijst.includes(gekozen) ? [gekozen] : []).concat(kamerLijst)
+      .map(k=> `<option value="${escapeHtml(k)}" ${k===gekozen?"selected":""}>${hoofdVan(k) ? "  › " + escapeHtml(k) : escapeHtml(k)}</option>`).join("");
+    const kastOpties = (gekozen, gemengd)=> (gemengd ? `<option value="" selected>gemengd</option>` : "") + kasten.map((k, i)=> `<option value="${i}" ${!gemengd && i===gekozen?"selected":""}>Kast ${i+1}${k.naam ? " — " + escapeHtml(k.naam) : (k.plaatsKamer ? " — " + escapeHtml(k.plaatsKamer) : "")}</option>`).join("");
+    const ov = azModal("dki-modal", opts.titel || "Driverkasten indelen", `<div class="dki"></div>`,
+      `<span class="dki-tot az-via" style="margin-right:auto"></span>
+       ${opts.metAuto ? `<button class="btn btn-ghost dki-auto" title="zoals vroeger: automatisch over zoveel kasten als nodig (max. ${std} per kast)">Automatisch verdelen</button>` : ""}
+       <button class="btn btn-ghost dki-annul">Annuleren</button><button class="btn btn-primary dki-ok">${escapeHtml(opts.okTekst || "Indelen")}</button>`);
+    ov.querySelector(".modal-box").style.maxWidth = "980px";
+    if(!document.getElementById("dki-css")) document.head.appendChild(Object.assign(document.createElement("style"), {id:"dki-css", textContent:`
+      #dki-modal .dki-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px;}
+      #dki-modal .dki-top input{width:70px;}
+      #dki-modal .dki-kasten{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:12px;}
+      #dki-modal .dki-kasten th{text-align:left;font-size:12px;color:var(--ink-soft);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line);}
+      #dki-modal .dki-kasten td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle;}
+      #dki-modal .dki-kasten input, #dki-modal .dki-kasten select, #dki-modal .dki-kamers select{height:32px;min-height:32px;padding:3px 8px;font-size:13px;width:100%;}
+      #dki-modal .dki-n{font-weight:700;white-space:nowrap;}
+      #dki-modal .dki-n.te-veel{color:#b42318;}
+      #dki-modal .dki-kamers details{border:1px solid var(--line);border-radius:10px;margin:5px 0;}
+      #dki-modal .dki-kamers summary{display:grid;grid-template-columns:1fr 90px 230px;gap:10px;align-items:center;padding:6px 10px;cursor:pointer;font-size:13px;}
+      #dki-modal .dki-kamers .dki-dr{display:grid;grid-template-columns:1fr 230px;gap:10px;align-items:center;padding:3px 10px 3px 28px;font-size:13px;}
+      #dki-modal .dki-kamers .dki-dr:last-child{padding-bottom:8px;}`}));
+    const render = ()=>{
+      const tel = kasten.map((k, i)=> drivers.filter(d=> toew.get(d)===i).length);
+      const box = ov.querySelector(".dki");
+      box.innerHTML = `${opts.uitleg ? `<p class="hint" style="margin-top:0;">${opts.uitleg}</p>` : ""}
+        <div class="dki-top"><label style="font-weight:600;">Aantal driverkasten</label>
+          <input type="number" class="dki-aantal" min="1" max="30" value="${kasten.length}">
+          <span class="az-via">${drivers.length} drivers · ${groepen.length} kamer(s) · voorstel bij max. ${std} per kast: ${Math.max(1, Math.ceil(drivers.length / std))}</span>
+          <button type="button" class="btn small dki-voorstel" title="kamers die als plaats gekozen zijn naar die kast, de rest gelijk verdelen (kamers blijven samen)">↻ Voorstel</button></div>
+        <table class="dki-kasten"><thead><tr><th style="width:70px">Kast</th><th>Naam</th><th>Plaats (kamer)</th><th>Info plaats</th><th style="width:90px">Sturing</th><th style="width:80px">Drivers</th></tr></thead>
+        <tbody>${kasten.map((k, i)=> `<tr data-i="${i}"><td><b>Kast ${i+1}</b></td>
+          <td><input class="dki-naam" value="${escapeHtml(k.naam)}" placeholder="bv. DRIVER MASTER"></td>
+          <td><select class="dki-plaats">${kamerOpties(k.plaatsKamer)}</select></td>
+          <td><input class="dki-info" value="${escapeHtml(k.plaatsInfo)}" placeholder="bv. boven toilet"></td>
+          <td><select class="dki-sturing"><option ${k.sturing==="DALI"?"selected":""}>DALI</option><option ${k.sturing==="PUSH"?"selected":""}>PUSH</option></select></td>
+          <td class="dki-n ${tel[i] > std ? "te-veel" : ""}" title="${tel[i] > std ? "meer dan " + std + " (max. per kast)" : ""}">${tel[i]}</td></tr>`).join("")}</tbody></table>
+        <div style="font-weight:600;font-size:13px;margin:4px 0;">Welke drivers in welke kast — per kamer (uitklappen = per driver)</div>
+        <div class="dki-kamers">${groepen.map((g, gi)=>{
+          const set = new Set(g.drivers.map(d=> toew.get(d)));
+          const gemengd = set.size > 1;
+          return `<details data-g="${gi}"><summary><span><b>${escapeHtml(g.kamer===GEEN ? g.kamer : kamerLabel(g.kamer))}</b></span><span class="az-via">${g.drivers.length} driver(s)</span>
+            <select class="dki-g-kast">${kastOpties([...set][0], gemengd)}</select></summary>
+            ${g.drivers.map((d, di)=> `<div class="dki-dr"><span>${escapeHtml(dc[d.id] || "")} ${escapeHtml(d.naam || d.type || "driver")}${(d.armaturen||[]).length ? ` <span class="az-via">(${escapeHtml(d.armaturen.map(a=> (a.aantal>1 ? a.aantal + "× " : "") + (a.naam||"")).join(", ").slice(0, 70))})</span>` : ""}</span>
+              <select class="dki-d-kast" data-d="${di}">${kastOpties(toew.get(d), false)}</select></div>`).join("")}</details>`; }).join("")}</div>`;
+      ov.querySelector(".dki-tot").textContent = kasten.map((k, i)=> "kast " + (i+1) + ": " + tel[i]).join(" · ");
+      const openG = new Set([...ov.querySelectorAll(".dki-kamers details[open]")].map(x=> x.dataset.g));
+      box.querySelector(".dki-aantal").addEventListener("change", e=>{ zetAantal(e.target.value); voorstel(); render(); });
+      box.querySelector(".dki-voorstel").addEventListener("click", ()=>{ voorstel(); render(); });
+      box.querySelectorAll(".dki-kasten tr[data-i]").forEach(tr=>{
+        const k = kasten[+tr.dataset.i];
+        tr.querySelector(".dki-naam").addEventListener("input", e=>{ k.naam = e.target.value;
+          // enkel de kastnamen in de keuzelijsten bijwerken (niet alles opnieuw tekenen: dan verspringt de focus)
+          const i = +tr.dataset.i; ov.querySelectorAll(`.dki-kamers option[value="${i}"]`).forEach(o=>{ o.textContent = "Kast " + (i+1) + (k.naam ? " — " + k.naam : (k.plaatsKamer ? " — " + k.plaatsKamer : "")); }); });
+        tr.querySelector(".dki-info").addEventListener("input", e=>{ k.plaatsInfo = e.target.value; });
+        tr.querySelector(".dki-sturing").addEventListener("change", e=>{ k.sturing = e.target.value; });
+        tr.querySelector(".dki-plaats").addEventListener("change", e=>{ k.plaatsKamer = e.target.value; render(); });
+      });
+      box.querySelectorAll(".dki-kamers details").forEach(det=>{
+        const g = groepen[+det.dataset.g];
+        const sel = det.querySelector(".dki-g-kast");
+        sel.addEventListener("click", e=> e.stopPropagation());
+        sel.addEventListener("change", ()=>{ if(sel.value===""){ return; } g.drivers.forEach(d=> toew.set(d, +sel.value)); render(); });
+        det.querySelectorAll(".dki-d-kast").forEach(s=> s.addEventListener("change", ()=>{ toew.set(g.drivers[+s.dataset.d], +s.value); const open = det.dataset.g; render(); const nd = ov.querySelector(`.dki-kamers details[data-g="${open}"]`); if(nd) nd.open = true; }));
+      });
+    };
+    render();
+    ov.querySelector(".dki-annul").addEventListener("click", ()=>{ ov.remove(); resolve(null); });
+    const auto = ov.querySelector(".dki-auto");
+    if(auto) auto.addEventListener("click", ()=>{ ov.remove(); resolve({auto: std}); });
+    ov.querySelector(".dki-ok").addEventListener("click", ()=>{
+      ov.remove();
+      resolve({kasten: kasten.map((k, i)=> Object.assign({}, k, {naam: (k.naam||"").trim(), plaatsInfo: (k.plaatsInfo||"").trim(), drivers: drivers.filter(d=> toew.get(d)===i)}))});
+    });
+  });
+}
+// eigenschappen uit het venster op een driverkast zetten
+function dkIndelingOpKast(kast, ki){
+  kast.sturing = ki.sturing || kast.sturing;
+  if(ki.naam) kast.kamer = ki.naam;
+  if(ki.plaatsKamer || ki.plaatsInfo){
+    kast.plan = kast.plan || {};
+    if(ki.plaatsKamer) kast.plan.plaatsKamer = ki.plaatsKamer; else delete kast.plan.plaatsKamer;
+    if(ki.plaatsInfo) kast.plan.plaatsInfo = ki.plaatsInfo; else delete kast.plan.plaatsInfo;
+  }
+}
+// "▦ Indelen…" in de Driverkast: alle bestaande drivers opnieuw indelen (ontwerpkasten in volgorde hergebruikt)
+async function dkIndelenOpen(){
+  const kasten = state.driverkast.kasten;
+  const drivers = kasten.flatMap(k=> k.items.filter(d=> !d.leeg));
+  if(!drivers.length){ toast("Nog geen drivers."); return; }
+  const toewijzing = new Map(); kasten.forEach((k, i)=> k.items.forEach(d=>{ if(!d.leeg) toewijzing.set(d, i); }));
+  const r = await dkIndelenVenster({titel: "Driverkasten indelen",
+    uitleg: "Kies hoeveel driverkasten er komen, waar ze hangen en welke drivers erin zitten. De huidige indeling staat al ingevuld; ↻ Voorstel maakt een nieuwe verdeling.",
+    drivers, toewijzing,
+    bestaande: kasten.map(k=> ({naam: k.kamer || "", sturing: k.sturing, plaatsKamer: (k.plan && k.plan.plaatsKamer) || "", plaatsInfo: (k.plan && k.plan.plaatsInfo) || ""}))});
+  if(!r || !r.kasten) return;
+  const vorige = JSON.stringify(state);
+  const lijst = r.kasten.map((ki, i)=>{
+    const k = kasten[i] || (()=>{ const n = newDriverKast(); kasten.push(n); return n; })();
+    dkIndelingOpKast(k, ki);
+    return k;
+  });
+  // drivers verhuizen; gereserveerde (lege) nummers blijven in hun kast
+  kasten.forEach(k=>{ k.items = k.items.filter(d=> d.leeg); });
+  r.kasten.forEach((ki, i)=> ki.drivers.forEach(d=>{
+    const k = lijst[i]; const van = toewijzing.get(d);
+    if(van !== i){ d.manueelNummer = ""; Object.values(state.driverkast.kasten).forEach(x=>{ if(x.planVan) delete x.planVan[d.id]; }); }
+    k.items.push(d); try{ d.naam = computeDriverMatch(d, k.sturing).naam; }catch(e){}
+  }));
+  // kasten voorbij het gekozen aantal die nu helemaal leeg zijn, vallen weg
+  state.driverkast.kasten = kasten.filter((k, i)=> i < r.kasten.length || k.items.length);
+  save(); selectTab("driverkast");
+  const ov = azModal("dkvraag-modal", "Driverkasten ingedeeld", `<p>${r.kasten.length} kast(en): ${r.kasten.map((k, i)=> "kast " + (i+1) + " " + k.drivers.length).join(" · ")} drivers.</p>`,
+    `<button class="btn btn-ghost dq-undo">Ongedaan maken</button><button class="btn btn-primary dq-ok">Sluiten</button>`);
+  ov.querySelector(".dq-ok").addEventListener("click", ()=> ov.remove());
+  ov.querySelector(".dq-undo").addEventListener("click", ()=>{ state = JSON.parse(vorige); save(); ov.remove(); selectTab("driverkast"); toast("Indelen ongedaan gemaakt"); });
 }
 
 window.CaDosApp = {

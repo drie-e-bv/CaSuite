@@ -15,7 +15,7 @@ const [fc]=await Promise.all([p.waitForEvent('filechooser'), p.selectOption('#gl
 await fc.setFiles('a508e6fe-Offerte_2600124_v7_0006.pdf');
 await p.waitForSelector('#of-modal summary input',{timeout:30000});
 await p.click('#of-modal #of-ok');await p.waitForTimeout(800);
-if(await p.$('.dq-ok')) await p.click('.dq-ok');
+if(await p.$('#dki-modal .dki-auto')) await p.click('#dki-modal .dki-auto'); else if(await p.$('.dq-ok')) await p.click('.dq-ok');
 await p.waitForSelector('#of-modal #of-verder',{timeout:20000});
 await p.click('#of-modal #of-verder'); await p.click('#of-modal #of-plan-over');
 await p.waitForSelector('#zkw-modal .zkw-stap');

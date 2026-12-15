@@ -22,7 +22,7 @@ await fc.setFiles('a508e6fe-Offerte_2600124_v7_0006.pdf');
 await p.waitForSelector('#of-modal summary input',{timeout:30000});
 console.log('P5 uit offerte: nieuw project', await p.evaluate(()=>__DB.projecten.length)-nProj0, '| naam', await p.evaluate(()=>{const r=__DB.projecten[__DB.projecten.length-1];return r.naam+' concept='+r.is_concept}), '| dossier', await p.evaluate(()=>__DB.project_elektro_dossiers.length));
 await p.click('#of-modal #of-ok');await p.waitForTimeout(800);
-if(await p.$('.dq-ok')) await p.click('.dq-ok');
+if(await p.$('#dki-modal .dki-auto')) await p.click('#dki-modal .dki-auto'); else if(await p.$('.dq-ok')) await p.click('.dq-ok');
 await p.waitForSelector('#of-modal #of-verder',{timeout:20000});
 await p.click('#of-modal #of-verder');await p.click('#of-modal #of-plan-over');await p.waitForSelector('#zkw-modal .zkw-stap');
 await p.click('#zkw-verder'); await p.waitForTimeout(500);

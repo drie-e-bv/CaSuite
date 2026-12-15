@@ -19,7 +19,7 @@ await p.waitForSelector('#of-modal summary input',{timeout:20000});
 await p.click('#of-modal #of-ok');
 // drivers-venster
 await p.waitForTimeout(800);
-if(await p.$('.dq-ok')) await p.click('.dq-ok');
+if(await p.$('#dki-modal .dki-auto')) await p.click('#dki-modal .dki-auto'); else if(await p.$('.dq-ok')) await p.click('.dq-ok');
 await p.waitForSelector('#of-modal #of-zk',{timeout:20000});
 await p.click('#of-modal #of-zk');
 await p.waitForSelector('#zkw-modal .zkw-stap');

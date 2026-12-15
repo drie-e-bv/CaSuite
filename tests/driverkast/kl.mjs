@@ -20,7 +20,7 @@ let d=await D();console.log('handmatig: kast1',d.driverkast.kasten[0].items.leng
 // import
 let [fc]=await Promise.all([p.waitForEvent('filechooser'),p.evaluate(()=>document.getElementById('btnOfferte').click())]);
 await fc.setFiles(PDF);await p.waitForSelector('#of-modal summary input',{timeout:15000});
-await p.click('#of-modal #of-ok');await p.fill('#dkvraag-modal .dq-max','30');await p.click('#dkvraag-modal .dq-ok');await p.waitForSelector('#of-modal #of-undo');
+await p.click('#of-modal #of-ok');await p.click('#dki-modal .dki-auto');await p.waitForSelector('#of-modal #of-undo');
 console.log('resultaat:',await p.evaluate(()=>[...document.querySelectorAll('#of-modal li')].map(l=>l.textContent).filter(t=>/driver/.test(t)).join(' / ')));
 await p.click('#of-modal #of-ok');await p.waitForTimeout(800);
 d=await D();console.log('kasten:',d.driverkast.kasten.map(k=>k.items.length).join(','));

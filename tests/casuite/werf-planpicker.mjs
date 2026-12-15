@@ -18,7 +18,7 @@ const [fc]=await Promise.all([p.waitForEvent('filechooser'), p.selectOption('#gl
 await fc.setFiles('a508e6fe-Offerte_2600124_v7_0006.pdf');
 await p.waitForSelector('#of-modal summary input',{timeout:30000});
 await p.click('#of-modal #of-ok');await p.waitForTimeout(800);
-if(await p.$('.dq-ok')) await p.click('.dq-ok');
+if(await p.$('#dki-modal .dki-auto')) await p.click('#dki-modal .dki-auto'); else if(await p.$('.dq-ok')) await p.click('.dq-ok');
 await p.waitForSelector('#of-modal #of-undo',{timeout:20000});
 await p.evaluate(()=>document.getElementById('of-modal').remove()); await p.waitForTimeout(500);
 await p.click('.dv-stap[data-stap="plannen"] .dv-ga'); await p.waitForSelector('.plan-add-kaart');

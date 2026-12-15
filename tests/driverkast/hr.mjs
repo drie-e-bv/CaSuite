@@ -14,12 +14,10 @@ await p.click('#main-nav-btn-cados');await p.waitForTimeout(400);
 await p.locator('#cados-proj-list >> text=Leeg project').first().click();await p.waitForTimeout(700);
 let [fc]=await Promise.all([p.waitForEvent('filechooser'),p.click('#cados-aanmaken-offerte-btn')]);
 await fc.setFiles(PDF);await p.waitForSelector('#of-modal summary input',{timeout:15000});
-await p.click('#of-modal #of-ok');await p.waitForSelector('#dkvraag-modal .dq-max');
-console.log('vraag:',await p.evaluate(()=>document.querySelector('#dkvraag-modal .dq-res').textContent));
-await p.fill('#dkvraag-modal .dq-max','30');await p.waitForTimeout(100);
-console.log('bij 30:',await p.evaluate(()=>document.querySelector('#dkvraag-modal .dq-res').textContent));
+await p.click('#of-modal #of-ok');await p.waitForSelector('#dki-modal .dki-auto');
+console.log('indelen:',await p.evaluate(()=>document.querySelector('#dki-modal .dki-tot').textContent));
 await p.screenshot({path:'hr1.png'});
-await p.click('#dkvraag-modal .dq-ok');await p.waitForSelector('#of-modal #of-undo');await p.click('#of-modal #of-ok');await p.waitForTimeout(800);
+await p.click('#dki-modal .dki-auto');await p.waitForSelector('#of-modal #of-undo');await p.click('#of-modal #of-ok');await p.waitForTimeout(800);
 let d=await D();console.log('na import kasten:',d.driverkast.kasten.map(k=>k.items.length).join(','),'| standaard bewaard:',await p.evaluate(()=>JSON.stringify((__DB.elektro_cados_instellingen.find(r=>r.sleutel==='driverkast_max_drivers')||{}).waarde)));
 // zelf aanpassen: 10 drivers bij in kast 1, dan herrekenen met 40
 await p.evaluate(()=>document.querySelector('#tabbar button[data-id="driverkast"]').click());await p.waitForTimeout(400);
