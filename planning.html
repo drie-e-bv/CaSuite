@@ -9403,6 +9403,11 @@ function crKader(c){
     blad.className = "cr-blad";
     // A4 staand = gewone pagina (geen naam): een benoemde pagina forceert anders een extra (lege) pagina vooraan
     if(P.dataset.crPagina && P.dataset.crPagina !== "cr_A4_p") blad.style.page = P.dataset.crPagina;
+    // 15/12/2026 (Peter: afdruk uit Uitvoering op A3 "staat er maar voor een deel op"): Chrome legt de inhoud van een
+    // benoemde pagina (A3/A2, liggend) toch op de breedte van de standaardpagina (A4 staand) uit -- de kop, de tekening
+    // en de tabel werden rechts afgeknipt. Daarom de breedte van het blad expliciet op zijn eigen papier zetten.
+    { const m = /^cr_(A\d)_(l|p)$/.exec(blad.style.page || "");
+      if(m && CR_PAPIER[m[1]]){ const [L, K] = CR_PAPIER[m[1]]; blad.style.width = ((m[2] === "l" ? L : K) - 2*CR_M.zij) + "mm"; } }
     blad.innerHTML = `<table class="cr-kader"><thead><tr><td>${crKopHtml(soort)}</td></tr></thead><tbody><tr><td class="cr-inhoud"></td></tr></tbody></table>`;
     P.replaceWith(blad);
     blad.querySelector(".cr-inhoud").appendChild(P);
@@ -9427,6 +9432,9 @@ ${namen.map(n=>{ const m = /^cr_(A\d)_(l|p)$/.exec(n); return m ? `@page ${n}{si
 @page :first{@bottom-left{content:none;} @bottom-right{content:none;}}
 @media print{
   html, body{background:#fff !important;margin:0 !important;padding:0 !important;}
+  /* 15/12/2026: html/body hebben overflow-x:clip; bij een benoemde pagina groter dan A4 staand (A3/A2, liggend) knipte
+     dat alles af wat breder is dan de standaardpagina -- de afdruk uit Uitvoering stond er "maar voor een deel op". */
+  html, body, body.print-patchkast *:has(#printExport){overflow:visible !important;}
   /* enkel #printExport afdrukken: alle zussen langs de weg ernaartoe verbergen, geen marges/hoogtes erboven */
   body.print-patchkast *:has(#printExport) > *:not(#printExport):not(:has(#printExport)){display:none !important;}
   body.print-patchkast *:has(#printExport){margin:0 !important;padding:0 !important;border:0 !important;min-height:0 !important;height:auto !important;box-shadow:none !important;background:#fff !important;}
@@ -24382,6 +24390,17 @@ function dkPlanKast(dk){
   const autoKokers = kolPos.filter(ci=> !dkKokerSpatieEigen(p, "V" + ci)).length;
   const vrijeBreedte = (p.formaatVast || p.kast) && p.breedte > breedteNodig ? p.breedte - Math.max(breedteNodig, railLengte) : 0;
   if(vrijeBreedte > 2 && autoKokers){ legUit(Math.floor(vrijeBreedte / (2*autoKokers))); breedteNodig = x + DK_RAND_MM; }
+  // 15/12/2026 (Peter: "Wanneer ik de breedte van de kokers aanpas, dan moet het center van de tekening zelfde blijven.
+  // Nu schuift alles naar rechts op."): resterende vrije ruimte op de plaat gelijk links en rechts, zodat kolommen
+  // en verticale kokers rond het midden van de plaat blijven staan en bij een bredere koker naar beide kanten groeien.
+  {
+    const plaatB0 = Math.max(p.breedte, railLengte);
+    const verschuif = Math.max(0, Math.floor((plaatB0 - breedteNodig) / 2));
+    if(verschuif > 0){
+      kolX.forEach(c=>{ if(c){ c.x0 += verschuif; c.x1 += verschuif; } });
+      Object.values(vKoker).forEach(v=>{ v.x0 += verschuif; v.x1 += verschuif; });
+    }
+  }
   const ondY0 = hk1 + spH.r;
   let hoogteNodig = ondY0 + DK_RAND_MM;
   const kolEind = [];   // per kolom: waar de laatste driver eindigt (mm vanaf de railkant)
@@ -24485,7 +24504,8 @@ function dkPlanKast(dk){
   dkEigen(p, {
     rijen: [{id: "dk-alle", items: mods.map(md=> md.m)}],
     maat: Math.ceil(p.breedte/18), naam: "Driverkast " + (idx+1), _dk: dk, _codes: codes, _breedtePx: p.breedte*PX,
-    _layout: {mods, kokers, breedteNodig, hoogteNodig, railLengte, boven, onderKoker: onderBlok ? onderBlok.koker : "", kabelOnderPx, plaatOnderPx: Y0 + totH*PX, topPx: Y0},
+    // 15/12/2026: past de inhoud niet op de plaat, dan steekt ze links en rechts evenveel uit (de plaat staat in het midden)
+    _layout: {mods, kokers, breedteNodig, hoogteNodig, railLengte, boven, plaatXmm: Math.max(0, (Math.max(breedteNodig, railLengte) - p.breedte) / 2), onderKoker: onderBlok ? onderBlok.koker : "", kabelOnderPx, plaatOnderPx: Y0 + totH*PX, topPx: Y0},
     _geometrie: dkGeometrie, _dkAchtergrond: (geo)=> dkAchtergrondSvg(p, geo), _dxfExtra: (d, geo)=> dkDxfExtra(p, d, geo)
   });
   return p;
@@ -24503,7 +24523,7 @@ function dkGeometrie(p){
   const width = UV.PADX*2 + Math.max(p.breedte, L.breedteNodig, L.railLengte)*PX;
   const height = (L.topPx || DK_TOP_PX) + Math.max(p.hoogte, L.hoogteNodig)*PX + 20 + (L.kabelOnderPx || 0);
   return {mods: L.mods, klemPos, width, height, codes: p._codes, gootTop: [], hoogte: [], kamBand: [], rijY: [], rijH: [],
-    plan: {perDraad: {}, banen: [], zijN: {L: 0, R: 0}}, padL: UV.PADX, padR: UV.PADX, kastR: UV.PADX + p.breedte*PX,
+    plan: {perDraad: {}, banen: [], zijN: {L: 0, R: 0}}, padL: UV.PADX, padR: UV.PADX, kastR: UV.PADX + ((L.plaatXmm || 0) + p.breedte)*PX,
     _eigen: true, _absoluut: true, _router: dkRoutes, kokers: L.kokers, onderKoker: L.onderKoker, boven: L.boven, plaatOnderPx: L.plaatOnderPx};
 }
 // In welke koker komt een klem uit?
@@ -24596,16 +24616,16 @@ function dkRoutes(kast, geo){
 }
 function dkAchtergrondSvg(p, geo){
   const L = p._layout, PX = DK_PXMM;
-  const x = UV.PADX, w = p.breedte*PX, h = p.hoogte*PX, y = L.topPx || DK_TOP_PX;
+  const x0 = UV.PADX, x = UV.PADX + (L.plaatXmm || 0)*PX, w = p.breedte*PX, h = p.hoogte*PX, y = L.topPx || DK_TOP_PX;
   const nodigB = Math.max(L.breedteNodig, L.railLengte);
   const teH = L.hoogteNodig > p.hoogte + 0.5, teB = nodigB > p.breedte + 0.5;
   // Peter (29/10): altijd tekenen op de montageplaat, niet op de buitenmaten van de kast. Wat er niet op
   // past, steekt in het rood gearceerd buiten de plaat uit.
   let s = "";
-  if(teH || teB) s += `<rect x="${x}" y="${y}" width="${Math.max(w, nodigB*PX)}" height="${Math.max(h, L.hoogteNodig*PX)}" class="dk-buiten"/>`;
+  if(teH || teB) s += `<rect x="${x0}" y="${y}" width="${Math.max(w, nodigB*PX)}" height="${Math.max(h, L.hoogteNodig*PX)}" class="dk-buiten"/>`;
   s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="dk-plaat${teH || teB ? " te-klein" : ""}"/>`;
   const ry = y + (L.boven ? DK_RAND_MM + DK_RAIL_H_MM/2 - 17.5 : p.hoogte - DK_RAND_MM - DK_RAIL_H_MM/2 - 17.5)*PX;
-  s += `<rect x="${x + 4}" y="${ry}" width="${(Math.max(p.breedte, L.railLengte) - 8)*PX}" height="${35*PX}" class="uv-rail"/>`;
+  s += `<rect x="${x0 + 4}" y="${ry}" width="${(Math.max(p.breedte, L.railLengte, L.breedteNodig) - 8)*PX}" height="${35*PX}" class="uv-rail"/>`;
   L.kokers.forEach(k=>{
     s += `<rect x="${k.x0}" y="${k.y0}" width="${k.x1-k.x0}" height="${k.y1-k.y0}" class="dk-koker${uvSelExtra==="koker:" + k.id ? " sel" : ""}" data-koker="${k.id}" data-tip="${escapeHtml((k.soort==="h" ? "Horizontale koker" : "Verticale koker") + " " + k.mm + " mm — klik om de breedte aan te passen")}"/>`;
     if(k.soort==="h") s += `<text x="${k.x1 - 6}" y="${k.y1 - 3}" class="dk-koker-lab" text-anchor="end">koker ${k.mm}</text>`;
@@ -24722,7 +24742,7 @@ function dkModuleSvg(md){
 function dkDxfExtra(p, d, geo){
   const L = p._layout, PX = DK_PXMM;
   const T = L.topPx || DK_TOP_PX;
-  d.rect(UV.PADX, T, p.breedte*PX, p.hoogte*PX, "KAST");
+  d.rect(UV.PADX + ((p._layout && p._layout.plaatXmm) || 0)*DK_PXMM, T, p.breedte*PX, p.hoogte*PX, "KAST");
   const ry = T + (L.boven ? DK_RAND_MM + DK_RAIL_H_MM/2 - 17.5 : p.hoogte - DK_RAND_MM - DK_RAIL_H_MM/2 - 17.5)*PX;
   d.rect(UV.PADX + 4, ry, (Math.max(p.breedte, L.railLengte) - 8)*PX, 35*PX, "RAILS");
   L.kokers.forEach(k=>{ d.rect(k.x0, k.y0, k.x1-k.x0, k.y1-k.y0, "GOTEN"); });
