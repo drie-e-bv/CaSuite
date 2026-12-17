@@ -9808,6 +9808,7 @@ function renderExportTab(){
       <div class="pc-blok-kop"><span class="pc-nr">3</span><div><strong>Losse documenten</strong></div></div>
       <div class="pc-knoppen">
         <button class="btn small ghost" id="pcLijstKringen" title="Afdrukbare lijst kringen (legende voor de kastdeur)">📄 Lijst kringen (kastdeur)</button>
+        <button class="btn small ghost" id="pcEtiketten" title="Etiketten om op de drivers te kleven: kabelnummer, kamer, stroom en armaturen (Avery 60x25-R, 27 per A4)">🏷 Etiketten drivers (Avery 60x25-R)</button>
       </div>
       <p class="hint" style="margin:8px 0 0;">Een kastplan op een gekozen papierformaat (A4/A3/A2) met componentenlijst druk je af in <b>Zekeringkast › Uitvoering</b> of <b>Driverkast › Uitvoering</b>.</p>
     </div></div>
@@ -9898,6 +9899,7 @@ function renderExportTab(){
   });
   wrap.querySelector("#exportSelectie").addEventListener("click", ()=> exportMetSelectie(huidigeSelectie()));
   wrap.querySelector("#pcLijstKringen").addEventListener("click", ()=> zkPrintLijst());
+  wrap.querySelector("#pcEtiketten").addEventListener("click", ()=> etkVenster());
   wrap.querySelector("#exportVolledig").addEventListener("click", exportVolledigDossier);
   wrap.querySelector("#pcVersie").addEventListener("change", e=>{ const v = e.target.value.trim(); if(v) state.instellingen.dossierVersie = v; else delete state.instellingen.dossierVersie; save(); });
   wrap.querySelector("#exportExcel").addEventListener("click", exportAllesAlsExcel);
@@ -28533,6 +28535,156 @@ function zkPrintLijst(){
     @media print{ body{margin:12mm;} }
   </style></head><body>${html}<script>window.onload=()=>{window.print();}<\/script></body></html>`);
   w.document.close();
+}
+
+/* ---------- etiketten voor de drivers (17/12/2026) ----------
+   Peter: "Ik wil in het dossier van de driverkast etiketten om op de drivers te kleven ontwerpen. We hebben etiketten
+   van AVERY met softwarecode 60x25-R. We willen er graag Kabelnummer, Kamer, ingestelde mA waarde en de armaturen
+   die eraan hangen." + "mischien met vinkjes van alle data die beschikbaar is wanneer we de etiketten wensen te maken":
+   ETK_VELDEN, standaard de 4 gevraagde; keuze per pc bewaard. Vel A4 met 27 etiketten van 60 x 25 mm (3 kolommen x 9 rijen). Kabelnummer = drivercode (D12),
+   kamer = ruimte van de armaturen, stroom = uit de Armaturen-catalogus (driverBenodigdeStroom, bv. "350mA"; een
+   eigen waarde per driver kan in het venster ingevuld worden: driver.etiketStroom). Marges en verschuiving per pc
+   bewaard (localStorage), zodat een proefafdruk op gewoon papier bijgesteld kan worden. Afdruk in een apart venster
+   (zoals de lijst kringen), zonder titelblad of kop/voet. */
+const ETK_VEL = {code:"60x25-R", w:60, h:25, kol:3, rij:9, links:7.5, boven:18, tusX:7.5, tusY:4.5};
+const ETK_SLEUTEL = "cados_etiket_60x25r";
+// velden op het etiket; nr en stroom staan groot bovenaan, kamer vet, de rest klein (armaturen altijd als laatste)
+const ETK_VELDEN = [["nr","Kabelnummer",1],["stroom","Stroom (mA)",1],["kamer","Kamer",1],["arm","Armaturen",1],["driver","Type driver",0],
+  ["watt","Vermogen (W)",0],["sturing","Sturing",0],["aut","Automaat",0],["kring","Kring",0],["kast","Driverkast",0],["project","Project",0]];
+function etkInst(){ let o = {}; try{ o = JSON.parse(localStorage.getItem(ETK_SLEUTEL)||"{}") || {}; }catch(_e){} const r = Object.assign({}, ETK_VEL, {dx:0, dy:0, randen:false, start:1}, o);
+  r.velden = Object.assign(Object.fromEntries(ETK_VELDEN.map(v=> [v[0], !!v[2]])), o.velden || {}); return r; }
+function etkBewaar(o){ try{ const {links, boven, tusX, tusY, dx, dy, randen, velden} = o; localStorage.setItem(ETK_SLEUTEL, JSON.stringify({links, boven, tusX, tusY, dx, dy, randen, velden})); }catch(_e){} }
+function etkStroom(d){ if(d.etiketStroom) return String(d.etiketStroom); let s = []; try{ s = driverBenodigdeStroom(d); }catch(_e){} return s.join(" / "); }
+function etkKamers(d){ const k = [...new Set((d.armaturen||[]).map(a=> String(a.ruimte||"").trim()).filter(Boolean))]; return k.map(x=> { try{ return kamerLabel(x); }catch(_e){ return x; } }).join(", "); }
+function etkArmaturen(d){ return (d.armaturen||[]).filter(a=> a.naam || parseFloat(a.aantal)).map(a=> ((parseFloat(a.aantal)||0) > 1 ? (parseFloat(a.aantal) + "× ") : "") + (a.naam || "armatuur")); }
+// alle drivers per fysieke kast, op nummer (D1, D2, ...); 5G1,5-kabels (configuratie A) hebben geen driver en geen etiket
+function etkLijst(){
+  const codes = computeDriverCodes(), uit = [], I = state.instellingen || {};
+  let aut = [], kc = {}; try{ aut = alleZekeringAutomaten(); }catch(_e){} try{ kc = computeKringCodes(); }catch(_e){}
+  const autCode = (id)=>{ const a = aut.find(x=> x.id===id); return a ? a.code : ""; };
+  const project = [I.klant, I.project].filter(Boolean).join(" - ") || I.adres || "";
+  dkFysiekeKasten().forEach(v=>{ const vz = autCode(dkVoedingZekVan(v)), stur = (v._bron && v._bron.sturing) || v.sturing || "";
+    dkOpNummer(dkInKast(v)).forEach(d=>{ let w = 0; try{ w = computeDriverMatch(d, stur).wattage || 0; }catch(_e){}
+      uit.push({d, kastId: v.id, kast: dkFysiekNaam(v), code: codes[d.id] || "", kamer: etkKamers(d), stroom: etkStroom(d), arm: etkArmaturen(d),
+        driver: d.naam && d.naam !== "Geen overeenkomst" ? d.naam : "", watt: w ? (Math.round(w*10)/10 + " W") : "", sturing: stur,
+        aut: autCode(d.zekeringModuleId) || vz, kring: kc[d.kringId] || "", project}); }); });
+  return uit;
+}
+function etkHtml(e, v){
+  v = v || Object.fromEntries(ETK_VELDEN.map(x=> [x[0], !!x[2]]));
+  const klein = [];
+  if(v.driver && e.driver) klein.push(e.driver);
+  const wst = [v.watt ? e.watt : "", v.sturing ? e.sturing : ""].filter(Boolean).join(" · "); if(wst) klein.push(wst);
+  const ak = [v.aut && e.aut ? "Aut. " + e.aut : "", v.kring && e.kring ? "Kring " + e.kring : "", v.kast ? e.kast : ""].filter(Boolean).join(" · "); if(ak) klein.push(ak);
+  if(v.project && e.project) klein.push(e.project);
+  const kop = v.nr || v.stroom;
+  return (kop ? `<div class="etk-nr">${v.nr ? escapeHtml(e.code) : ""}</div><div class="etk-ma">${v.stroom ? escapeHtml(e.stroom) : ""}</div>` : "")
+    + (v.kamer ? `<div class="etk-kamer">${escapeHtml(e.kamer || "—")}</div>` : "")
+    + klein.map(t=> `<div class="etk-k">${escapeHtml(t)}</div>`).join("")
+    + (v.arm && e.arm.length ? `<div class="etk-arm">${escapeHtml(e.arm.join(" · "))}</div>` : "");
+}
+// gedeelde stijl van één etiket (in mm, zodat scherm-voorbeeld en afdruk gelijk zijn)
+const ETK_CSS = `.etk{position:absolute;box-sizing:border-box;width:60mm;height:25mm;padding:2mm 2.6mm 1.6mm;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#000;
+  display:grid;grid-template-columns:1fr auto;grid-auto-rows:auto;align-content:start;column-gap:2mm;}
+  .etk.rand{outline:0.2mm dashed #999;outline-offset:-0.1mm;border-radius:1.5mm;}
+  .etk-nr{font-size:16pt;font-weight:700;line-height:1;letter-spacing:-.2pt;white-space:nowrap;}
+  .etk-ma{font-size:13pt;font-weight:700;line-height:1;text-align:right;white-space:nowrap;align-self:end;}
+  .etk-kamer{grid-column:1/3;font-size:10pt;font-weight:700;line-height:1.15;margin-top:1.2mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .etk-k{grid-column:1/3;font-size:7.5pt;line-height:1.2;margin-top:.4mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .etk-arm{grid-column:1/3;font-size:8pt;line-height:1.2;margin-top:.8mm;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;}`;
+function etkAfdrukken(lijst, o){
+  if(!lijst.length){ toast("Geen drivers gekozen."); return; }
+  const per = o.kol * o.rij, start = Math.min(per, Math.max(1, parseInt(o.start)||1)) - 1;
+  const plaatsen = new Array(start).fill(null).concat(lijst), vellen = [];
+  for(let i = 0; i < plaatsen.length; i += per) vellen.push(plaatsen.slice(i, i + per));
+  const pos = (i)=>{ const c = i % o.kol, r = Math.floor(i / o.kol);
+    return `left:${(+o.links + (+o.dx||0) + c*(o.w + (+o.tusX))).toFixed(2)}mm;top:${(+o.boven + (+o.dy||0) + r*(o.h + (+o.tusY))).toFixed(2)}mm`; };
+  const html = vellen.map(v=> `<div class="vel">${v.map((e, i)=> e ? `<div class="etk${o.randen?" rand":""}" style="${pos(i)}">${etkHtml(e, o.velden)}</div>` : "").join("")}</div>`).join("");
+  const w = window.open("", "_blank");
+  if(!w){ toast("Pop-up geblokkeerd — sta pop-ups toe om de etiketten af te drukken."); return; }
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Etiketten drivers (Avery ${o.code})</title><style>
+    @page{size:A4 portrait;margin:0;} html,body{margin:0;padding:0;background:#fff;}
+    .vel{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page;}
+    .vel:last-child{page-break-after:auto;break-after:auto;}
+    @media screen{body{background:#888;}.vel{background:#fff;margin:10px auto;box-shadow:0 2px 10px rgba(0,0,0,.4);}}
+    ${ETK_CSS}
+  </style></head><body>${html}<script>window.onload=()=>{setTimeout(()=>window.print(),150);}<\/script></body></html>`);
+  w.document.close();
+}
+function etkVenster(){
+  const alle = etkLijst();
+  if(!alle.length){ toast("Er staan nog geen drivers in de driverkast."); return; }
+  const o = etkInst(), kasten = [...new Map(alle.map(e=> [e.kastId, e.kast])).entries()];
+  const uit = new Set();   // driver-id's die niet meedoen
+  const ov = azModal("etk-modal", "Etiketten drivers — Avery " + ETK_VEL.code, `<div class="etk-w"></div>`,
+    `<span class="etk-tel az-via" style="margin-right:auto"></span><button class="btn btn-ghost etk-annul">Sluiten</button><button class="btn btn-primary etk-ok">🖨 Afdrukken</button>`);
+  ov.querySelector(".modal-box").style.maxWidth = "960px";
+  if(!document.getElementById("etk-css")) document.head.appendChild(Object.assign(document.createElement("style"), {id:"etk-css", textContent:`
+    #etk-modal .etk-top{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;margin:0 0 10px;font-size:13px;}
+    #etk-modal .etk-top label{display:inline-flex;gap:6px;align-items:center;}
+    #etk-modal .etk-velden{padding:8px 10px;background:var(--sunken);border-radius:var(--r);}
+    #etk-modal input[type=number]{width:64px;min-height:32px;padding:4px 6px;font-size:13px;}
+    #etk-modal .etk-tabel{width:100%;border-collapse:collapse;font-size:13px;}
+    #etk-modal .etk-tabel th{text-align:left;font-size:12px;color:var(--ink-faint);font-weight:500;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap;}
+    #etk-modal .etk-tabel td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle;}
+    #etk-modal .etk-tabel td.etk-c{font-weight:600;white-space:nowrap;}
+    #etk-modal .etk-tabel input.etk-s{width:86px;min-height:30px;padding:3px 6px;font-size:13px;}
+    #etk-modal .etk-kastkop td{background:var(--sunken);font-weight:600;}
+    #etk-modal .etk-lijst{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:var(--r);}
+    #etk-modal .etk-voorbeeld{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin:12px 0 0;}
+    #etk-modal .etk-vb{position:relative;width:60mm;height:25mm;background:#fff;border:1px solid var(--line-strong);border-radius:6px;flex:none;}
+    #etk-modal .etk-vb .etk{left:0;top:0;}
+    #etk-modal details summary{cursor:pointer;font-size:13px;color:var(--ink-soft);margin:10px 0 6px;}
+    #etk-modal .etk-marges{display:flex;gap:8px 16px;flex-wrap:wrap;font-size:13px;}
+    #etk-modal .etk-marges label{display:inline-flex;gap:6px;align-items:center;}
+    ${ETK_CSS}`}));
+  const box = ov.querySelector(".etk-w");
+  const gekozen = ()=> alle.filter(e=> !uit.has(e.d.id)).map(e=> Object.assign({}, e, {stroom: etkStroom(e.d)}));
+  const teken = ()=>{
+    let html = `<div class="etk-top etk-velden"><span>Op het etiket:</span>${ETK_VELDEN.map(([k, t])=> `<label><input type="checkbox" class="etk-v" data-v="${k}" ${o.velden[k] ? "checked" : ""}> ${escapeHtml(t)}</label>`).join("")}</div>
+      <div class="etk-top"><span>Kast:</span>${kasten.map(([id, naam])=> `<label><input type="checkbox" class="etk-kast" data-k="${escapeHtml(id)}" ${alle.some(e=> e.kastId===id && !uit.has(e.d.id)) ? "checked" : ""}> ${escapeHtml(naam)}</label>`).join("")}
+      <label title="Begin op dit etiket van het vel (1 = linksboven), om een deels gebruikt vel verder te gebruiken">Start op etiket <input type="number" class="etk-start" min="1" max="${o.kol*o.rij}" value="${o.start}"></label></div>
+      <div class="etk-lijst"><table class="etk-tabel"><thead><tr><th></th><th>Nr</th><th>Kamer</th><th>Stroom</th><th>Armaturen</th></tr></thead><tbody>`;
+    kasten.forEach(([id, naam])=>{
+      if(kasten.length > 1) html += `<tr class="etk-kastkop"><td colspan="5">${escapeHtml(naam)}</td></tr>`;
+      alle.filter(e=> e.kastId===id).forEach(e=>{
+        html += `<tr><td><input type="checkbox" class="etk-d" data-id="${escapeHtml(e.d.id)}" ${uit.has(e.d.id) ? "" : "checked"}></td><td class="etk-c">${escapeHtml(e.code)}</td><td>${escapeHtml(e.kamer || "—")}</td>
+          <td><input class="etk-s" data-id="${escapeHtml(e.d.id)}" value="${escapeHtml(e.d.etiketStroom || "")}" placeholder="${escapeHtml(etkStroom(Object.assign({}, e.d, {etiketStroom:""})) || "bv. 350mA")}" title="Ingestelde stroom op dit etiket. Leeg = uit de Armaturen-catalogus."></td>
+          <td>${escapeHtml(e.arm.join(" · ") || "—")}</td></tr>`;
+      });
+    });
+    html += `</tbody></table></div>
+      <div class="etk-voorbeeld"><div><div class="hint" style="margin-bottom:4px">Voorbeeld (ware grootte)</div><div class="etk-vb"></div></div>
+        <p class="hint" style="flex:1;min-width:240px;margin:0">Vel <b>Avery ${ETK_VEL.code}</b>: 27 etiketten van 60 × 25 mm (3 × 9) op A4. Druk af op <b>ware grootte (100 %)</b>, zonder "aanpassen aan pagina". Maak eerst een proefafdruk op gewoon papier met de randen aan en leg die tegen het licht op een etikettenvel.</p></div>
+      <details class="etk-det"><summary>Marges en proefafdruk</summary><div class="etk-marges">
+        <label><input type="checkbox" class="etk-randen" ${o.randen ? "checked" : ""}> randen afdrukken (proefafdruk)</label>
+        <label>Linkermarge <input type="number" step="0.1" class="etk-m" data-m="links" value="${o.links}"> mm</label>
+        <label>Bovenmarge <input type="number" step="0.1" class="etk-m" data-m="boven" value="${o.boven}"> mm</label>
+        <label>Tussen kolommen <input type="number" step="0.1" class="etk-m" data-m="tusX" value="${o.tusX}"> mm</label>
+        <label>Tussen rijen <input type="number" step="0.1" class="etk-m" data-m="tusY" value="${o.tusY}"> mm</label>
+        <label>Alles verschuiven → <input type="number" step="0.1" class="etk-m" data-m="dx" value="${o.dx}"> mm</label>
+        <label>↓ <input type="number" step="0.1" class="etk-m" data-m="dy" value="${o.dy}"> mm</label>
+        <button class="btn small ghost etk-std">Standaard</button></div></details>`;
+    box.innerHTML = html;
+    if(ov._detOpen) box.querySelector(".etk-det").open = true;
+    tel();
+    box.querySelectorAll(".etk-kast").forEach(c=> c.addEventListener("change", ()=>{ alle.filter(e=> e.kastId===c.dataset.k).forEach(e=> c.checked ? uit.delete(e.d.id) : uit.add(e.d.id)); teken(); }));
+    box.querySelectorAll(".etk-d").forEach(c=> c.addEventListener("change", ()=>{ c.checked ? uit.delete(c.dataset.id) : uit.add(c.dataset.id); tel(); }));
+    box.querySelectorAll(".etk-s").forEach(c=> c.addEventListener("input", ()=>{ const e = alle.find(x=> x.d.id===c.dataset.id); if(!e) return; const t = c.value.trim(); if(t) e.d.etiketStroom = t; else delete e.d.etiketStroom; save(); vb(); }));
+    box.querySelectorAll(".etk-v").forEach(c=> c.addEventListener("change", ()=>{ o.velden[c.dataset.v] = c.checked; etkBewaar(o); vb(); }));
+    box.querySelector(".etk-start").addEventListener("input", e=>{ o.start = e.target.value; tel(); });
+    box.querySelector(".etk-randen").addEventListener("change", e=>{ o.randen = e.target.checked; etkBewaar(o); });
+    box.querySelectorAll(".etk-m").forEach(c=> c.addEventListener("input", ()=>{ const n = parseFloat(String(c.value).replace(",", ".")); if(!Number.isNaN(n)){ o[c.dataset.m] = n; etkBewaar(o); } }));
+    box.querySelector(".etk-std").addEventListener("click", ()=>{ Object.assign(o, ETK_VEL, {dx:0, dy:0}); etkBewaar(o); ov._detOpen = true; teken(); });
+    box.querySelector(".etk-det").addEventListener("toggle", e=>{ ov._detOpen = e.target.open; });
+    vb();
+  };
+  const vb = ()=>{ const g = gekozen(); const slot = box.querySelector(".etk-vb"); if(slot) slot.innerHTML = g.length ? `<div class="etk">${etkHtml(g[0], o.velden)}</div>` : ""; };
+  const tel = ()=>{ const n = gekozen().length, per = o.kol*o.rij, start = Math.max(1, parseInt(o.start)||1), vellen = n ? Math.ceil((n + start - 1) / per) : 0;
+    ov.querySelector(".etk-tel").textContent = n + " etiket" + (n===1 ? "" : "ten") + " · " + vellen + " vel" + (vellen===1 ? "" : "len"); vb(); };
+  teken();
+  ov.querySelector(".etk-annul").addEventListener("click", ()=> ov.remove());
+  ov.querySelector(".etk-ok").addEventListener("click", ()=> etkAfdrukken(gekozen(), o));
 }
 
 /* ---------- venster ---------- */
