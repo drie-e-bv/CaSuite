@@ -9,7 +9,7 @@
      Leest CaDos (project_elektro_dossiers) en CaCalc (project_cacalc_data), bewaart in
      project_cadraw_data en schrijft gewijzigde waarden van gekoppelde kringen terug naar CaDos.
      Draait ook zonder Supabase (lokale modus) wanneer de pagina niet op de CaSuite-site staat. -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=Figtree:wght@400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Archivo:wdth,wght@100..125,500..800&family=Figtree:wght@400..700&display=swap">
 <style>
 /* 2026-12-04: zelfde huisstijl als CaDos/CaSuite (kleuren, letters, randen, knoppen) en het hele scherm
    in één venster (100vh): geen zwarte balk meer, geen paginascroll; lange tabbladen scrollen binnenin. */
@@ -175,6 +175,100 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .pl small{color:var(--mut)}
 html.emb .navr .wm{display:none}
 .wm{font-family:var(--disp);font-stretch:112%;font-weight:800;color:var(--acc);letter-spacing:.02em;font-size:14px}
+/* =====================================================================================================
+   Casentis-huisstijl in CaDraw (17/12/2026, Peter: "CaDraw heeft nog niet de nieuwe layout? die knoppen en
+   voorbeeldsymbolen zijn precies beetje te klein"). Zelfde tokens als <style id="casentis-huisstijl"> in
+   index.html (design system "Casentis": grijzen, taupe als enig accent, Jost, pill-knoppen, geen schaduw)
+   en dezelfde lettergroottes (12/13/15/18/24 px). Knoppen, symbooltegels en voorbeeldsymbolen groter.
+   Staat bewust als laatste in deze <style>, zodat het de oudere regels hierboven overschrijft.
+   De tekening zelf (eendraadschema/situatieplan, ook in de PDF) blijft ongewijzigd.
+   ===================================================================================================== */
+:root{--ink:#2E2F31;--mut:#53565A;--faint:#67696D;--line:#DADBDC;--line2:#C6C8CA;--bg:#EDEEEF;--card:#fff;--sunken:#F5F5F6;
+ --acc:#695F4A;--acc2:#4F4737;--accs:#EEEBE5;--app:#695F4A;--infobg:#EEF1F6;
+ --r:6px;--rs:4px;--rl:8px;--sh:none;
+ --ui:"Jost","Century Gothic",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--disp:var(--ui)}
+body{font-size:15px}
+h1,h2,h3,.card>h2{font-weight:500;letter-spacing:0}
+.card>h2{font-size:18px}
+input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
+/* hoofdtabs */
+nav button{font-size:15px;font-weight:500;padding:12px 12px;border-bottom-width:2px}
+nav button.on{color:var(--ink);border-bottom-color:var(--acc)}
+nav .badge{font-size:12px}
+.wm{font-family:var(--ui);font-stretch:100%;font-weight:500;letter-spacing:.2em;color:var(--ink);font-size:13px}
+#cst{font-size:12px}
+/* knoppen: pill, 36 px hoog, 13 px */
+button{font-size:13px;font-weight:500;border-radius:999px;padding:8px 16px;min-height:36px}
+button:hover{background:#E8E9EA}
+button.sm{font-size:13px;padding:6px 12px;min-height:32px;border-radius:999px}
+button.pri,button.on2{background:var(--acc);border-color:var(--acc);color:#fff}
+.tbar{border-radius:var(--rl);padding:8px 10px;gap:6px}
+.tbar .tb{font-size:13px;font-weight:500;padding:8px 14px;min-height:36px;border-radius:999px}
+.tbar .tb:hover{background:#E8E9EA}
+.tbar .tb.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tbar .tz,.tbar .tl,.tbar .tnote{font-size:13px}
+.tbar .tsep{height:28px}
+.seg{border-color:var(--line2);border-radius:999px}
+.seg button{border-radius:0;font-weight:500;min-height:34px}
+.seg button.on{background:var(--acc);color:#fff}
+.tbar .seg.sm button{font-size:13px;padding:6px 12px;min-height:32px}
+/* invoervelden */
+input,select,textarea{font-size:15px;border-radius:var(--rs);padding:8px 10px;border-width:1px;border-color:var(--line2)}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--accs)}
+.f span{font-size:12px;letter-spacing:.04em}
+.lb{font-size:13px;border-radius:999px;padding:1px 8px}
+/* bibliotheek: grotere categorietegels en voorbeeldsymbolen */
+.cats{gap:6px}
+.ct{height:48px;border-radius:var(--r);border-width:1px;min-height:0;padding:0}
+.ct svg{width:40px;height:32px}
+.ct.on{background:var(--accs);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.lib{border-radius:var(--rl)}
+.lib h4{font-size:12px;padding:8px 12px;font-weight:600}
+.sy{min-height:50px;padding:5px 12px;gap:12px;font-size:15px;font-weight:500;min-height:50px;border-radius:0}
+.sy svg{width:56px;height:40px}.sy svg.sypre{width:104px;height:36px}
+.ct svg.sypre{width:40px;height:20px}
+.sy small{font-size:13px}
+.sy:hover{background:var(--sunken)}
+.sy.on{background:var(--accs);box-shadow:inset 3px 0 0 var(--acc)}
+/* situatieplan-zijkolom */
+.ptools button{font-size:20px;padding:6px;border-radius:var(--r);min-height:0}.ptools small{font-size:12px}
+.ptools button.on{background:var(--accs);border-color:var(--acc)}
+.pcols{grid-template-columns:66px minmax(0,1fr)}
+.plh{font-size:12px}
+.plk{font-size:15px;font-weight:600;padding:7px 2px;border-radius:var(--r);background:var(--sunken);border-color:var(--line2);min-height:0}
+.plk i{font-size:12px;line-height:16px;min-width:16px}
+.plk.on{background:var(--accs);border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.plg button{font-size:13px;padding:7px 4px;min-height:0;border-radius:var(--r)}
+.pch{font-size:13px;background:var(--sunken);padding:8px 10px}
+.pc{font-size:15px;padding:6px 8px;gap:10px;border-radius:0;min-height:44px}
+.pc svg{width:48px;height:32px}
+.pc.gepl{color:var(--faint)}.pc.on{background:var(--accs);box-shadow:inset 3px 0 0 var(--acc)}
+.pnew{font-size:13px}
+.pck{font-size:13px}
+.filel{border-radius:999px;padding:6px 12px;font-size:13px;border-color:var(--line2);min-height:32px}
+#plan .pi.sel .hb{fill:rgba(105,95,74,.16);stroke:var(--acc)}
+/* tekening: selectie en toevoegpunten in taupe */
+.pages{background:#B9BBBD;border-radius:var(--rl)}
+.pages svg .hit:hover{fill:rgba(105,95,74,.1)}
+.pages svg .hit.sel{fill:rgba(105,95,74,.16);stroke:var(--acc)}
+.pages svg .addm:hover circle{fill:var(--acc2)}
+/* kringen, lijsten, tabellen */
+details.k{border-radius:var(--rl)}details.k[open]{border-color:var(--line2)}
+.pt .no{font-size:13px}.pt .hw{font-size:13px}
+table{font-size:15px}th{font-size:12px;letter-spacing:.04em}
+.note{font-size:13px}
+.chk{border-radius:var(--rl)}
+/* Printcentrum */
+.pckop h2{font-size:24px;font-weight:500}.pckop p{font-size:15px}
+.pcnr{background:var(--ink);font-size:13px}
+.pcg{font-size:12px}.pcc,.pcversie,.pcopm{font-size:15px}
+/* meldingen */
+#toast{background:#000;border-radius:var(--rl);font-size:15px}
+#toast button{color:#DADBDC}
+#ovl{background:rgba(0,0,0,.5)}
+#ovl .card{box-shadow:0 24px 64px rgba(0,0,0,.24)}
+@media(max-width:860px){.cats{grid-template-columns:repeat(7,minmax(0,1fr))}.plk{min-width:50px}}
+@media(max-width:560px){.cats{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -1177,7 +1271,7 @@ function locate(id){if(!id)return null;const t=id[0],x=id.slice(2);
 function symIcon(t){const d=mk();
  if(t.startsWith('pre:')){const q=CFG.presets[+t.slice(4)]||{punten:[]},ss=(q.punten||[]).map(p=>p.type).filter(x=>TYPES[x]).slice(0,3);d.L(0,0,2.5,0,.3);d.L(2.5,0,6.3,-1.9,.4);d.L(5.2,-1.35,6.3,-1.9,1);d.L(7,0,13,0,.3);d.C(10,-1.6,.75,'n',.2);
   ss.forEach((x,i)=>sym(d,x,13+i*9.5,0,.8,'',1));if(ss.length>1)d.L(13,0,13+9.5*(ss.length-1),0,.3);
-  return`<svg viewBox="-1 -5.5 ${ss.length>2?43:34} 11" style="width:${ss.length>2?82:64}px">${opsSVG(d.o)}</svg>`}
+  return`<svg class="sypre" viewBox="-1 -5.5 ${ss.length>2?43:34} 11">${opsSVG(d.o)}</svg>`}
  if(TYPES[t]||LTYPES[t])sym(d,t,0,0,1,'',1);else breakerV(d,6,5.5);return`<svg viewBox="-1 -6.2 16 12.4">${opsSVG(d.o)}</svg>`}
 const CATS=[['Voorgevormde kringen','pre:0'],['Bord','kring'],['Leiding','kb'],['Stopcontacten','sc_ak'],['Schakelaars','sw1'],['Verlichting','li'],['Toestellen','t_kook'],['Verwarming','t_verw'],['Beveiliging','bd_rook'],['Communicatie','luid'],['Domotica','knx_v'],['Overige','af'],['Laatst gebruikt','★']];
 function libAll(){return[...CFG.presets.map((x,i)=>['pre:'+i,`${x.naam} · ${x.polen} ${x.curve}${x.A}A · ${x.kabelType} ${x.kabel}${(x.punten||[]).length>2?` · ${x.punten.length} symbolen`:''}`,'Voorgevormde kringen']),['kring','Lege kring (automaat + leiding)','Bord'],['diff','Differentieel','Bord'],...Object.entries(TYPES).map(([k,t])=>[k,t.l,t.g])]}
