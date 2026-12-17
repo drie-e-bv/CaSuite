@@ -1,0 +1,118 @@
+<?xml version="1.0"?>
+<Document xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Version="1.5.76.0" Datum="2022-01-01T10:00:00" Stroomtype="3 x 400V + N ~ 50Hz">
+  <RootNodes>
+    <StartNode Id="00000000-0000-0000-0000-000000000001">
+      <Children>
+        <Leiding Id="00000000-0000-0000-0000-000000000002" GeleiderType="EXVB" GeleiderDoorsnede="16" AantalGeleiders="4" Beschermingsgeleider="Nee">
+          <Children>
+            <AutomatischeSchakelaar Id="00000000-0000-0000-0000-000000000003" AantalPolen="Vierpolig" Kortsluitstroom="10kA" NominaleStroomsterkte="125" Uitschakelcurve="C">
+              <Children>
+                <Verdeelbord Id="00000000-0000-0000-0000-000000000004">
+                  <Children>
+                    <AutomatischeSchakelaar Id="00000000-0000-0000-0000-000000000005" VerliesStroomsterkte="300" AantalPolen="Vierpolig" Kortsluitstroom="3kA" VerliesstroomschakelaarType="Type A" NominaleStroomsterkte="63">
+                      <Children>
+                        <Verdeelbord Id="00000000-0000-0000-0000-000000000006">
+                          <Children>
+                            <Aardingsstrip Id="00000000-0000-0000-0000-000000000007"><Children><Aarding Id="00000000-0000-0000-0000-000000000008" Tekst="&lt; 25 Ω" /></Children></Aardingsstrip>
+                            <AutomatischeSchakelaar NaamKring="Stopcontacten keuken" Id="00000000-0000-0000-0000-000000000010" Kortsluitstroom="3000" NominaleStroomsterkte="20" Uitschakelcurve="C">
+                              <Children>
+                                <Leiding Id="00000000-0000-0000-0000-000000000011" GeleiderType="XVB" GeleiderDoorsnede="2,5" AantalGeleiders="3">
+                                  <Children>
+                                    <Contactdoos Id="00000000-0000-0000-0000-000000000012" Width="9" Aantal="Twee" />
+                                    <Contactdoos Id="00000000-0000-0000-0000-000000000013" Width="6" HalfWaterdicht="Ja" />
+                                    <Leiding Id="00000000-0000-0000-0000-000000000014" GeleiderType="XVB" GeleiderDoorsnede="2,5" AantalGeleiders="3" Plaatsing="Ondergronds">
+                                      <Children><Contactdoos Id="00000000-0000-0000-0000-000000000015" Width="6" /></Children>
+                                    </Leiding>
+                                  </Children>
+                                </Leiding>
+                              </Children>
+                              <Width>14</Width>
+                            </AutomatischeSchakelaar>
+                            <AutomatischeSchakelaar NaamKring="Verlichting living" Id="00000000-0000-0000-0000-000000000020" Kortsluitstroom="3kA" NominaleStroomsterkte="16" Uitschakelcurve="C">
+                              <Children>
+                                <Leiding Id="00000000-0000-0000-0000-000000000021" GeleiderType="XVB" GeleiderDoorsnede="1,5" AantalGeleiders="3">
+                                  <Children>
+                                    <Schakelaar Id="00000000-0000-0000-0000-000000000022" Type="Wissel">
+                                      <Children><Lichtpunt Id="00000000-0000-0000-0000-000000000023" Aantal="4" Type="Spot" /></Children>
+                                    </Schakelaar>
+                                    <Toestel Id="00000000-0000-0000-0000-000000000024" Type="Wasmachine" />
+                                    <Kiezer Id="00000000-0000-0000-0000-000000000025" />
+                                  </Children>
+                                </Leiding>
+                              </Children>
+                              <Width>14</Width>
+                            </AutomatischeSchakelaar>
+                            <AutomatischeSchakelaar NaamKring="Laadpaal" Id="00000000-0000-0000-0000-000000000030" VerliesStroomsterkte="30" AantalPolen="Vierpolig" Kortsluitstroom="6kA" NominaleStroomsterkte="40" VerliesstroomschakelaarType="Type B">
+                              <Children>
+                                <AutomatischeSchakelaar NaamKring="Autolader" Id="00000000-0000-0000-0000-000000000031" AantalPolen="Vierpolig" Kortsluitstroom="6kA" NominaleStroomsterkte="32" Uitschakelcurve="C">
+                                  <Children><Leiding Id="00000000-0000-0000-0000-000000000032" GeleiderType="VOB" GeleiderDoorsnede="6" AantalGeleiders="5"><Children><Aansluitpunt Id="00000000-0000-0000-0000-000000000033" /></Children></Leiding></Children>
+                                  <Width>14</Width>
+                                </AutomatischeSchakelaar>
+                              </Children>
+                              <Width>14</Width>
+                            </AutomatischeSchakelaar>
+                            <AutomatischeSchakelaar NaamKring="Remautomaat" Id="00000000-0000-0000-0000-000000000040" Kortsluitstroom="3kA" NominaleStroomsterkte="40" Uitschakelcurve="C">
+                              <Children>
+                                <Verdeelbord Id="00000000-0000-0000-0000-000000000041">
+                                  <Children>
+                                    <AutomatischeSchakelaar Id="00000000-0000-0000-0000-000000000042" VerliesStroomsterkte="30" Kortsluitstroom="3kA" VerliesstroomschakelaarType="Type A" NominaleStroomsterkte="40">
+                                      <Children><Verdeelbord Id="00000000-0000-0000-0000-000000000043"><Children>
+                                        <AutomatischeSchakelaar NaamKring="Badkamer" Id="00000000-0000-0000-0000-000000000044" Kortsluitstroom="3kA" NominaleStroomsterkte="20" Uitschakelcurve="C"><Children><Leiding Id="00000000-0000-0000-0000-000000000045" GeleiderType="XVB" GeleiderDoorsnede="2,5" AantalGeleiders="3"><Children><Contactdoos Id="00000000-0000-0000-0000-000000000046" Width="6" /></Children></Leiding></Children><Width>14</Width></AutomatischeSchakelaar>
+                                      </Children></Verdeelbord></Children>
+                                      <Width>14</Width>
+                                    </AutomatischeSchakelaar>
+                                  </Children>
+                                </Verdeelbord>
+                              </Children>
+                              <Width>14</Width>
+                            </AutomatischeSchakelaar>
+                            <AutomatischeSchakelaar NaamKring="Voeding bord garage" VasteLetter="XG" Id="00000000-0000-0000-0000-000000000050" AantalPolen="Vierpolig" Kortsluitstroom="3kA" NominaleStroomsterkte="32" Uitschakelcurve="C">
+                              <Children>
+                                <Verdeelbord Id="00000000-0000-0000-0000-000000000051">
+                                  <Children>
+                                    <AutomatischeSchakelaar NaamKring="Poort" Id="00000000-0000-0000-0000-000000000052" Kortsluitstroom="3kA" NominaleStroomsterkte="16" Uitschakelcurve="C"><Children><Leiding Id="00000000-0000-0000-0000-000000000053" GeleiderType="XVB" GeleiderDoorsnede="1,5" AantalGeleiders="3"><Children><Motor Id="00000000-0000-0000-0000-000000000054" /></Children></Leiding></Children><Width>14</Width></AutomatischeSchakelaar>
+                                  </Children>
+                                </Verdeelbord>
+                              </Children>
+                              <Width>14</Width>
+                            </AutomatischeSchakelaar>
+                          </Children>
+                        </Verdeelbord>
+                      </Children>
+                      <Width>14</Width>
+                    </AutomatischeSchakelaar>
+                  </Children>
+                </Verdeelbord>
+              </Children>
+              <Width>14</Width>
+            </AutomatischeSchakelaar>
+          </Children>
+        </Leiding>
+      </Children>
+    </StartNode>
+    <StartNode Id="00000000-0000-0000-0000-000000000090"><Children><Nota Id="00000000-0000-0000-0000-000000000091" Tekst="Gelijkvloers" /></Children></StartNode>
+  </RootNodes>
+  <Installateur><Adres><Land>België</Land></Adres><Naam>Testinstallateur</Naam></Installateur>
+  <Controleorganisme><Adres><Land>België</Land></Adres><Naam>Testkeuring</Naam></Controleorganisme>
+  <Klant><Adres><Land>België</Land><Gemeente>Aalter</Gemeente><Postcode>9880</Postcode><Nummer>1</Nummer><Straat>Teststraat</Straat></Adres><Naam>Testklant</Naam></Klant>
+  <Gebruiker Naam="Tester" />
+  <Grondplan>
+    <Pages>
+      <GrondplanPage Id="00000000-0000-0000-0000-0000000000a0">
+        <Muren />
+        <GrondplanElementen>
+          <Muur><P1 X="1000" Y="1000" /><P2 X="9000" Y="1000" /></Muur>
+          <Muur><P1 X="9000" Y="1000" /><P2 X="9000" Y="6000" /></Muur>
+        </GrondplanElementen>
+        <GrondplanNodes>
+          <GrondplanNode><NodeId>00000000-0000-0000-0000-000000000091</NodeId><Position X="1000" Y="500" /><Rotation>0</Rotation></GrondplanNode>
+          <GrondplanNode><NodeId>00000000-0000-0000-0000-000000000012</NodeId><Position X="2000" Y="2000" /><Rotation>1.57079633</Rotation></GrondplanNode>
+          <GrondplanNode><NodeId>00000000-0000-0000-0000-000000000023</NodeId><Position X="5000" Y="3000" /><Rotation>0</Rotation></GrondplanNode>
+          <GrondplanNode><NodeId>00000000-0000-0000-0000-000000000033</NodeId><Position X="8000" Y="5000" /><Rotation>3.14159265</Rotation></GrondplanNode>
+        </GrondplanNodes>
+      </GrondplanPage>
+    </Pages>
+    <Breedte>22000</Breedte>
+    <Hoogte>15000</Hoogte>
+  </Grondplan>
+</Document>

@@ -1146,8 +1146,8 @@ const kSum=(k,code)=>`<b class="lb">${code}</b><span class="kn">${esc(k.naam||'(
 const bordTabs=()=>S.borden.length>1?`<div class="row" style="margin:0 0 8px">${S.borden.map((b,i)=>`<button class="sm ${i===bi?'on2':''}" data-a="bord" data-i="${i}">${esc(b.naam)}</button>`).join('')}</div>`:'';
 
 function vDoc(){const b=B(),bp=`borden.${bi}`;
- return`<div class="card"><h2>Project</h2>${CLOUD?`<div class="row" style="margin:0 0 10px"><button data-a="syncCados">Opnieuw inlezen uit CaDos</button><button data-a="syncCalc">Aanvullen uit CaCalc</button><span class="note">Wijzigingen aan gekoppelde kringen gaan automatisch terug naar CaDos.</span></div>`
-  :`<div class="row" style="margin:0 0 10px"><button data-a="sample">Voorbeeld laden</button><button data-a="leeg">Leeg beginnen</button><button data-a="showImp">CaDos / CaCalc importeren</button><button data-a="json">JSON bewaren</button></div>
+ return`<div class="card"><h2>Project</h2>${CLOUD?`<div class="row" style="margin:0 0 10px"><button data-a="syncCados">Opnieuw inlezen uit CaDos</button><button data-a="syncCalc">Aanvullen uit CaCalc</button><label class="sm filel" title="Trikker-bestand (.trik) inlezen: eendraadschema, situatieplan met PDF, zekeringkast in CaDos, klant en adres">Trikker inlezen (.trik)<input type="file" id="trikFile" accept=".trik,.xml" style="display:none"></label><span class="note">Wijzigingen aan gekoppelde kringen gaan automatisch terug naar CaDos.</span></div>`
+  :`<div class="row" style="margin:0 0 10px"><button data-a="sample">Voorbeeld laden</button><button data-a="leeg">Leeg beginnen</button><button data-a="showImp">CaDos / CaCalc importeren</button><label class="sm filel" title="Trikker-bestand (.trik) inlezen: eendraadschema, situatieplan met PDF, zekeringkast in CaDos, klant en adres">Trikker inlezen (.trik)<input type="file" id="trikFile" accept=".trik,.xml" style="display:none"></label><button data-a="json">JSON bewaren</button></div>
  <div id="imp" hidden><p class="note">Plak de JSON van een CaDos-dossier, van CaCalc, of een eerder bewaarde CaDraw-JSON. Op de CaSuite-site gebeurt dit automatisch per project.</p><textarea id="impTxt" rows="5" placeholder='{"zekeringen":{"kasten":[...]}}'></textarea><div class="row"><input type="file" id="impFile" accept=".json,application/json"><button class="pri" data-a="doImp">Importeren</button></div></div>`}
  <div class="grid">${fld('Project','project.naam',{c:'w2'})}${fld('Adres installatie','project.adres',{c:'w2'})}${fld('Klant','project.klant')}${fld('Installateur','project.installateur')}${fld('Getekend door','project.tekenaar')}${fld('Controleorganisme','project.organisme')}${fld('EAN','project.ean')}${fld('Datum','project.datum')}${fld('Netspanning','project.net',{opts:NETTEN,c:'w2'})}${fld('Voedingskabel','project.voeding')}${fld('Aarding','project.aarding')}${fld('Codering','codering',{opts:[['cados','CaDos: A → AA, AB'],['klassiek','Doorlopend: A, B, C']]})}</div></div>
  ${bordTabs()}<div class="card"><h2>Bord</h2><div class="grid">${fld('Naam',bp+'.naam',{c:'w2'})}</div><div class="row"><button class="sm" data-a="addB">+ bord</button>${S.borden.length>1&&!b.kastId?`<button class="sm danger" data-a="delB">Verwijder bord</button>`:''}</div></div>`}
@@ -1342,24 +1342,12 @@ function render(){gc();const nw=checks(S).filter(x=>x.lvl==='w').length;
  const s2=document.querySelector('.pages');if(s2&&sc){s2.scrollLeft=sx;s2.scrollTop=sy}const l2=$('.lib');if(l2)l2.scrollTop=ls}
 let tt;function toast(msg,undo){$('#tmsg').textContent=msg;$('#tundo').style.display=undo?'':'none';$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',undo?7000:3800)}
 function goKring(id){if(!id)return;const x=allKringen().find(x=>x.k.id===id);if(x)bi=x.bx;open.add(id);tab='kring';render();const el=document.querySelector(`details[data-id="${id}"]`);if(el)el.scrollIntoView({block:'center'})}
-/* ---- export naar Trikker (.trik = XML van Trikker 1.5/2.x) ----
-   Opbouw zoals Trikker zelf bewaart: StartNode > Leiding (voeding) > Verdeelbord > hoofddifferentieel > Verdeelbord >
-   kringen (AutomatischeSchakelaar > Leiding > punten) en differentielen (AutomatischeSchakelaar > Verdeelbord > kringen).
-   Een automaat die differentielen voedt (remautomaat) krijgt zelf een Verdeelbord met die differentielen.
-   Letters gaan mee als VasteLetter, zodat Trikker dezelfde letters toont als CaDos/CaDraw.
-   Situatieplan: muren en de geplaatste elektro-symbolen (positie + draaiing); de achtergrond niet. */
-function trikExport(st){
- const G=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>(Math.random()*16|0).toString(16)));
- const X=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
- const at=o=>Object.entries(o).filter(([,v])=>v!==undefined&&v!==null&&v!=='').map(([k,v])=>` ${k}="${X(v)}"`).join('');
- const POLEN={'1P':'Enkelpolig','2P':'Dubbelpolig','3P':'Driepolig','4P':'Vierpolig'};
- const AANT=['','Een','Twee','Drie','Vier','Vijf','Zes','Zeven','Acht','Negen','Tien'],aant=n=>{n=Math.round(+n||1);return n>1?AANT[Math.min(n,10)]:undefined},/* enum enkel bij Contactdoos, elders een getal */
+/* Trikker-symbool voor een CaDraw-type: [element, velden]. Gedeeld door de export (trikExport) en het inlezen (trikPunt),
+   zodat beide altijd dezelfde tabel gebruiken. Velden en waarden gecontroleerd met Trikker 1.5.98 (tests/cadraw/trikker-controle). */
+const TRIK_AANT=['','Een','Twee','Drie','Vier','Vijf','Zes','Zeven','Acht','Negen','Tien'];
+function trikSym(t,n,tx,hw){let tag,a={};
+ const aant=n=>{n=Math.round(+n||1);return n>1?TRIK_AANT[Math.min(n,10)]:undefined},/* enum enkel bij Contactdoos, elders een getal */
   num1=n=>{n=Math.round(+n||1);return n>1?n:undefined};
- const cd=codes(st),pidNode={},cados=st.codering==='cados';
- const el=(tag,a,kids,ind)=>{const sp='  '.repeat(ind);return kids&&kids.length?`${sp}<${tag}${at(a)}>\r\n${kids.join('')}${sp}</${tag}>\r\n`:`${sp}<${tag}${at(a)} />\r\n`};
- const ch=(kids,ind)=>kids.length?['  '.repeat(ind)+'<Children>\r\n'+kids.join('')+'  '.repeat(ind)+'</Children>\r\n']:[];
- const kabel=(type,k)=>{const m=String(k||'').match(/(\d+)\s*[GgXx]\s*([\d.,]+)/);return{GeleiderType:type||undefined,GeleiderDoorsnede:m?m[2].replace('.',','):undefined,AantalGeleiders:m?m[1]:undefined}};
- const punt=(p,ind,kids)=>{const id=G();pidNode[p.id]=id;const hw=p.hw?'Ja':undefined,n=p.aantal||1,t=p.type,tx=p.tekst||undefined;let tag,a={Id:id};
   const T=(g,o)=>{tag=g;Object.assign(a,o||{})};
   if(TYPES[t]&&TYPES[t].c==='sc'){T('Contactdoos',{Aantal:aant(n),Width:6+3*(Math.min(n,10)-1),Beschermingsgeleider:t==='sc'?'Nee':'Ja',Kinderbescherming:t==='sc_ak'?'Ja':'Nee',HalfWaterdicht:hw,Tekst:tx,
    AantalFasen:t==='sc_3f'?'Drie':undefined,Nulgeleider:t==='sc_3f'?'Ja':undefined,IngebouwdeSchakelaar:t==='sc_sch'?'Dubbelpolig':undefined,IngebouwdeTransformator:t==='sc_tr'?'Ja':undefined,InBord:t==='sc_bord'?'Ja':undefined})}
@@ -1394,6 +1382,24 @@ function trikExport(st){
   else if(t==='batt')T('Batterij',{Aantal:num1(n)});else if(t==='zon')T('Zonnepaneel',{Aantal:num1(n)});else if(t==='stekker')T('Stekker');
   else if(t==='af')T('Aftakkast');else if(t==='ap')T('Aansluitpunt',{Tekst:tx});
   else T('ToestelKlein',{Tekst:tx||(TYPES[t]||{}).l||t,Aantal:num1(n)});
+ return[tag,a]}
+/* ---- export naar Trikker (.trik = XML van Trikker 1.5/2.x) ----
+   Opbouw zoals Trikker zelf bewaart: StartNode > Leiding (voeding) > Verdeelbord > hoofddifferentieel > Verdeelbord >
+   kringen (AutomatischeSchakelaar > Leiding > punten) en differentielen (AutomatischeSchakelaar > Verdeelbord > kringen).
+   Een automaat die differentielen voedt (remautomaat) krijgt zelf een Verdeelbord met die differentielen.
+   Letters gaan mee als VasteLetter, zodat Trikker dezelfde letters toont als CaDos/CaDraw.
+   Situatieplan: muren en de geplaatste elektro-symbolen (positie + draaiing); de achtergrond niet. */
+function trikExport(st){
+ const G=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>(Math.random()*16|0).toString(16)));
+ const X=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const at=o=>Object.entries(o).filter(([,v])=>v!==undefined&&v!==null&&v!=='').map(([k,v])=>` ${k}="${X(v)}"`).join('');
+ const POLEN={'1P':'Enkelpolig','2P':'Dubbelpolig','3P':'Driepolig','4P':'Vierpolig'};
+ const cd=codes(st),pidNode={},cados=st.codering==='cados';
+ const el=(tag,a,kids,ind)=>{const sp='  '.repeat(ind);return kids&&kids.length?`${sp}<${tag}${at(a)}>\r\n${kids.join('')}${sp}</${tag}>\r\n`:`${sp}<${tag}${at(a)} />\r\n`};
+ const ch=(kids,ind)=>kids.length?['  '.repeat(ind)+'<Children>\r\n'+kids.join('')+'  '.repeat(ind)+'</Children>\r\n']:[];
+ const kabel=(type,k)=>{const m=String(k||'').match(/(\d+)\s*[GgXx]\s*([\d.,]+)/);return{GeleiderType:type||undefined,GeleiderDoorsnede:m?m[2].replace('.',','):undefined,AantalGeleiders:m?m[1]:undefined}};
+ const punt=(p,ind,kids)=>{const id=G();pidNode[p.id]=id;const hw=p.hw?'Ja':undefined,n=p.aantal||1,t=p.type,tx=p.tekst||undefined,a={Id:id};
+  const[tag,a0]=trikSym(t,n,tx,hw);Object.assign(a,a0);
   return el(tag,a,ch(kids||[],ind+1),ind)};
  /* punten van een kring: lichtpunten na een schakelaar hangen onder die schakelaar (zoals in Trikker);
     een kabel-punt start een nieuwe Leiding waaronder de rest van de kring hangt */
@@ -1426,7 +1432,7 @@ function trikExport(st){
   const node=(id,x,y,r)=>`        <GrondplanNode>\r\n          <NodeId>${id}</NodeId>\r\n          <Position X="${Math.round(x)}" Y="${Math.round(y)}" />\r\n          <Rotation>${(((r||0)%4)*Math.PI/2).toFixed(8).replace(/\.?0+$/,'')||0}</Rotation>\r\n        </GrondplanNode>\r\n`;
   const nodes=[node(nid,ox,oy-700,0),...(pl.items||[]).filter(it=>!it.laag&&pidNode[it.pid]).map(it=>node(pidNode[it.pid],ox+it.x*MM,oy+it.y*MM,it.rot))];
   return `    <GrondplanPage Id="${G()}">\r\n      <Muren />\r\n${muren.length?'      <GrondplanElementen>\r\n'+muren.join('')+'      </GrondplanElementen>\r\n':'      <GrondplanElementen />\r\n'}      <GrondplanNodes>\r\n${nodes.join('')}      </GrondplanNodes>\r\n    </GrondplanPage>\r\n`});
- const adr=s=>{const m=String(s||'').match(/^(.*?)\s+(\d+\S*)\s*,?\s*(\d{4})\s+(.+)$/);
+ const adr=s=>{const m=String(s||'').match(/^(.*?)\s+(\d+[^\s,]*)\s*,?\s*(\d{4})\s+(.+)$/);
   return m?`      <Land>België</Land>\r\n      <Gemeente>${X(m[4])}</Gemeente>\r\n      <Postcode>${m[3]}</Postcode>\r\n      <Nummer>${X(m[2])}</Nummer>\r\n      <Straat>${X(m[1])}</Straat>\r\n`:`      <Land>België</Land>\r\n${s?`      <Straat>${X(s)}</Straat>\r\n`:''}`};
  const nu=new Date(),dt=nu.toISOString().slice(0,19);
  return `<?xml version="1.0"?>\r\n<Document xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Version="1.5.95.0" Datum="${dt}" VersieAutomatisch="V.${dt.replace('T',' ')}"${st.print&&st.print.formaat&&st.print.formaat!=='A4'?` Papierformaat="${st.print.formaat}"`:''} PrintDatum="true" Stroomtype="${X(pr.net||NETTEN[0])}">\r\n  <RootNodes>\r\n${starts.join('')}${el('StartNode',{Id:G()},ch(notas,2),1)}  </RootNodes>\r\n`
@@ -1435,6 +1441,151 @@ function trikExport(st){
   +`  <Klant>\r\n    <Adres>\r\n${adr(pr.adres)}    </Adres>\r\n    <Naam>${X(pr.klant||pr.naam||'')}</Naam>\r\n    <Werfadres>\r\n${adr(pr.adres)}    </Werfadres>\r\n  </Klant>\r\n`
   +`  <Gebruiker Naam="${X(pr.tekenaar||pr.installateur||'Casentis')}" />\r\n  <HandtekeningEigenaar ColorInt="-16777216" LuminanceMid="231" LuminanceDev="25" Scale="1" SelectionSourceRight="250" SelectionSourceBottom="177" />\r\n  <HandtekeningInstallateur ColorInt="-16777216" LuminanceMid="231" LuminanceDev="25" Scale="1" SelectionSourceRight="250" SelectionSourceBottom="177" />\r\n`
   +`  <Grondplan>\r\n    <Breedte>22000</Breedte>\r\n    <Hoogte>15000</Hoogte>\r\n    <Pages>\r\n${pages.join('')}    </Pages>\r\n  </Grondplan>\r\n</Document>\r\n`}
+/* ---- Trikker-bestand (.trik) inlezen (17/12/2026, Peter: "Kunnen we van trikker bestand reverse een Dossier aanmaken?",
+   gekozen: CaDraw-tekening + CaDos-zekeringkast + klant en adres; voor oude projecten en tekeningen van derden).
+   Omgekeerde van trikExport. trikLees(xml) -> {st, nodeP, doc, info}: borden/differentielen/kringen/symbolen;
+   trikKasten(st) -> CaDos-kasten (en zet kastId/bron, zodat CaDraw en CaDos gekoppeld zijn);
+   trikPlannen(...) -> situatieplannen (symbolen, muren, PDF-achtergrond). Trikker-letters (VasteLetter) gaan niet mee:
+   de letters volgen daarna CaDos. ---- */
+const TRIK_POL={Enkelpolig:'1P',Dubbelpolig:'2P',Driepolig:'3P',Vierpolig:'4P'};
+let TRIK_TAB=null;
+function trikTabel(){if(TRIK_TAB)return TRIK_TAB;const perTag={},lbl={};
+ Object.keys(TYPES).forEach(t=>{if(t==='kb')return;const[tag,a]=trikSym(t,1,undefined,undefined),v={};
+  Object.entries(a).forEach(([k,x])=>{if(x!==undefined&&x!==''&&!['Width','Tekst','Aantal','NaamModule'].includes(k))v[k]=String(x)});
+  (perTag[tag]=perTag[tag]||[]).push({t,v});if(tag==='ToestelKlein'&&a.Tekst&&!(a.Tekst in lbl))lbl[a.Tekst]=t;
+  if(tag==='DomoticaModule'&&a.NaamModule)lbl['DM|'+a.NaamModule]=t});
+ return TRIK_TAB={perTag,lbl}}
+/* beste CaDraw-type voor een Trikker-symbool: alle velden van het type moeten kloppen, het meeste overeenkomsten wint */
+function trikPunt(e){const a={};for(const x of e.attributes)a[x.name]=x.value;const T=trikTabel(),tag=e.tagName;let t=null,best=-1,tekst=a.Tekst||'';
+ if(tag==='ToestelKlein'&&T.lbl[a.Tekst]){t=T.lbl[a.Tekst];tekst=''}
+ else if(tag==='DomoticaModule'&&a.NaamModule){const k=Object.keys(T.lbl).find(k=>k.startsWith('DM|')&&a.NaamModule.startsWith(k.slice(3)));if(k){t=T.lbl[k];tekst=a.NaamModule.slice(k.length-3).trim()}else{t='dom_mod';tekst=a.NaamModule}}
+ else(T.perTag[tag]||[]).forEach(c=>{const ks=Object.keys(c.v);if(ks.some(k=>a[k]!==c.v[k]))return;if(ks.length>best){best=ks.length;t=c.t}});
+ if(!t){const c=(T.perTag[tag]||[])[0];if(c)t=c.t}
+ if(!t){t='t_gen';tekst=tekst||tag.replace(/([a-z])([A-Z])/g,'$1 $2')}
+ if(!tekst&&a.Adres&&t!=='t_gen')tekst='';
+ const n=TRIK_AANT.indexOf(a.Aantal)>0?TRIK_AANT.indexOf(a.Aantal):(parseInt(a.Aantal)||1);
+ return newPunt(t,{aantal:n,tekst,hw:a.HalfWaterdicht==='Ja'})}
+function trikLees(xml){
+ const doc=new DOMParser().parseFromString(xml,'application/xml'),D=doc.documentElement;
+ if(!D||D.tagName!=='Document'||doc.getElementsByTagName('parsererror').length)throw new Error('Dit is geen Trikker-bestand (.trik).');
+ const kids=e=>{const c=[...e.children].find(x=>x.tagName==='Children');return c?[...c.children]:[]},isAut=e=>e&&e.tagName==='AutomatischeSchakelaar',
+  at=e=>{const o={};for(const x of e.attributes)o[x.name]=x.value;return o},dI=e=>parseInt(e.getAttribute('VerliesStroomsterkte'))||0,
+  vbVan=e=>kids(e).find(x=>x.tagName==='Verdeelbord'),inhVan=e=>{const vb=vbVan(e);return vb?kids(vb):kids(e).filter(isAut)},heeftInh=e=>!!vbVan(e)||kids(e).some(isAut),kid=(e,n)=>e&&[...e.children].find(x=>x.tagName===n),tx=(e,n)=>{const x=kid(e,n);return x?x.textContent.trim():''};
+ const kA=v=>{const m=String(v||'').replace(',','.').match(/[\d.]+/);if(!m)return 3;const x=parseFloat(m[0]);return /ka/i.test(v)?x:x>=100?x/1000:x},
+  dtype=v=>(String(v||'').match(/Type\s*(\w+)/i)||[])[1]||'A',
+  kabel=e=>{const a=at(e),n=a.AantalGeleiders,d=String(a.GeleiderDoorsnede||'').replace('.',','),tp=(a.GeleiderType||'').toUpperCase();
+   return{type:tp,kabel:n&&d?n+'G'+d:'',tekst:[tp||'XVB',n&&d?n+'G'+d:''].filter(Boolean).join(' '),plaats:{InWand:'InWand',OpWand:'OpWand',Luchtleiding:'Luchtleiding',Ondergronds:'Ondergronds'}[a.Plaatsing]||'',buis:a.InBuis==='Ja'}};
+ const st=blank(),info={borden:0,kringen:0,punten:0,groepen:0,los:0,versie:D.getAttribute('Version')||''},nodeP={};
+ st.borden=[];st.plannen=[];st.codering='cados';
+ /* projectgegevens */
+ const adr=A=>{if(!A)return'';return[[tx(A,'Straat'),tx(A,'Nummer')].filter(Boolean).join(' '),[tx(A,'Postcode'),tx(A,'Gemeente')].filter(Boolean).join(' ')].filter(Boolean).join(', ')};
+ const kl=kid(D,'Klant');Object.assign(st.project,{klant:tx(kl,'Naam'),adres:adr(kid(kl,'Werfadres'))||adr(kid(kl,'Adres')),installateur:tx(kid(D,'Installateur'),'Naam')||st.project.installateur,
+  organisme:tx(kid(D,'Controleorganisme'),'Naam'),tekenaar:(kid(D,'Gebruiker')||{getAttribute:()=>''}).getAttribute('Naam')||''});
+ const stroom=D.getAttribute('Stroomtype')||'';if(stroom)st.project.net=NETTEN.find(n=>n.replace(/\s/g,'')===stroom.replace(/\s/g,''))||(/1\s*x/.test(stroom)?NETTEN[2]:/3\s*x\s*230/.test(stroom)?NETTEN[1]:NETTEN[0]);
+ if(D.getAttribute('Papierformaat'))st.print.formaat=D.getAttribute('Papierformaat');
+ /* symbolen van een kring; een leiding in de kring = kabel-punt (rest van de kring hangt eraan, zoals in CaDraw) */
+ const punt1=(x,k)=>{if(x.tagName==='Leiding'){const kb=kabel(x);k.punten.push(newPunt('kb',Object.assign({tekst:kb.tekst},kb.plaats?{plaats:kb.plaats}:{},kb.buis?{buis:true}:{})));kids(x).forEach(y=>punt1(y,k));return}
+  if(['Verdeelbord','StartNode','Aardingsstrip','Nota','VerdeelbordGrondplan'].includes(x.tagName))return;
+  const p=trikPunt(x);nodeP[x.getAttribute('Id')]=p.id;k.punten.push(p);info.punten++;kids(x).forEach(y=>punt1(y,k))};
+ const kringVan=e=>{const a=at(e),pol=TRIK_POL[a.AantalPolen]||'2P',A=parseInt(a.NominaleStroomsterkte)||20;
+  let naam=a.NaamKring||'';if(dI(e)&&!/ma\b/i.test(naam))naam=(naam?naam+' ':'')+'(diff. '+dI(e)+' mA)';
+  const k=newKring({naam,polen:pol,A,curve:a.Uitschakelcurve||'C',kA:kA(a.Kortsluitstroom),punten:[]});let eerste=true;
+  kids(e).forEach(x=>{if(x.tagName==='Verdeelbord'||isAut(x))return;
+   if(x.tagName==='Leiding'&&eerste){eerste=false;const kb=kabel(x);if(kb.type)k.kabelType=kb.type;if(kb.kabel){k.kabel=kb.kabel;delete k.kabelBron}else k.kabel=stdKabel(pol,A);kids(x).forEach(y=>punt1(y,k));return}
+   punt1(x,k)});
+  if(eerste)k.kabel=stdKabel(pol,A);info.kringen++;return k};
+ const nieuwBord=(naam,h)=>{const b=newBord({naam:naam||''});b.groepen[0].kringen=[];
+  if(h){const a=at(h);b.hoofd={mA:dI(h)||300,A:parseInt(a.NominaleStroomsterkte)||40,polen:TRIK_POL[a.AantalPolen]||'4P',type:dtype(a.VerliesstroomschakelaarType)}}else b.geenHoofd=true;
+  st.borden.push(b);info.borden++;return b};
+ /* van de voeding naar het bord: door kabels en voedingsautomaten tot een differentieel met een verdeelbord (= hoofd) of een verdeelbord */
+ const afdalen=e=>{let x=e;for(let n=0;x&&n<30;n++){
+   if(x.tagName==='Verdeelbord'){const inh=kids(x).filter(y=>y.tagName!=='Aardingsstrip');if(inh.length===1&&isAut(inh[0])&&heeftInh(inh[0])){const r=afdalen(inh[0]);if(r)return r}return{h:null,l:kids(x)}}
+   if(isAut(x)){const vb=vbVan(x);if(dI(x)&&heeftInh(x))return{h:x,l:inhVan(x)};if(vb)return afdalen(vb);const ks=kids(x).filter(y=>isAut(y)||y.tagName==='Leiding'||y.tagName==='Verdeelbord');
+    if(ks.length===1&&ks[0].tagName==='Leiding'&&kids(ks[0]).some(z=>isAut(z)||z.tagName==='Verdeelbord')){x=ks[0];continue}if(ks.length===1&&ks[0].tagName!=='Leiding'){x=ks[0];continue}return null}
+   if(x.tagName==='Leiding'||x.tagName==='StartNode'){if(x.tagName==='Leiding'&&!st.project._voed){const kb=kabel(x);if(kb.kabel){st.project.voeding=kb.type+' '+kb.kabel.replace('G','x');st.project._voed=1}}
+    const ks=kids(x).filter(y=>isAut(y)||y.tagName==='Verdeelbord'||y.tagName==='Leiding');if(ks.length===1){x=ks[0];continue}return null}
+   return null}return null};
+ const wacht=[],grp=(e,a,voedK)=>newGroep(Object.assign({mA:dI(e),A:parseInt(a.NominaleStroomsterkte)||40,polen:TRIK_POL[a.AantalPolen]||'2P',type:dtype(a.VerliesstroomschakelaarType),kringen:[]},voedK?{_voedK:voedK}:{}));
+ const vul=(b,lijst,g)=>lijst.forEach(x=>{
+  if(x.tagName==='Aardingsstrip'){const ar=kids(x).find(y=>y.tagName==='Aarding');if(ar&&ar.getAttribute('Tekst'))st.project.aarding=ar.getAttribute('Tekst');return}
+  if(x.tagName==='Verdeelbord'){vul(b,kids(x),g);return}
+  if(!isAut(x)){info.los++;return}
+  const a=at(x);
+  if(dI(x)&&heeftInh(x)){const ng=grp(x,a);b.groepen.push(ng);info.groepen++;vul(b,inhVan(x),ng);return}
+  const k=kringVan(x);g.kringen.push(k);
+  const inh=heeftInh(x)?inhVan(x).filter(isAut):[];if(!inh.length)return;
+  if(g===b.groepen[0]&&inh.every(y=>dI(y)&&heeftInh(y))){k.rem=true;inh.forEach(y=>{const ng=grp(y,at(y),k.id);b.groepen.push(ng);info.groepen++;vul(b,inhVan(y),ng)})}
+  else wacht.push({naam:k.naam||(a.VasteLetter?'Bord '+a.VasteLetter:''),e:x})});
+ const roots=kid(D,'RootNodes');(roots?[...roots.children]:[]).forEach(sn=>kids(sn).forEach(c=>{const r=afdalen(c);if(r){const b=nieuwBord('',r.h);vul(b,r.l,b.groepen[0])}}));
+ while(wacht.length){const w=wacht.shift(),r=dI(w.e)?null:(vbVan(w.e)?afdalen(vbVan(w.e)):{h:null,l:kids(w.e).filter(isAut)});if(r){const b=nieuwBord(w.naam,r.h);vul(b,r.l,b.groepen[0])}}
+ {const gezien={};st.borden.forEach((b,i)=>{if(!b.naam)b.naam='Zekeringkast '+(i+1);let n=b.naam,j=2;while(gezien[n])n=b.naam+' ('+(j++)+')';gezien[n]=1;b.naam=n})}
+ delete st.project._voed;
+ if(!st.borden.length)throw new Error('Dit Trikker-bestand bevat geen eendraadschema (geen automaten of verdeelbord)'+(D.querySelector('VerdeelbordGrondplan')?': het is een deelplan dat naar een ander Trikker-bestand verwijst. Lees het hoofdbestand in.':'.'));
+ return{st,nodeP,doc,info}}
+/* CaDos-kasten uit de CaDraw-borden: hoofddifferentieel, rechtstreekse kringen, dan elk differentieel met zijn kringen;
+   elke automaat vast aan zijn differentieel (linkedDiffId), rijen van 24 modules; een remautomaat voedt zijn
+   differentielen via een draad in de bedrading (zoals CaDos/cadosVoedingen dat leest). Zet kastId/bron in CaDraw. */
+function trikKasten(st){const aoVan=A=>{const n=+A||20;return(AO.find(x=>parseInt(x)>=n)||AO[AO.length-1])},
+  diffItem=(g,hoofd)=>{const pol=PN[g.polen]?g.polen:(hoofd?'4P':'2P');return{id:uid(),categorie:'Differentieel',type:'',polen:pol,mA:MO.includes(g.mA+'mA')?g.mA+'mA':(hoofd?'300mA':'30mA'),A:aoVan(g.A||40),breedte:Math.max(2,PN[pol]),naam:'',isHoofd:!!hoofd,diffType:g.type||'',isRem:false,kabelOpKlemmen:false,kabelType:'',kabelAantal:1}};
+ return st.borden.map(b=>{const kast={id:uid(),naam:b.naam,maat:24,kamer:'',verdieping:'',rijen:[],bedrading:[],kamgeleiders:[]},seq=[];let hid=null;
+  if(!b.geenHoofd){const m=diffItem(b.hoofd,true);hid=m.id;b.hoofd.bron=m.id;seq.push(m)}
+  b.groepen.forEach((g,gi)=>{let did=hid;if(gi>0){const m=diffItem(g,false);g.bron=m.id;did=m.id;seq.push(m)}
+   g.kringen.forEach(k=>{const m=nieuwAutomaat(k);m.A=aoVan(k.A);if(k.rem)m.isRem=true;else if(did)m.linkedDiffId=did;k.bron=m.id;
+    m.cadraw={punten:k.punten.map(p=>Object.assign({id:p.id,type:p.type,aantal:p.aantal,tekst:p.tekst,hw:!!p.hw},p.plaats?{plaats:p.plaats}:{},p.buis?{buis:true}:{})),kabel:k.kabel,mantel:k.kabelType};seq.push(m)})});
+  let rij=null,vrij=0;seq.forEach(m=>{const w=modW(m);if(!rij||w>vrij){rij={id:uid(),items:[]};kast.rijen.push(rij);vrij=+kast.maat}rij.items.push(m);vrij-=w});
+  if(!kast.rijen.length)kast.rijen.push({id:uid(),items:[]});
+  b.groepen.forEach(g=>{if(g._voedK){const k=b.groepen[0].kringen.find(x=>x.id===g._voedK);if(k&&k.bron&&g.bron){g.voeding=k.bron;kast.bedrading.push({id:uid(),a:{m:k.bron,k:'b0'},b:{m:g.bron,k:'t0'},auto:false,kleur:'Bruin',label:'',sectie:'',bewustAfwijkend:false})}}delete g._voedK});
+  b.kastId=kast.id;return kast})}
+/* PDF-achtergrond van een Trikker-plan: de gekozen pagina (Layout), uitgesneden (Selection, in pt), geschaald naar
+   Breedte x Hoogte rond Center en gedraaid over Hoek (graden), op een doek van het planvenster */
+async function trikPdfBg(p,x0,y0,W,H){
+ if(!window.pdfjsLib){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.5.141/pdf.min.js');window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.5.141/pdf.worker.min.js'}
+ const bin=Uint8Array.from(atob(p.b64),c=>c.charCodeAt(0)),pdf=await window.pdfjsLib.getDocument({data:bin}).promise,page=await pdf.getPage(clamp(p.layout||1,1,pdf.numPages)),v1=page.getViewport({scale:1});
+ const sel=p.sel&&p.sel[2]>p.sel[0]&&p.sel[3]>p.sel[1]?p.sel:[0,0,v1.width,v1.height],sw=sel[2]-sel[0],sh=sel[3]-sel[1];
+ const OUT=2000/Math.max(W,H),s=Math.min(6,Math.max(.5,p.w*OUT/sw)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*s));c.height=Math.max(1,Math.round(sh*s));
+ const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);
+ await page.render({canvasContext:cx,viewport:page.getViewport({scale:s,offsetX:-sel[0]*s,offsetY:-sel[1]*s})}).promise;
+ const o=document.createElement('canvas');o.width=Math.round(W*OUT);o.height=Math.round(H*OUT);const ox=o.getContext('2d');ox.fillStyle='#fff';ox.fillRect(0,0,o.width,o.height);
+ ox.translate((p.cx-x0)*OUT,(p.cy-y0)*OUT);ox.rotate(p.hoek*Math.PI/180);ox.drawImage(c,-p.w*OUT/2,-p.h*OUT/2,p.w*OUT,p.h*OUT);return canvasToBg(o)}
+/* situatieplannen: per Trikker-pagina een plan met de symbolen die in het schema zitten, muren en (optioneel) de PDF */
+async function trikPlannen(r,metPdf){const{st,nodeP,doc,info}=r,D=doc.documentElement;info.plannen=0;info.bgFout=0;info.planSym=0;
+ const notas={};D.querySelectorAll('Nota').forEach(n=>notas[n.getAttribute('Id')]=n.getAttribute('Tekst')||'');
+ const pages=[...D.querySelectorAll('Grondplan > Pages > GrondplanPage')];
+ for(let pi=0;pi<pages.length;pi++){const pg=pages[pi],q=(e,s)=>e&&e.querySelector(s);
+  const nodes=[...pg.querySelectorAll('GrondplanNodes > GrondplanNode')].map(n=>({id:(q(n,'NodeId')||{}).textContent,x:+(q(n,'Position')||{getAttribute:()=>0}).getAttribute('X'),y:+(q(n,'Position')||{getAttribute:()=>0}).getAttribute('Y'),r:+((q(n,'Rotation')||{}).textContent||0)}));
+  const muren=[...pg.querySelectorAll('GrondplanElementen > Muur')].map(m=>{const a=q(m,'P1'),b=q(m,'P2');return a&&b?[+a.getAttribute('X'),+a.getAttribute('Y'),+b.getAttribute('X'),+b.getAttribute('Y')]:null}).filter(Boolean);
+  const pe=pg.querySelector('GrondplanElementen > Pdf');let pdf=null;const xs=[],ys=[];
+  if(pe&&pe.getAttribute('FileAsBase64')){const c=q(pe,'Center'),f=n=>parseFloat(pe.getAttribute(n))||0;
+   pdf={cx:+c.getAttribute('X'),cy:+c.getAttribute('Y'),w:f('Breedte'),h:f('Hoogte'),hoek:f('Hoek'),layout:parseInt(pe.getAttribute('Layout'))||1,b64:pe.getAttribute('FileAsBase64'),sel:['SelectionLeft','SelectionTop','SelectionRight','SelectionBottom'].map(f)};
+   const rad=pdf.hoek*Math.PI/180,co=Math.abs(Math.cos(rad)),si=Math.abs(Math.sin(rad)),bw=pdf.w*co+pdf.h*si,bh=pdf.w*si+pdf.h*co;xs.push(pdf.cx-bw/2,pdf.cx+bw/2);ys.push(pdf.cy-bh/2,pdf.cy+bh/2)}
+  const sym=nodes.filter(n=>nodeP[n.id]),naamN=nodes.find(n=>n.id in notas);
+  sym.forEach(n=>{xs.push(n.x);ys.push(n.y)});muren.forEach(m=>{xs.push(m[0],m[2]);ys.push(m[1],m[3])});
+  if(!xs.length)continue;
+  const mg=300,x0=Math.min(...xs)-mg,y0=Math.min(...ys)-mg,W=Math.max(...xs)+mg-x0,H=Math.max(...ys)+mg-y0,k=1000/W,R=v=>Math.round(v*10)/10;
+  const pl=newPlan((naamN&&notas[naamN.id])||('Plan '+(st.plannen.length+1)));pl.h=Math.round(1000*H/W);
+  pl.muren=muren.map(m=>[R((m[0]-x0)*k),R((m[1]-y0)*k),R((m[2]-x0)*k),R((m[3]-y0)*k)]);
+  sym.forEach(n=>{pl.items.push({id:uid(),pid:nodeP[n.id],x:R((n.x-x0)*k),y:R((n.y-y0)*k),rot:((Math.round(n.r/(Math.PI/2))%4)+4)%4});info.planSym++});
+  if(pdf&&metPdf){try{pl.bg=await trikPdfBg(pdf,x0,y0,W,H)}catch(e){info.bgFout++}}
+  st.plannen.push(pl);info.plannen++}
+ if(!st.plannen.length)st.plannen=[newPlan()];return r}
+/* volledig: lezen + kasten + plannen; geeft ook de CaDos-instellingen (klant, adres, spanning) */
+async function trikImport(xml,opt={}){const r=trikLees(xml);r.kasten=trikKasten(r.st);await trikPlannen(r,opt.pdf!==false);const p=r.st.project;
+ r.inst={klant:p.klant||'',adres:p.adres||'',installateur:p.installateur||'',spanning:p.net===NETTEN[2]?'Mono':p.net===NETTEN[1]?'3F':'3F+N'};return r}
+/* het ingelezen bestand in CaDraw zetten: lege tekening = vervangen, anders erbij (borden + plannen) */
+function trikInCaDraw(r){const n=r.st;
+ if(!allK(S)){const pr=S.project;n.project=Object.assign({},n.project);['naam'].forEach(k=>{if(pr[k])n.project[k]=pr[k]});['klant','adres','installateur','organisme','tekenaar'].forEach(k=>{if(!n.project[k]&&pr[k])n.project[k]=pr[k]});if(S.cadosLokaal)n.cadosLokaal=S.cadosLokaal;n.kamers=S.kamers||[];S=n}
+ else{S.borden.push(...n.borden);const leeg=S.plannen.length===1&&!S.plannen[0].items.length&&!S.plannen[0].bg&&!S.plannen[0].muren.length&&!S.plannen[0].cad;
+  S.plannen=leeg?n.plannen:S.plannen.concat(n.plannen);['klant','adres','installateur','organisme','tekenaar'].forEach(k=>{if(!S.project[k]&&n.project[k])S.project[k]=n.project[k]})}
+ bi=Math.max(0,S.borden.indexOf(n.borden[0]));P.pi=0}
+function trikSamenvatting(r){const i=r.info;return`${i.borden} zekeringkast${i.borden>1?'en':''}, ${i.groepen} differentieel${i.groepen===1?'':'en'} (+ hoofd), ${i.kringen} kringen, ${i.punten} symbolen, ${i.plannen} plan${i.plannen===1?'':'nen'} met ${i.planSym} geplaatste symbolen`+(i.bgFout?`; ${i.bgFout} PDF-achtergrond(en) niet gelezen`:'')+(i.los?`; ${i.los} los element(en) zonder automaat overgeslagen`:'')}
+async function trikBestand(f){let r;try{toast('Trikker-bestand lezen...');r=await trikImport(await f.text())}catch(err){melding('Trikker-bestand niet gelezen',String(err.message||err));return}
+ const sam=trikSamenvatting(r),erbij=allK(S)>0;
+ if(!await bevestig('Trikker-bestand inlezen',`${f.name}${r.info.versie?' (Trikker '+r.info.versie.replace(/\.0$/,'')+')':''}:\n${sam}.\n\n${erbij?'Er staat al een eendraadschema in CaDraw: de zekeringkasten en plannen komen erbij.':'Het eendraadschema en de plannen komen in CaDraw.'}\n${CLOUD?'In CaDos komen er '+r.kasten.length+' zekeringkast(en) bij'+(cloud.dos&&cloud.dos.data?'':' (nieuw dossier)')+'; klant en adres worden enkel ingevuld waar ze nog leeg zijn.':'Er wordt ook een CaDos-zekeringkast aangemaakt.'}\n\nDe letters volgen daarna CaDos (de letters uit Trikker gaan niet mee).`,'Inlezen'))return;
+ if(CLOUD){if(!cloud.pid){toast('Kies eerst een project.');return}
+  try{await cloud.trikCaDos(r.kasten,r.inst);snap();trikInCaDraw(r);cloud.dirty=true;await cloud.save();await cloud.open(cloud.pid);toast('Trikker-bestand ingelezen: '+sam)}catch(err){melding('Inlezen mislukt',String(err.message||err))}
+  return}
+ mut('',()=>{const d=S.cadosLokaal?JSON.parse(JSON.stringify(S.cadosLokaal)):{instellingen:{},zekeringen:{kasten:[]},kamers:[]};d.zekeringen=d.zekeringen||{kasten:[]};d.zekeringen.kasten.push(...r.kasten);d.instellingen=d.instellingen||{};Object.entries(r.inst).forEach(([k,v])=>{if(v&&!d.instellingen[k])d.instellingen[k]=v});
+  trikInCaDraw(r);S.cadosLokaal=d});toast('Trikker-bestand ingelezen: '+sam,true)}
 /* afdruk maken; met versie = het titelblad krijgt de (automatische) versie en de teller gaat één omhoog */
 async function drukAf(parts,metVersie,naam){const pr=prDef();try{await laadLogo();
  if(metVersie)pr._versie=pcVersieTekst(pr);
@@ -1606,6 +1757,7 @@ document.addEventListener('input',e=>{const t=e.target;
 document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='pnew'){if(t.value){P.punt=t.value;P.mode='teken';P.wat='punt';render()}return}
  if(t.id==='pzr'){P.zoom=clamp(+t.value/100,.3,4);render();return}
+ if(t.id==='trikFile'&&t.files[0]){const f=t.files[0];t.value='';await trikBestand(f);return}
  if(t.id==='bgFile'&&t.files[0]){const f=t.files[0];t.value='';if(/\.(dxf|dwg)$/i.test(f.name)){try{await laadDxf(f)}catch(err){melding('AutoCAD-tekening niet gelezen',String(err.message||err))}return}
   try{toast('Achtergrond verwerken...');setBg(await blobToBg(f))}catch(err){toast('Achtergrond mislukt: '+err.message+' - probeer een PNG of JPG.')}return}
  if(t.id==='casnap'&&t.value!==''){try{toast('Plan ophalen...');const r=await fetch(cloud.plannen[+t.value].afbeelding_url);if(!r.ok)throw new Error('HTTP '+r.status);setBg(await blobToBg(await r.blob()))}catch(err){toast('Plan ophalen mislukt: '+err.message)}return}
@@ -1850,6 +2002,20 @@ const cloud={sb:null,pid:null,proj:null,projecten:[],plannen:[],planMeta:{},vds:
   const r=await this.schrijfDossier(d=>{const x=kastOp(d,op);if(x.ok){const v=syncVelden(d);x.n=1+v.n}return x});
   this.status(r.ok?'CaDos bijgewerkt':'');if(r.ok)this.dirty=true;return r})},
  async resync(){await this.save();await this.open(this.pid);toast('CaDos opnieuw ingelezen')},
+ /* Trikker-bestand: zekeringkasten erbij in het CaDos-dossier (nieuw dossier als er nog geen is); een lege standaardkast
+    (zonder modules) wordt vervangen; klant/adres/spanning enkel waar nog leeg. Met back-up en versiecontrole zoals schrijfDossier. */
+ async trikCaDos(kasten,inst,tries=0){if(EMB&&!tries&&EMB.flushCados){try{await EMB.flushCados()}catch(e){}}
+  const sb=this.sb,q=await sb.from('project_elektro_dossiers').select('*').eq('project_id',this.pid).maybeSingle();if(q.error)throw q.error;
+  const pas=d=>{if(!d.zekeringen||!Array.isArray(d.zekeringen.kasten))d.zekeringen={kasten:[]};const ks=d.zekeringen.kasten;
+   if(ks.length===1&&!(ks[0].rijen||[]).some(r=>(r.items||[]).some(x=>x.categorie!=='Leeg')))ks.length=0;ks.push(...JSON.parse(JSON.stringify(kasten)));
+   d.instellingen=d.instellingen||{};Object.entries(inst||{}).forEach(([k,v])=>{if(v&&!d.instellingen[k])d.instellingen[k]=v});return d};
+  const nu=new Date().toISOString();
+  if(!q.data){const r=await sb.from('project_elektro_dossiers').insert({project_id:this.pid,data:pas({}),updated_at:nu,bijgewerkt_door:this.who});if(r.error)throw r.error}
+  else{const row=q.data,d=pas(JSON.parse(JSON.stringify(row.data||{})));
+   const bk=await sb.from('dossier_backups').insert({dossier_id:row.id,data:row.data,reden:'CaDraw: voor Trikker-bestand inlezen'});if(bk.error)throw new Error('back-up van CaDos-dossier mislukt, niets ingelezen: '+bk.error.message);
+   const u=await sb.from('project_elektro_dossiers').update({data:d,updated_at:nu,bijgewerkt_door:this.who}).eq('id',row.id).eq('updated_at',row.updated_at).select('id');
+   if(u.error)throw u.error;if(!u.data||!u.data.length){if(tries<2)return this.trikCaDos(kasten,inst,tries+1);throw new Error('Het CaDos-dossier werd intussen elders gewijzigd; probeer opnieuw.')}}
+  if(EMB&&EMB.cadosGewijzigd)try{EMB.cadosGewijzigd(this.pid)}catch(e){}},
  async calc(){try{const c=await this.sb.from('project_cacalc_data').select('data').eq('project_id',this.pid).maybeSingle();if(!c.data||!c.data.data){toast('Dit project heeft geen CaCalc-berekening.');return}
   snap();const n=mergeCaCalc(S,c.data.data);persist();render();toast(n?`${n} kringen aangevuld uit CaCalc (gekoppeld op id; naam enkel bij de eerste koppeling)`:'Geen gekoppelde kringen gevonden in CaCalc',!!n)}catch(err){toast('CaCalc lezen mislukt: '+(err.message||err))}}
 };
