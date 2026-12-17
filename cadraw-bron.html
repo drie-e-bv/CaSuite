@@ -1363,8 +1363,8 @@ function trikExport(st){
   const T=(g,o)=>{tag=g;Object.assign(a,o||{})};
   if(TYPES[t]&&TYPES[t].c==='sc'){T('Contactdoos',{Aantal:aant(n),Width:6+3*(Math.min(n,10)-1),Beschermingsgeleider:t==='sc'?'Nee':'Ja',Kinderbescherming:t==='sc_ak'?'Ja':'Nee',HalfWaterdicht:hw,Tekst:tx,
    AantalFasen:t==='sc_3f'?'Drie':undefined,Nulgeleider:t==='sc_3f'?'Ja':undefined,IngebouwdeSchakelaar:t==='sc_sch'?'Dubbelpolig':undefined,IngebouwdeTransformator:t==='sc_tr'?'Ja':undefined,InBord:t==='sc_bord'?'Ja':undefined})}
-  else if(t==='sc_com')T('ContactdoosCommunicatie',{Tekst:tx,Aantal:num1(n)});
-  else if(t==='li_vsa')T('Voorschakelapparaat',{Aantal:num1(n)});
+  else if(t==='sc_com')T('ContactdoosCommunicatie',{Tekst:tx});
+  else if(t==='li_vsa')T('Voorschakelapparaat');
   else if(t.startsWith('li')){T('Lichtpunt',{Aantal:num1(n),Type:{li_spot:'Spot',li_tl:'TL',li_led:'LED',li_strip:'LEDStrip',li_sig:'Signalisatielamp'}[t],Wandverlichting:t==='li_w'?'Ja':undefined,NoodverlivhtingType:t==='li_n'?'Decentraal':t==='li_nc'?'Centraal':undefined,
    IngebouwdeSchakelaar:t==='li_sch'?'Ja':undefined,IngebouwdeSensor:t==='li_ir'?'Infrarood':undefined,HalfWaterdicht:hw})}
   else if(['sw1','sw2','sww','swd','swk','dim','sww2','sw_4p','sw_vk','sw_trek','sw_rol','sw_t'].includes(t)){T('Schakelaar',{Type:{sww:'Wissel',swd:'DubbeleAansteking',swk:'Kruis',sww2:'DubbeleWissel'}[t],AantalPolen:t==='sw2'?'Dubbelpolig':t==='sw_4p'?'Vierpolig':undefined,Dimmer:t==='dim'?'Ja':undefined,
@@ -1388,7 +1388,7 @@ function trikExport(st){
   else if(t==='luid')T('Luidspreker',{Aantal:num1(n)});else if(t==='micro')T('Microfoon',{Aantal:num1(n)});
   else if(t==='dom_mod')T('DomoticaModule',{NaamModule:tx});
   else if(t==='knx_v')T('ToestelKlein',{Tekst:'KNX 640mA'});else if(t==='knx_dim')T('Relais',{Type:'Dimmer'});
-  else if(['knx_sa','dali','dom_cen','hvac'].includes(t))T('DomoticaModule',{NaamModule:{knx_sa:'KNX schakelactor',dali:'DALI',dom_cen:'Centrale',hvac:'HVAC'}[t]+(tx?' '+tx:'')});else if(t==='dom_st')T('DomoticaSturing',{Aantal:num1(n)});
+  else if(['knx_sa','dali','dom_cen','hvac'].includes(t))T('DomoticaModule',{NaamModule:{knx_sa:'KNX schakelactor',dali:'DALI',dom_cen:'Centrale',hvac:'HVAC'}[t]+(tx?' '+tx:'')});else if(t==='dom_st')T('DomoticaSturing');
   else if(t==='klem')T('Aansluitklem',{Tekst:tx});else if(t==='aard')T('Aarding',{Tekst:tx});
   else if(t==='smelt')T('Smeltveiligheid');else if(t==='ovsp')T('Overspanningsbeveiliging',{Tekst:tx});else if(t==='teller')T('Teller',{Tekst:tx||'kWh'});
   else if(t==='batt')T('Batterij',{Aantal:num1(n)});else if(t==='zon')T('Zonnepaneel',{Aantal:num1(n)});else if(t==='stekker')T('Stekker');

@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework><AssemblyName>PresentationFramework</AssemblyName><AssemblyVersion>4.0.0.0</AssemblyVersion><Nullable>disable</Nullable><NoWarn>CS0108</NoWarn></PropertyGroup></Project>

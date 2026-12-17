@@ -1,0 +1,2 @@
+
+namespace System.Windows.Forms{public class Timer:System.ComponentModel.Component{public Timer(){} public Timer(System.ComponentModel.IContainer c){} public int Interval{get;set;} public bool Enabled{get;set;} public event System.EventHandler Tick; public void Start(){} public void Stop(){} }}
