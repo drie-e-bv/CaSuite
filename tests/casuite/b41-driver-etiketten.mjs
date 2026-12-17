@@ -44,11 +44,14 @@ const r = await pop.evaluate(()=>{ const e=[...document.querySelectorAll('.etk')
   eerste:{l:mm(e[0].style.left), t:mm(e[0].style.top), x:e[0].textContent}, tweede:e[1].textContent, laatste1:{l:mm(e[25].style.left), t:mm(e[25].style.top)}}; });
 console.log(JSON.stringify(r));
 ok(r.n === 29 && r.vel === 2, '29 etiketten op 2 vellen');
-ok(r.eerste.l === 7.5 + 1 + 2*(60+7.5) && r.eerste.t === 18, 'eerste op plaats 3 (kolom 3, rij 1) met verschuiving 1 mm');
+ok(r.eerste.l === 9 + 1 + 2*(60+6) && r.eerste.t === 12, 'eerste op plaats 3 (kolom 3, rij 1) met verschuiving 1 mm');
 ok(/D1/.test(r.eerste.x) && /500mA/.test(r.eerste.x) && /D3/.test(r.tweede), 'D1 eerst, D2 overgeslagen');
-ok(r.laatste1.l === 8.5 && r.laatste1.t === 18, 'tweede vel begint linksboven');
+ok(r.laatste1.l === 10 && r.laatste1.t === 12, 'tweede vel begint linksboven');
 const bew = await p.evaluate(()=> JSON.parse(localStorage.getItem('cados_etiket_60x25r')||'{}'));
 ok(bew.dx === 1 && bew.velden && bew.velden.kast === true, 'marges en veldkeuze onthouden');
 ok(await p.evaluate(()=> window.__cdEval(`state.driverkast.kasten[0].items[0].etiketStroom`)) === '500mA', 'eigen stroom bewaard bij de driver');
+// oude bewaarde bijstelling (zonder versie, op de geschatte maten) wordt genegeerd
+const oud = await p.evaluate(()=>{ localStorage.setItem('cados_etiket_60x25r', JSON.stringify({links:7.5, boven:18, tusX:7.5, tusY:4.5, dx:0, dy:0, randen:true})); return window.__cdEval(`(()=>{ const o = etkInst(); return [o.links, o.boven, o.tusX, o.tusY, o.randen].join(); })()`); });
+ok(oud === '9,12,6,6,true', 'oude marges (vóór het Avery-sjabloon) genegeerd: ' + oud);
 ok(!errs.length, 'geen fouten ' + errs.join(' | '));
 await b.close();

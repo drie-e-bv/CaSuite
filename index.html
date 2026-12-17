@@ -28545,14 +28545,20 @@ function zkPrintLijst(){
    eigen waarde per driver kan in het venster ingevuld worden: driver.etiketStroom). Marges en verschuiving per pc
    bewaard (localStorage), zodat een proefafdruk op gewoon papier bijgesteld kan worden. Afdruk in een apart venster
    (zoals de lijst kringen), zonder titelblad of kop/voet. */
-const ETK_VEL = {code:"60x25-R", w:60, h:25, kol:3, rij:9, links:7.5, boven:18, tusX:7.5, tusY:4.5};
+// maten uit Averys Word-sjabloon Avery_Zweckform_60x25-R.docx (17/12, door Peter bezorgd): marge boven 680 twips = 12 mm,
+// kolommen 3401 twips = 60 mm met 340 twips = 6 mm ertussen, rijen 1417 = 25 mm met 340 = 6 mm ertussen; links 635 twips min de
+// celmarge van 115 (Word zonder compatibiliteitsmodus schuift de tabel zoveel naar links) = 9 mm (vel symmetrisch: 9+3x60+2x6+9 = 210).
+// versie: een bijstelling die op een oudere standaard gebaseerd was (versie < 2), wordt niet meer gebruikt.
+const ETK_VEL = {code:"60x25-R", w:60, h:25, kol:3, rij:9, links:9, boven:12, tusX:6, tusY:6, versie:2};
 const ETK_SLEUTEL = "cados_etiket_60x25r";
 // velden op het etiket; nr en stroom staan groot bovenaan, kamer vet, de rest klein (armaturen altijd als laatste)
 const ETK_VELDEN = [["nr","Kabelnummer",1],["stroom","Stroom (mA)",1],["kamer","Kamer",1],["arm","Armaturen",1],["driver","Type driver",0],
   ["watt","Vermogen (W)",0],["sturing","Sturing",0],["aut","Automaat",0],["kring","Kring",0],["kast","Driverkast",0],["project","Project",0]];
-function etkInst(){ let o = {}; try{ o = JSON.parse(localStorage.getItem(ETK_SLEUTEL)||"{}") || {}; }catch(_e){} const r = Object.assign({}, ETK_VEL, {dx:0, dy:0, randen:false, start:1}, o);
+function etkInst(){ let o = {}; try{ o = JSON.parse(localStorage.getItem(ETK_SLEUTEL)||"{}") || {}; }catch(_e){}
+  if(o.versie !== ETK_VEL.versie){ ["links","boven","tusX","tusY","dx","dy"].forEach(k=> delete o[k]); }
+  const r = Object.assign({}, ETK_VEL, {dx:0, dy:0, randen:false, start:1}, o);
   r.velden = Object.assign(Object.fromEntries(ETK_VELDEN.map(v=> [v[0], !!v[2]])), o.velden || {}); return r; }
-function etkBewaar(o){ try{ const {links, boven, tusX, tusY, dx, dy, randen, velden} = o; localStorage.setItem(ETK_SLEUTEL, JSON.stringify({links, boven, tusX, tusY, dx, dy, randen, velden})); }catch(_e){} }
+function etkBewaar(o){ try{ const {links, boven, tusX, tusY, dx, dy, randen, velden} = o; localStorage.setItem(ETK_SLEUTEL, JSON.stringify({versie: ETK_VEL.versie, links, boven, tusX, tusY, dx, dy, randen, velden})); }catch(_e){} }
 function etkStroom(d){ if(d.etiketStroom) return String(d.etiketStroom); let s = []; try{ s = driverBenodigdeStroom(d); }catch(_e){} return s.join(" / "); }
 function etkKamers(d){ const k = [...new Set((d.armaturen||[]).map(a=> String(a.ruimte||"").trim()).filter(Boolean))]; return k.map(x=> { try{ return kamerLabel(x); }catch(_e){ return x; } }).join(", "); }
 function etkArmaturen(d){ return (d.armaturen||[]).filter(a=> a.naam || parseFloat(a.aantal)).map(a=> ((parseFloat(a.aantal)||0) > 1 ? (parseFloat(a.aantal) + "× ") : "") + (a.naam || "armatuur")); }
